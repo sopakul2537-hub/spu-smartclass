@@ -942,3 +942,23 @@ table.tbl.multi-tbl th.mt-total{color:var(--ink);font-weight:700}
 .pf-aitem:has(input:disabled){opacity:.55;cursor:default}
 .pf-kind{font-size:12px;color:var(--faint);margin-top:-6px}
 @media (max-width:640px){.pf-pick{grid-template-columns:1fr}.pf-aitem{grid-template-columns:20px 1fr;}.pf-aitem .badge,.pf-aitem .small{grid-column:2}}
+
+/* portfolio scoring */
+.pf-sidecol{display:flex;flex-direction:column;gap:18px}
+.pf-score h3{display:flex;align-items:center;gap:8px;font-size:15px;margin-bottom:12px}
+.pf-score h3 svg{width:18px;height:18px;color:var(--link-2)}
+.pf-scrow{display:flex;align-items:center;gap:8px}
+.pf-scrow #wsc{width:90px;text-align:center;font-size:20px;font-weight:600;height:48px}
+.pf-of{color:var(--faint);font-size:18px}
+.pf-max{font-size:18px;color:var(--muted);min-width:36px}
+.pf-maxin{width:70px;text-align:center}
+.pf-scrow .btn{margin-left:auto}
+.pf-sync{display:flex;gap:8px;margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--ok-bg,#E8F5EE);font-size:12.5px;line-height:1.6;color:var(--ink-2,var(--ink))}
+.pf-sync>svg{width:16px;height:16px;flex:none;margin-top:3px;color:var(--ok)}
+.pf-sync.off{background:var(--sky-50);color:var(--muted)}
+.pf-sync select{flex:1;min-width:0}
+.pf-cardmeta{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.pf-sc{display:inline-flex;align-items:center;gap:4px;color:var(--muted)}
+.pf-sc svg{width:13px;height:13px;color:var(--ok)}
+.pf-sc b{color:var(--ink);font-size:14px}
+.pf-tbl th.ctr,.pf-tbl td.ctr{text-align:center;white-space:nowrap}.pf-tbl td:nth-child(2){min-width:150px}
