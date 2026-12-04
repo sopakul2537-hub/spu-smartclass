@@ -171,7 +171,7 @@
   /* ---------- เกม: SPU SANOOK ---------- */
   const OPT_COL = ['#E11D48', '#2563C9', '#D97706', '#16A34A']; const OPT_SH = ['▲', '◆', '●', '■'];
   const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const cr = (t) => () => `<a href="#/tools">พื้นที่เสริมการสอน</a> / <a href="#/tools/classroom">กิจกรรมในชั้นเรียน</a> / <b>${t}</b>`;
+  const cr = (t) => () => `<a href="#/tools/classroom">กิจกรรมในชั้นเรียน</a> / <b>${t}</b>`;
   const SAMPLE = 'ข้อใดเป็นปัจจัยภายนอกใน SWOT | โอกาส | จุดแข็ง | จุดอ่อน | ทรัพยากรบุคคล\n4P ทางการตลาดไม่รวมข้อใด | People | Product | Price | Place\nตัวย่อ KPI มาจากคำใด | Key Performance Indicator | Key Process Index | Key Product Item | Key Plan Indicator\nหน้าที่แรกของการจัดการคือข้อใด | การวางแผน | การควบคุม | การชี้นำ | การจัดองค์การ\nB2C หมายถึงข้อใด | ธุรกิจขายให้ผู้บริโภค | ธุรกิจขายให้ธุรกิจ | ผู้บริโภคขายให้ธุรกิจ | รัฐขายให้ธุรกิจ';
   route('/tools/sanook', (v) => {
     const st = { teams: [], qs: [], i: 0, phase: 'setup', t: 0, tm: null, secs: 20, awarded: new Set() };

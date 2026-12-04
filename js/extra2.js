@@ -164,7 +164,7 @@
   }
 
   /* ---------- 6) Live Wall และนาฬิกาจับเวลาสอบ ---------- */
-  const cr = (t) => () => `<a href="#/tools">พื้นที่เสริมการสอน</a> / <a href="#/tools/classroom">กิจกรรมในชั้นเรียน</a> / <b>${t}</b>`;
+  const cr = (t) => () => `<a href="#/tools/classroom">กิจกรรมในชั้นเรียน</a> / <b>${t}</b>`;
   route('/tools/livewall', (v) => {
     const msgs = [{ n: 'ภูมิพัฒน์', t: 'ชอบกรณีศึกษาวันนี้มากครับ', at: Date.now() - 120000, hide: false }, { n: 'ณัฐธิดา', t: 'อยากให้ยกตัวอย่างธุรกิจ SME เพิ่ม', at: Date.now() - 60000, hide: false }, { n: 'ไม่ระบุชื่อ', t: 'สไลด์หน้า 12 ดูไม่ชัด', at: Date.now() - 30000, hide: false }];
     let open = true, mod = true; const COL = ['#2563C9', '#0E7490', '#4338CA', '#0F766E', '#B45309', '#BE185D'];

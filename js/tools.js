@@ -7,16 +7,16 @@
   /* ---------- Hub ---------- */
   route('/tools', (v) => {
     const cards = [['/activities', 'ticket', 'ลงทะเบียนกิจกรรม', 'เปิดรับลงทะเบียนกิจกรรมนอกรายวิชาด้วย QR ตามช่วงเวลา'], ['/tools/classroom', 'sparkles', 'กิจกรรมในชั้นเรียน', 'Word Cloud, Live Poll, วงล้อสุ่ม, สุ่มกลุ่ม และนาฬิกา'], ['/forms', 'form', 'แบบสำรวจและแบบทดสอบ', 'สร้างฟอร์ม เก็บคำตอบ ตรวจคะแนนตามเฉลย'], ['/portfolio', 'briefcase', 'แฟ้มสะสมผลงาน', 'เก็บผลงานและทักษะของนักศึกษา'], ['/gallery', 'globe', 'คลังผลงานเผยแพร่', 'แสดงผลงานที่ได้รับอนุญาตแล้ว']];
-    v.innerHTML = pageHead({ eyebrow: 'Teaching space', title: 'พื้นที่เสริมการสอน', sub: 'เครื่องมือที่ช่วยให้ชั้นเรียนมีส่วนร่วมมากขึ้น' }) + `<div class="grid g5">${cards.map(([h, i, t, s]) => `<a class="card tool-card" href="#${h}" style="text-decoration:none;color:inherit"><div class="ic">${ic(i)}</div><h3>${t}</h3><p>${s}</p><span class="go">เปิด ${ic('arrowRight')}</span></a>`).join('')}</div>`;
-  }, { nav: '/tools', crumbs: () => '<b>พื้นที่เสริมการสอน</b>' });
+    v.innerHTML = pageHead({ eyebrow: 'Teaching space', title: 'เครื่องมือการสอน', sub: 'เครื่องมือที่ช่วยให้ชั้นเรียนมีส่วนร่วมมากขึ้น' }) + `<div class="grid g5">${cards.map(([h, i, t, s]) => `<a class="card tool-card" href="#${h}" style="text-decoration:none;color:inherit"><div class="ic">${ic(i)}</div><h3>${t}</h3><p>${s}</p><span class="go">เปิด ${ic('arrowRight')}</span></a>`).join('')}</div>`;
+  }, { nav: '/tools', crumbs: () => '<b>เครื่องมือการสอน</b>' });
 
   route('/tools/classroom', (v) => {
     const live = [['wordcloud', 'cloud', 'Word Cloud', 'รวมคำตอบสั้นเป็นภาพกลุ่มคำ'], ['poll', 'poll', 'Live Poll', 'โหวตตัวเลือกและดูผลทันที'], ['board', 'wall', 'Brainstorm Board', 'ระดมความคิดด้วยโน้ต'], ['livewall', 'megaphone', 'แชตสด (Live Wall)', 'ข้อความขึ้นจอสด พร้อมซ่อนข้อความ'], ['examclock', 'clock', 'นาฬิกาจับเวลาสอบ', 'เวลาปัจจุบันและเวลาที่เหลือแบบเต็มจอ']];
     const games = [['wheel', 'shuffle', 'วงล้อสุ่ม', 'สุ่มชื่อหรือหัวข้อ ไม่ซ้ำได้'], ['box', 'gift', 'กล่องสุ่ม', 'จับฉลากทีละรายการ'], ['groups', 'users', 'สุ่มกลุ่ม', 'แบ่งกลุ่มสมดุลจากรายชื่อ'], ['scoreboard', 'trophy', 'กระดานคะแนนทีม', 'นับคะแนนแข่งขันในห้อง'], ['timer', 'timer', 'นาฬิกากิจกรรม', 'จับเวลาถอยหลังแบบเต็มจอ'], ['sanook', 'trophy', 'SPU SANOOK', 'เกมตอบคำถามแข่งเป็นทีมบนจอใหญ่'], ['flags', 'globe', 'ทายธงชาติ', 'ดูธงแล้วเลือกชื่อประเทศให้ถูก'], ['words', 'bulb', 'เกมภาษา', 'เรียงตัวอักษรเป็นคำศัพท์ภาษาอังกฤษ']];
     const tile = ([k, i, t, s], n) => `<a class="card mini-tool" href="#/tools/${k}" style="text-decoration:none;color:inherit"><div class="ic" style="background:${ACC[n % ACC.length]}">${ic(i)}</div><div><h3 style="font-size:15px">${t}</h3><p class="small muted-text">${s}</p></div></a>`;
     v.innerHTML = back('/tools', 'กิจกรรมในชั้นเรียน') + `<h3 class="mb">กิจกรรมสด</h3><div class="grid g3 mb">${live.map(tile).join('')}</div><h3 class="mb mt">เครื่องมือสุ่มและเกม</h3><div class="grid g3">${games.map((x, i) => tile(x, i + 3)).join('')}</div>`;
-  }, { nav: '/tools', crumbs: () => '<a href="#/tools">พื้นที่เสริมการสอน</a> / <b>กิจกรรมในชั้นเรียน</b>' });
-  const cr = (t) => () => `<a href="#/tools">พื้นที่เสริมการสอน</a> / <a href="#/tools/classroom">กิจกรรมในชั้นเรียน</a> / <b>${t}</b>`;
+  }, { nav: '/tools', crumbs: () => '<a href="#/tools">เครื่องมือการสอน</a> / <b>กิจกรรมในชั้นเรียน</b>' });
+  const cr = (t) => () => `<a href="#/tools/classroom">กิจกรรมในชั้นเรียน</a> / <b>${t}</b>`;
 
   function namesFrom(cid) { return cid ? courseStudents(cid).map(s => s.name) : []; }
   const courseOpts = () => `<option value="">— ใส่รายการเอง —</option>` + D().courses.map(c => `<option value="${c.id}">${esc(c.code)} กลุ่ม ${esc(c.section)}</option>`).join('');
@@ -133,7 +133,7 @@
       $('#new').onclick = () => actForm(draw);
       $$('[data-qr]').forEach(b => b.onclick = () => { const a = D().activities.find(x => x.id === b.dataset.qr); qrModal(a.name, `${fmtDate(a.date)} · ${fmtTime(a.start)}–${fmtTime(a.end)}`, '#/act/' + a.id); }); };
     draw();
-  }, { nav: '/activities', crumbs: () => '<a href="#/tools">พื้นที่เสริมการสอน</a> / <b>ลงทะเบียนกิจกรรม</b>' });
+  }, { nav: '/activities', crumbs: () => '<b>ลงทะเบียนกิจกรรม</b>' });
 
   function actForm(done) {
     modal({ title: 'สร้างกิจกรรม', wide: true, body: `<div class="field"><label>ชื่อกิจกรรม</label><input class="input" id="n"></div><div class="row-2"><div class="field"><label>รหัสวิชา (ถ้ามี)</label><input class="input" id="cc"></div><div class="field"><label>ชื่อรายวิชา (ถ้ามี)</label><input class="input" id="cn"></div></div><div class="field"><label>วันที่</label><input class="input" type="date" id="d" value="${today()}"></div>
@@ -176,7 +176,7 @@
       $$('[data-cp]').forEach(b => b.onclick = () => { const f = D().forms.find(x => x.id === b.dataset.cp); const c = JSON.parse(JSON.stringify(f)); c.id = uid('f'); c.title += ' (สำเนา)'; c.responses = []; c.open = false; D().forms.unshift(c); save(); draw(); toast('คัดลอกฟอร์มแล้ว'); });
       $$('[data-d]').forEach(b => b.onclick = async () => { const f = D().forms.find(x => x.id === b.dataset.d); if (await confirmBox('ลบฟอร์ม', `ลบ “${esc(f.title)}” และคำตอบ ${f.responses.length} รายการ`, 'ลบ')) { D().forms = D().forms.filter(x => x !== f); save(); draw(); } }); };
     draw();
-  }, { nav: '/forms', crumbs: () => '<a href="#/tools">พื้นที่เสริมการสอน</a> / <b>แบบสำรวจและแบบทดสอบ</b>' });
+  }, { nav: '/forms', crumbs: () => '<b>แบบสำรวจและแบบทดสอบ</b>' });
 
   route('/forms/:id', (v, { id }) => {
     const f = D().forms.find(x => x.id === id); if (!f) { v.innerHTML = '<div class="card empty">ไม่พบฟอร์ม</div>'; return; }
@@ -246,7 +246,7 @@
         onMount: (el, close) => $('#ok', el).onclick = () => { const t = $('#t', el).value.trim(); const o = window.SC.student($('#o', el).value.trim()); if (!t) { $('#err', el).textContent = 'กรุณากรอกชื่อผลงาน'; return; } if (!o) { $('#err', el).textContent = 'ไม่พบรหัสนักศึกษา'; return; } const cb = $('#cb', el).value.split(',').map(s => s.trim()).filter(Boolean);
           D().portfolio.unshift({ id: uid('p'), title: t, owner: o.id, ownerName: o.name, collab: cb, skills: $('#sk', el).value.split(',').map(s => s.trim()).filter(Boolean), desc: $('#d', el).value, course: $('#c', el).value, public: false, consent: cb.length ? `รอผู้ร่วมงาน ${cb.length} คน` : 'ครบ' }); save(); close(); draw(); toast('เพิ่มผลงานแล้ว'); } }); };
     draw();
-  }, { nav: '/portfolio', crumbs: () => '<a href="#/tools">พื้นที่เสริมการสอน</a> / <b>แฟ้มสะสมผลงาน</b>' });
+  }, { nav: '/portfolio', crumbs: () => '<b>แฟ้มสะสมผลงาน</b>' });
 
   route('/gallery', (root) => {
     const items = D().portfolio.filter(p => p.public && p.consent === 'ครบ');
