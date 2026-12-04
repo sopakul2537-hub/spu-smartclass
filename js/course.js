@@ -230,20 +230,28 @@
     const KEY = 'spu-sc-scorecols-' + c.id;
     let sel; try { sel = JSON.parse(localStorage.getItem(KEY)); } catch (e) { sel = null; }
     sel = (Array.isArray(sel) ? sel : as.map(a => a.id)).filter(id => as.some(a => a.id === id)); if (!sel.length) sel = as.map(a => a.id);
-    let term = '', filter = 'all', pending = {};
+    let term = '', filter = 'all', pending = {}; let byGroup = localStorage.getItem('spu-sc-scoregroup') === '1'; let gsel = 'all';
     const key = (aid, sid) => aid + '|' + sid;
     const cur = (aid, sid) => { const k = key(aid, sid); return k in pending ? pending[k] : (D().scores[aid] || {})[sid]; };
     const draw = () => {
       const cols = as.filter(a => sel.includes(a.id)); const N = D().enroll[c.id].length;
       let studs = courseStudents(c.id).filter(s => (s.id + s.name).toLowerCase().includes(term));
       if (filter === 'missing') studs = studs.filter(s => cols.some(a => cur(a.id, s.id) == null));
+      const groups = (D().groups[c.id] || []); const gOf = (sid) => groups.find(g => g.members.includes(sid));
+      if (gsel === 'none') studs = studs.filter(s => !gOf(s.id)); else if (gsel !== 'all') studs = studs.filter(s => gOf(s.id)?.id === gsel);
       const maxSum = cols.reduce((t, a) => t + (+a.max || 0), 0); const nPend = Object.keys(pending).length;
       const filled = (a) => courseStudents(c.id).filter(s => cur(a.id, s.id) != null).length;
-      b.innerHTML = `<section class="card"><div class="toolbar">${modeSeg('multi')}<div class="seg"><button data-f="all">ทั้งหมด</button><button data-f="missing">ยังไม่มีคะแนนบางงาน</button></div><label class="search">${ic('search')}<input id="mq" placeholder="ค้นหารหัสหรือชื่อ" value="${esc(term)}"></label><span class="grow"></span><button class="btn btn-ghost btn-sm" id="mExp">${ic('download')}ส่งออก</button></div>
+      b.innerHTML = `<section class="card"><div class="toolbar">${modeSeg('multi')}<div class="seg"><button data-f="all">ทั้งหมด</button><button data-f="missing">ยังไม่มีคะแนนบางงาน</button></div><select class="input input-sm" id="mGrp" style="width:auto" aria-label="เลือกกลุ่ม"><option value="all">ทุกกลุ่ม</option>${groups.map(g => `<option value="${g.id}" ${gsel === g.id ? 'selected' : ''}>${esc(g.name)} (${g.members.length} คน)</option>`).join('')}<option value="none" ${gsel === 'none' ? 'selected' : ''}>ยังไม่มีกลุ่ม</option></select><label class="tgl"><input type="checkbox" id="mByG" ${byGroup ? 'checked' : ''}> แสดงเป็นรายกลุ่ม</label><label class="search">${ic('search')}<input id="mq" placeholder="ค้นหารหัสหรือชื่อ" value="${esc(term)}"></label><span class="grow"></span><button class="btn btn-ghost btn-sm" id="mExp">${ic('download')}ส่งออก</button></div>
         <div class="col-pick"><span class="small muted-text">แสดงงาน:</span><button type="button" class="chip ${sel.length === as.length ? 'on' : ''}" data-all>ทุกงาน (${as.length})</button>${as.map(a => `<button type="button" class="chip ${sel.includes(a.id) ? 'on' : ''}" data-col="${a.id}" aria-pressed="${sel.includes(a.id)}">${esc(a.title)}</button>`).join('')}</div>
-        <div class="table-wrap"><table class="tbl multi-tbl"><thead><tr><th class="mt-id">รหัส</th><th class="mt-name">ชื่อ–นามสกุล</th>${cols.map(a => `<th class="num mt-col" title="${esc(a.title)}"><div class="mt-h">${esc(a.title)}</div><div class="mt-sub">เต็ม ${a.max} · มีคะแนน ${filled(a)}/${N}</div></th>`).join('')}<th class="num mt-total">รวม<div class="mt-sub">เต็ม ${maxSum}</div></th></tr></thead>
-        <tbody>${studs.map(s => { const tot = cols.reduce((t, a) => t + (+cur(a.id, s.id) || 0), 0); const miss = cols.filter(a => cur(a.id, s.id) == null).length;
-          return `<tr><td class="mono mt-id">${s.id}</td><td class="mt-name">${esc(s.name)}</td>${cols.map(a => { const v = cur(a.id, s.id); const ch = key(a.id, s.id) in pending; return `<td class="num"><input class="input input-sm score-input mono ${ch ? 'changed' : ''}" data-a="${a.id}" data-s="${s.id}" inputmode="decimal" value="${v ?? ''}" placeholder="–" aria-label="${esc(s.name)} ${esc(a.title)}"></td>`; }).join('')}<td class="num mt-total"><b>${Math.round(tot * 100) / 100}</b>${miss ? `<div class="mt-sub">ขาด ${miss} งาน</div>` : ''}</td></tr>`; }).join('') || `<tr><td colspan="${cols.length + 3}"><div class="empty"><p>ไม่พบนักศึกษา</p></div></td></tr>`}</tbody></table></div>
+        <div class="table-wrap"><table class="tbl multi-tbl"><thead><tr><th class="mt-id">รหัส</th><th class="mt-name">ชื่อ–นามสกุล</th>${cols.map(a => `<th class="num mt-col" title="${esc(a.title)}"><div class="mt-h">${esc(a.title)}</div><div class="mt-sub">เต็ม ${a.max} · <span title="มีคะแนนแล้ว">${filled(a)}/${N}</span></div></th>`).join('')}<th class="num mt-total">รวม<div class="mt-sub">เต็ม ${maxSum}</div></th></tr></thead>
+        <tbody>${(() => { const rowOf = (s) => { const tot = cols.reduce((t, a) => t + (+cur(a.id, s.id) || 0), 0); const miss = cols.filter(a => cur(a.id, s.id) == null).length;
+          return `<tr><td class="mono mt-id">${s.id}</td><td class="mt-name">${esc(s.name)}</td>${cols.map(a => { const v = cur(a.id, s.id); const ch = key(a.id, s.id) in pending; return `<td class="num mt-cell"><input class="input input-sm score-input mono ${ch ? 'changed' : ''}" data-a="${a.id}" data-s="${s.id}" inputmode="decimal" value="${v ?? ''}" placeholder="–" aria-label="${esc(s.name)} ${esc(a.title)}"></td>`; }).join('')}<td class="num mt-total"><b>${Math.round(tot * 100) / 100}</b>${miss ? `<div class="mt-sub">ขาด ${miss} งาน</div>` : ''}</td></tr>`; };
+          if (!studs.length) return `<tr><td colspan="${cols.length + 3}"><div class="empty"><p>ไม่พบนักศึกษา</p></div></td></tr>`;
+          if (!byGroup) return studs.map(rowOf).join('');
+          const secs = groups.map(g => ({ g, m: studs.filter(s => g.members.includes(s.id)) })).filter(x => x.m.length); const lone = studs.filter(s => !gOf(s.id));
+          const ghead = (g, m) => `<tr class="grp-row"><td class="mt-id"></td><td class="mt-name"><b>${esc(g.name)}</b> <span class="mt-sub">${m.length} คน</span></td>${cols.map(a => { const vals = m.map(s => cur(a.id, s.id)); const same = vals.every(v => v === vals[0]) && vals[0] != null; return `<td class="num mt-cell"><input class="input input-sm score-input mono grp-input" data-ga="${a.id}" data-g="${g.id}" inputmode="decimal" value="${same ? vals[0] : ''}" placeholder="${same ? '' : 'ทั้งกลุ่ม'}" title="ให้คะแนนทั้งกลุ่ม ${esc(g.name)}" aria-label="คะแนนทั้งกลุ่ม ${esc(g.name)} ${esc(a.title)}"></td>`; }).join('')}<td class="mt-total"></td></tr>`;
+          return secs.map(x => ghead(x.g, x.m) + x.m.map(rowOf).join('')).join('') + (lone.length ? `<tr class="grp-row"><td class="mt-id"></td><td class="mt-name" colspan="${cols.length + 2}"><b>ยังไม่มีกลุ่ม</b> <span class="mt-sub">${lone.length} คน</span></td></tr>` + lone.map(rowOf).join('') : '');
+        })()}</tbody></table></div>
         <div class="pager" style="position:sticky;bottom:0;z-index:4;background:var(--surface);border-top:1px solid var(--line-soft);border-radius:0 0 var(--radius) var(--radius)"><span class="info">${nPend ? `<b style="color:var(--warn)">มีคะแนนที่แก้ไขแต่ยังไม่บันทึก ${nPend} รายการ</b>` : 'แก้คะแนนในช่องได้ทุกงาน กด Enter หรือ Tab เพื่อไปช่องถัดไป แล้วกดบันทึก'}</span><span class="grow"></span>${nPend ? '<button class="btn btn-ghost btn-sm" id="mDiscard">ยกเลิกการแก้ไข</button>' : ''}<button class="btn btn-primary btn-sm" id="mSave" ${nPend ? '' : 'disabled'}>${ic('check')}ตรวจสอบและบันทึกคะแนน</button></div></section>`;
       $$('.seg button[data-f]', b).forEach(x => { x.classList.toggle('on', x.dataset.f === filter); x.onclick = () => { filter = x.dataset.f; draw(); }; });
       bindModeSeg(b, c, () => Object.keys(pending).length);
@@ -251,6 +259,16 @@
       $('[data-all]', b).onclick = () => { sel = sel.length === as.length ? [as[0].id] : as.map(a => a.id); keep(); draw(); };
       $$('[data-col]', b).forEach(x => x.onclick = () => { const id = x.dataset.col; if (sel.includes(id)) { if (sel.length === 1) { toast('ต้องเลือกอย่างน้อย 1 งาน', 'err'); return; } sel = sel.filter(v => v !== id); } else sel = as.filter(a => a.id === id || sel.includes(a.id)).map(a => a.id); keep(); draw(); });
       $('#mq', b).oninput = (e) => { term = e.target.value.toLowerCase(); const pos = e.target.selectionStart; draw(); const i = $('#mq', b); i.focus(); i.setSelectionRange(pos, pos); };
+      $('#mGrp', b).onchange = (e) => { gsel = e.target.value; draw(); };
+      $('#mByG', b).onchange = (e) => { byGroup = e.target.checked; localStorage.setItem('spu-sc-scoregroup', byGroup ? '1' : '0'); draw(); };
+      $$('[data-ga]', b).forEach(gi => {
+        gi.onchange = () => { const a = as.find(x => x.id === gi.dataset.ga), g = groups.find(x => x.id === gi.dataset.g), v = gi.value.trim(); if (v === '') return;
+          const n = Number(v); if (isNaN(n) || n < 0 || n > a.max) { toast(`คะแนน "${a.title}" ต้องอยู่ระหว่าง 0–${a.max}`, 'err'); gi.value = ''; return; }
+          for (const sid of g.members) { if (!(D().enroll[c.id] || []).includes(sid)) continue; const k = key(a.id, sid); if (((D().scores[a.id] || {})[sid] ?? null) === n) delete pending[k]; else pending[k] = n; }
+          const pos = [gi.dataset.ga, gi.dataset.g]; draw(); toast(`ใส่คะแนน ${n} ให้ ${g.name} ทั้ง ${g.members.length} คนแล้ว (ยังไม่บันทึก) แก้รายคนได้ในแถวด้านล่าง`);
+          const nx = $(`[data-ga="${pos[0]}"][data-g="${pos[1]}"]`, b); if (nx) nx.focus(); };
+        gi.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); gi.blur(); } };
+      });
       const inputs = $$('[data-a]', b); const nc = cols.length;
       inputs.forEach((inp, idx) => {
         inp.onchange = () => { const a = as.find(x => x.id === inp.dataset.a), sid = inp.dataset.s, v = inp.value.trim(); let n = null;

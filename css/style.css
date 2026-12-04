@@ -756,3 +756,24 @@ body{line-height:1.6}
 .multi-tbl thead .mt-name{background:var(--sky-50);z-index:3}
 .multi-tbl .mt-total{background:var(--sky-50);min-width:90px}
 @media (max-width:640px){.multi-tbl .mt-id{display:none}.multi-tbl .mt-name{min-width:120px;max-width:140px;white-space:normal}.col-pick{padding:0 14px 12px}}
+
+/* ตารางหลายงาน: ความกว้างคอลัมน์และรายกลุ่ม */
+table.tbl.multi-tbl{width:max-content;min-width:0;table-layout:auto}
+.multi-tbl th,.multi-tbl td{padding-left:12px;padding-right:12px}
+.multi-tbl .mt-id{width:96px}
+.multi-tbl .mt-name{width:220px;min-width:200px}
+.multi-tbl th.mt-col,.multi-tbl td.mt-cell{width:118px;min-width:118px;max-width:150px;text-align:center}
+.multi-tbl th.mt-col .mt-h{text-align:center}
+.multi-tbl td.mt-cell .score-input{width:76px;text-align:center;margin:0 auto}
+.multi-tbl .mt-total{width:96px;text-align:center}
+.multi-tbl tr.grp-row td{background:var(--sky-50);border-top:2px solid var(--line);padding-top:9px;padding-bottom:9px}
+.multi-tbl tr.grp-row .mt-name{background:var(--sky-50)}
+.multi-tbl .grp-input{border-style:dashed;border-color:var(--blue-400);background:var(--surface)}
+.multi-tbl .grp-input::placeholder{font-family:inherit;font-size:12px;letter-spacing:0}
+.tgl{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:var(--ink-2);cursor:pointer;white-space:nowrap}
+.tgl input{width:16px;height:16px;accent-color:var(--blue-500)}
+#mGrp{width:auto;max-width:200px;height:40px;padding-top:0;padding-bottom:0}
+table.tbl.multi-tbl th.mt-col,table.tbl.multi-tbl td.mt-cell{width:132px;min-width:132px;max-width:132px}
+table.tbl.multi-tbl th.mt-col .mt-sub{white-space:normal;line-height:1.4}
+table.tbl.multi-tbl .mt-name{width:auto;min-width:190px;max-width:240px}
+#mGrp{max-width:190px!important;width:190px!important}
