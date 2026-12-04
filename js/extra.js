@@ -105,6 +105,24 @@
     host.querySelectorAll('[data-close]').forEach(b => b.onclick = async () => { if (document.body.dataset.dirty && !(await confirmBox('ทิ้งการแก้ไข', 'ข้อสอบที่กรอกไว้ยังไม่ได้บันทึก ต้องการล้างฟอร์มหรือไม่', 'ล้างฟอร์ม'))) return; close(); onCancel(); });
     onMount(host, close);
   };
+  // อ่านข้อความจาก .pptx/.docx ในเบราว์เซอร์ (zip + deflate-raw) ไม่ส่งไฟล์ออกนอกเครื่อง
+  async function officeText(file, ext) {
+    const buf = new Uint8Array(await file.arrayBuffer()); const dv = new DataView(buf.buffer); const dec = new TextDecoder();
+    let eocd = -1; for (let i = buf.length - 22; i >= Math.max(0, buf.length - 66000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    if (eocd < 0) throw new Error('not zip');
+    const n = dv.getUint16(eocd + 10, true); let p = dv.getUint32(eocd + 16, true); const files = {};
+    for (let k = 0; k < n; k++) { const meth = dv.getUint16(p + 10, true), csz = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+      files[dec.decode(buf.subarray(p + 46, p + 46 + nl))] = { meth, csz, off }; p += 46 + nl + el + cl; }
+    const read = async (name) => { const f = files[name]; if (!f) return ''; const lh = f.off; const start = lh + 30 + dv.getUint16(lh + 26, true) + dv.getUint16(lh + 28, true); const data = buf.subarray(start, start + f.csz);
+      if (f.meth === 0) return dec.decode(data); const ds = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw')); return await new Response(ds).text(); };
+    const unx = (t) => t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+    const paras = (xml, P, T) => xml.split(P).map(x => [...x.matchAll(T)].map(m => unx(m[1])).join('')).map(s => s.trim()).filter(Boolean).join('\n');
+    if (ext === 'docx') return paras(await read('word/document.xml'), '</w:p>', /<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g).slice(0, 60000);
+    const slides = Object.keys(files).filter(k => /^ppt\/slides\/slide\d+\.xml$/.test(k)).sort((a, b) => +a.match(/\d+/)[0] - +b.match(/\d+/)[0]);
+    const out = []; for (const [i, k] of slides.entries()) { const t = paras(await read(k), '</a:p>', /<a:t>([^<]*)<\/a:t>/g); const nk = k.replace('slides/slide', 'notesSlides/notesSlide'); const nt = files[nk] ? paras(await read(nk), '</a:p>', /<a:t>([^<]*)<\/a:t>/g).replace(/^\d+$/gm, '').trim() : '';
+      if (t || nt) out.push(`สไลด์ ${i + 1}\n${t}${nt ? `\n(โน้ตผู้สอน: ${nt})` : ''}`); }
+    return out.join('\n\n').slice(0, 60000);
+  }
   function examForm(c, ex, done, host) {
     const isNew = !ex; ex = ex || { id: uid('ex'), courseId: c.id, title: '', assignId: '', qids: [], minutes: 30, shuffle: false, open: '', close: '', status: 'draft', attempts: [] };
     const as = courseAssign(c.id); const locked = ex.attempts.length > 0;
@@ -149,7 +167,7 @@
         const panes = {
           paste: () => `<h4>วางข้อคำถามทั้งชุด</h4><p class="small muted-text">คัดลอกข้อสอบพร้อมตัวเลือกและเฉลยมาวาง ระบบจะแยกเป็นรายข้อให้ตรวจสอบก่อนเพิ่มเข้าชุด</p><textarea class="input mono-ish" id="px" rows="9" placeholder="${esc(PASTE_SAMPLE)}"></textarea><div class="ex-row"><label class="pt"><span>คะแนนต่อข้อ</span><input class="input input-sm mono" type="number" min="0" step="0.5" id="pp" value="${per() ? fmt(per()) : 1}"></label><span class="grow"></span><button type="button" class="btn btn-ghost btn-sm" id="pchk">แยกเป็นรายข้อ</button><button type="button" class="btn btn-primary btn-sm" id="padd" disabled>เพิ่มเข้าชุด</button></div><div id="pv"></div>`,
           one: () => `<h4>สร้างทีละข้อ</h4><div class="row-2"><div class="field"><label for="oty">ประเภท</label><select class="input" id="oty">${Object.entries(QTYPE).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></div><div class="field"><label for="opt">คะแนน</label><input class="input mono" type="number" min="0" step="0.5" id="opt" value="1"></div></div><div class="field"><label for="oq">คำถาม</label><textarea class="input" id="oq" rows="2"></textarea></div><div id="oopts"></div><div class="ex-row"><button type="button" class="btn btn-ghost btn-sm" id="obank">${ic('layers')}เลือกจากคลังคำถาม (${bank(c.id).length})</button><span class="grow"></span><button type="button" class="btn btn-primary btn-sm" id="oadd">${ic('plus')}เพิ่มข้อนี้</button></div><div id="obk"></div>`,
-          ai: () => `<h4>${ic('sparkles')}ให้ AI ช่วยออกข้อสอบจากสไลด์</h4><p class="small muted-text">วางข้อความจากสไลด์หรือเอกสารการสอน ระบบจะสร้างคำสั่งให้คัดลอกไปใช้กับ AI เช่น Claude แล้วนำผลลัพธ์กลับมาวางที่แท็บ "วางข้อสอบพร้อมเฉลย" (เว็บนี้ไม่ส่งข้อมูลไปยัง AI เอง)</p><div class="row-2"><div class="field"><label for="an">จำนวนข้อ</label><input class="input mono" type="number" min="1" max="50" id="an" value="10"></div><div class="field"><label for="al">ระดับความยาก</label><select class="input" id="al"><option>ปานกลาง</option><option>ง่าย</option><option>ยาก</option><option>ผสมทุกระดับ</option></select></div></div><div class="field"><label for="ax">เนื้อหาจากสไลด์</label><textarea class="input" id="ax" rows="7" placeholder="คัดลอกข้อความจากสไลด์มาวางที่นี่"></textarea></div><div class="ex-row"><span class="grow"></span><button type="button" class="btn btn-primary btn-sm" id="acp">${ic('copy')}คัดลอกคำสั่งสำหรับ AI</button></div>`,
+          ai: () => `<h4>${ic('sparkles')}ให้ AI ช่วยออกข้อสอบจากสไลด์</h4><p class="small muted-text">แนบไฟล์สไลด์ ใส่ลิงก์ หรือวางข้อความ ระบบจะเตรียมคำสั่งให้คัดลอกไปใช้กับ AI เช่น Claude หรือ ChatGPT แล้วนำผลลัพธ์กลับมาวางที่แท็บ "วางข้อสอบพร้อมเฉลย" (เว็บนี้ไม่ส่งข้อมูลไปยัง AI เอง ไฟล์อ่านในเครื่องนี้เท่านั้น)</p><div class="row-2"><div class="field"><label for="af">แนบไฟล์สไลด์หรือเอกสาร</label><input class="input" type="file" id="af" accept=".pptx,.pdf,.docx,.txt,.md"><div class="help" id="afh">รองรับ PowerPoint (.pptx), Word (.docx), PDF และไฟล์ข้อความ</div></div><div class="field"><label for="ak">ลิงก์สไลด์ (ถ้ามี)</label><input class="input" type="url" id="ak" placeholder="เช่น ลิงก์ Google Slides ที่เปิดให้ทุกคนดูได้"><div class="help">AI บางตัวเปิดลิงก์ได้ ถ้าเปิดไม่ได้ให้ดาวน์โหลดเป็น .pptx หรือ PDF แล้วแนบแทน</div></div></div><div class="row-2"><div class="field"><label for="an">จำนวนข้อ</label><input class="input mono" type="number" min="1" max="50" id="an" value="${Math.min(50, +q$('#nq').value || 10)}"></div><div class="field"><label for="al">ระดับความยาก</label><select class="input" id="al"><option>ปานกลาง</option><option>ง่าย</option><option>ยาก</option><option>ผสมทุกระดับ</option></select></div></div><div class="field"><label for="ax">เนื้อหาจากสไลด์</label><textarea class="input" id="ax" rows="7" placeholder="แนบไฟล์ .pptx/.docx ระบบจะดึงข้อความมาใส่ให้ หรือคัดลอกข้อความจากสไลด์มาวางเอง"></textarea></div><div class="ex-row"><span class="grow"></span><button type="button" class="btn btn-primary btn-sm" id="acp">${ic('copy')}คัดลอกคำสั่งสำหรับ AI</button></div>`,
         };
         const drawOneOpts = () => { const ty = q$('#oty').value; const box = q$('#oopts');
           if (ty === 'short') { box.innerHTML = `<div class="field"><label for="oans">คำตอบที่ถูก (หลายแบบคั่นด้วย |)</label><input class="input" id="oans"></div>`; return; }
@@ -174,10 +192,20 @@
               q$('#obk').innerHTML = `<div class="table-wrap ex-pv"><table class="tbl"><thead><tr><th></th><th>คำถาม</th><th>หัวข้อ</th><th class="num">คะแนน</th></tr></thead><tbody>${qs.map(q => `<tr><td><input type="checkbox" data-bq="${q.id}" ${have.has(q.id) ? 'checked disabled' : ''} aria-label="เลือกข้อนี้"></td><td class="wrap">${esc(q.q)}</td><td class="small">${esc(q.topic || '–')}</td><td class="num mono">${q.points}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">คลังคำถามยังว่าง</td></tr>'}</tbody></table></div><div class="ex-row"><span class="grow"></span><button type="button" class="btn btn-primary btn-sm" id="bkadd">เพิ่มข้อที่เลือก</button></div>`;
               q$('#bkadd').onclick = () => { const ids = [...el.querySelectorAll('[data-bq]:checked:not(:disabled)')].map(x => x.dataset.bq); ids.forEach(id => { const q = qById(c.id, id); if (q) items.push({ ...q, isNew: false }); }); q$('#obk').innerHTML = ''; recalc(); toast(`เพิ่มจากคลัง ${ids.length} ข้อ`); }; };
           } else {
-            q$('#acp').onclick = async () => { const src = q$('#ax').value.trim(); if (!src) { q$('#err').textContent = 'กรุณาวางเนื้อหาจากสไลด์ก่อน'; return; } q$('#err').textContent = '';
+            let pdfName = '';
+            q$('#af').onchange = async () => { const f = q$('#af').files[0]; if (!f) return; const h = q$('#afh'); pdfName = '';
+              try { const ext = f.name.split('.').pop().toLowerCase();
+                if (ext === 'pdf') { pdfName = f.name; h.innerHTML = `<b>${esc(f.name)}</b> · ไฟล์ PDF ดึงข้อความในเว็บไม่ได้ ตอนคัดลอกคำสั่ง ให้แนบไฟล์นี้ใน AI ด้วย`; return; }
+                h.textContent = 'กำลังอ่านไฟล์…'; const txt = ext === 'pptx' || ext === 'docx' ? await officeText(f, ext) : (await f.text()).slice(0, 60000);
+                if (!txt.trim()) { h.textContent = 'ไม่พบข้อความในไฟล์ (สไลด์อาจเป็นรูปภาพ) ลองแนบเป็น PDF ใน AI แทน'; return; }
+                q$('#ax').value = txt; h.innerHTML = `<b>${esc(f.name)}</b> · ดึงข้อความได้ ${txt.length.toLocaleString()} ตัวอักษร ตรวจและแก้ได้ในช่องด้านล่าง`; }
+              catch (e) { h.textContent = 'อ่านไฟล์ไม่ได้ ลองบันทึกเป็น .pptx ใหม่ หรือแนบเป็น PDF ใน AI แทน'; } };
+            q$('#acp').onclick = async () => { const link = q$('#ak').value.trim(); let src = q$('#ax').value.trim();
+              if (!src && !link && !pdfName) { q$('#err').textContent = 'กรุณาแนบไฟล์ ใส่ลิงก์ หรือวางเนื้อหาจากสไลด์ก่อน'; return; } q$('#err').textContent = '';
+              src = [src, pdfName ? `(เนื้อหาอยู่ในไฟล์ที่แนบ: ${pdfName})` : '', link ? `(สไลด์ออนไลน์: ${link})` : ''].filter(Boolean).join('\n\n');
               const a = as.find(x => x.id === q$('#as').value);
               const prompt = `ช่วยออกข้อสอบปรนัยภาษาไทย ${Math.max(1, +q$('#an').value || 10)} ข้อ ระดับความยาก${q$('#al').value} จากเนื้อหาด้านล่าง${a ? ` สำหรับ "${a.title}" รายวิชา ${c.code} ${c.name}` : ''}\nตอบเป็นข้อความล้วนตามรูปแบบนี้เท่านั้น ไม่ต้องมีคำอธิบายอื่น เว้นหนึ่งบรรทัดระหว่างข้อ:\n1. คำถาม\nก. ตัวเลือก\nข. ตัวเลือก\nค. ตัวเลือก\nง. ตัวเลือก\nเฉลย: ข\n\n(ถ้าเป็นข้อถูก/ผิด ให้ใช้ตัวเลือก ก. ถูก และ ข. ผิด)\n\nเนื้อหา:\n${src}`;
-              try { await navigator.clipboard.writeText(prompt); toast('คัดลอกคำสั่งแล้ว นำไปวางใน AI แล้วนำผลกลับมาวางที่แท็บแรก'); } catch (e) { q$('#ax').value = prompt; q$('#ax').select(); toast('คัดลอกอัตโนมัติไม่ได้ เลือกข้อความในช่องแล้วกด Ctrl+C'); }
+              try { await navigator.clipboard.writeText(prompt); toast(`คัดลอกคำสั่งแล้ว${pdfName ? ' อย่าลืมแนบไฟล์ ' + pdfName + ' ใน AI ด้วย' : ''} นำไปวางใน AI แล้วนำผลกลับมาวางที่แท็บแรก`); } catch (e) { q$('#ax').value = prompt; q$('#ax').select(); toast('คัดลอกอัตโนมัติไม่ได้ เลือกข้อความในช่องแล้วกด Ctrl+C'); }
               tab = 'paste'; setTimeout(drawPane, 1200); };
           } };
         el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; drawPane(); });
