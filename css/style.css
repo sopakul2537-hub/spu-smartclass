@@ -572,3 +572,11 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}
 .content{padding-top:24px}
 @media(max-width:1180px){.topbar .search{width:200px}}
 @media(max-width:860px){.topbar{flex-wrap:wrap;height:auto;min-height:64px;padding-top:10px;padding-bottom:10px;row-gap:8px}.top-actions{order:5;width:100%;flex-wrap:wrap}.top-actions .btn{flex:1 1 auto;justify-content:center}}
+/* เมนูซ้ายกระจายเต็มความสูง: แต่ละรายการยืดตามพื้นที่ที่เหลือ */
+.nav{display:flex;flex-direction:column}
+.nav a{flex:1 1 0;min-height:34px;max-height:50px;padding-top:0;padding-bottom:0;margin:2px 0}
+.nav-label{flex:0 0 auto;padding:14px 12px 6px}
+.nav-label:first-child{padding-top:4px}
+@media(max-height:760px){.nav a{min-height:30px;margin:1px 0}.nav-label{padding:8px 12px 2px}}
+@media(max-height:640px){.nav a{min-height:26px}}
+.nav a{max-height:60px}
