@@ -124,22 +124,42 @@
 
   let pushT = null, pushing = false, status = 'idle', lastErr = '';
   const setStatus = (s, e = '') => { status = s; lastErr = e; const el = document.getElementById('cloudStatus'); if (el) el.innerHTML = statusHTML(); };
-  async function push() {
+  /* ซิงก์ขึ้นคลาวด์แบบตรวจเวอร์ชัน: เขียนได้เฉพาะเมื่อข้อมูลบนคลาวด์ยังเป็นเวอร์ชันที่เครื่องนี้รู้จัก
+     ถ้าอีกเครื่องแก้ไปก่อน (updated_at ไม่ตรง) จะไม่เขียนทับ แต่ถามผู้ใช้ว่าจะดึงหรือเขียนทับ */
+  let conflict = false;
+  async function push(force = false) {
     const c = getC(); if (!c || !c.ws || wsStudent) return;
+    if (conflict && !force) return;
     if (pushing) { schedulePush(); return; } pushing = true; setStatus('sync');
+    const rev = c.rev || 0;
     try {
-      const at = new Date().toISOString();
-      await req('/rest/v1/workspaces?id=eq.' + c.ws, { method: 'PATCH', token: await token(), prefer: 'return=minimal', body: { data: window.DB, pub: makePub(window.DB), updated_at: at } });
-      const n = getC(); if (n) { n.syncedAt = at; n.dirty = false; setC(n); } setStatus('ok');
+      const at = new Date().toISOString(); const cond = !force && c.syncedAt ? '&updated_at=eq.' + encodeURIComponent(c.syncedAt) : '';
+      const rows = await req('/rest/v1/workspaces?id=eq.' + c.ws + cond + '&select=updated_at', { method: 'PATCH', token: await token(), prefer: 'return=representation', body: { data: window.DB, pub: makePub(window.DB), updated_at: at } });
+      if (!rows || !rows.length) { conflict = true; setStatus('conflict'); showConflict(); return; }
+      conflict = false;
+      const n = getC(); if (n) { n.syncedAt = rows[0].updated_at || at; n.pushedRev = rev; n.dirty = (n.rev || 0) > rev; setC(n); if (n.dirty) schedulePush(); } setStatus('ok');
     } catch (e) { setStatus('err', e.message); }
     finally { pushing = false; }
+  }
+  let conflictOpen = false;
+  function showConflict() {
+    if (conflictOpen || !sessionStorage.getItem(SESS)) return; conflictOpen = true;
+    SC.modal({ title: 'ข้อมูลบนคลาวด์ถูกแก้จากอีกเครื่อง', body: `<p>มีการบันทึกข้อมูลขึ้นคลาวด์จากอีกเครื่องหลังจากที่เครื่องนี้ซิงก์ครั้งล่าสุด ระบบจึงหยุดซิงก์ไว้ก่อนเพื่อไม่ให้ข้อมูลใดหายโดยไม่รู้ตัว</p><div class="note mt">แนะนำให้ <b>สำรองข้อมูลในเครื่องนี้</b> ไว้ก่อน แล้วเลือกว่าจะใช้ข้อมูลชุดไหน</div>`,
+      foot: `<button class="btn btn-ghost" id="cfBk">${ic('download')}สำรองข้อมูลเครื่องนี้</button><button class="btn btn-ghost" id="cfMine">ใช้ข้อมูลเครื่องนี้ เขียนทับคลาวด์</button><button class="btn btn-primary" id="cfPull">ดึงข้อมูลจากคลาวด์มาใช้</button>`,
+      onMount: (el, close) => {
+        const done = () => { conflictOpen = false; close(); };
+        el.querySelector('#cfBk').onclick = () => { SC.download(`spu-smartclass-backup-${SC.today()}.json`, JSON.stringify(window.DB), 'application/json'); toast('ดาวน์โหลดไฟล์สำรองแล้ว'); };
+        el.querySelector('#cfMine').onclick = async () => { done(); conflict = false; await push(true); if (status === 'ok') toast('เขียนข้อมูลเครื่องนี้ขึ้นคลาวด์แล้ว'); };
+        el.querySelector('#cfPull').onclick = async () => { done(); try { conflict = false; await pullWorkspace(getC()); toast('ดึงข้อมูลจากคลาวด์แล้ว'); document.getElementById('root').innerHTML = ''; SC.render(); setStatus('ok'); } catch (e) { toast('ดึงข้อมูลไม่สำเร็จ: ' + e.message, 'err'); } };
+        const x = el.closest('.modal-bg'); if (x) new MutationObserver((m, o) => { if (!document.body.contains(x)) { conflictOpen = false; o.disconnect(); } }).observe(document.body, { childList: true });
+      } });
   }
   function schedulePush() { clearTimeout(pushT); pushT = setTimeout(push, 1500); }
 
   // ห่อการบันทึกในเครื่อง: บันทึกแล้วซิงก์ขึ้นคลาวด์
   if (!wsStudent) {
     const localSave = window.saveDB;
-    window.saveDB = function () { const ok = localSave(); const c = getC(); if (c && c.ws && !applying) { c.dirty = true; setC(c); schedulePush(); } return ok; };
+    window.saveDB = function () { const ok = localSave(); const c = getC(); if (c && c.ws && !applying) { c.rev = (c.rev || 0) + 1; c.dirty = true; setC(c); schedulePush(); } return ok; };
   }
   let applying = false;
 
@@ -180,7 +200,7 @@
       const rows = await req(`/rest/v1/inbox?ws=eq.${c.ws}&select=id,ops,created_at&order=id.asc&limit=500`, { token: t });
       if (!rows || !rows.length) return 0;
       let n = 0; for (const r of rows) n += applyOps(r.ops, r.created_at);
-      applying = true; window.saveDB(); applying = false; await push();
+      applying = true; window.saveDB(); applying = false; { const cc = getC(); if (cc) { cc.rev = (cc.rev || 0) + 1; cc.dirty = true; setC(cc); } } await push();
       await req(`/rest/v1/inbox?ws=eq.${c.ws}&id=lte.${rows[rows.length - 1].id}`, { method: 'DELETE', token: t, prefer: 'return=minimal' });
       if (n) { toast(`รับข้อมูลจากนักศึกษาใหม่ ${n} รายการ`); if (sessionStorage.getItem(SESS) && !document.body.dataset.dirty && !document.querySelector('.modal-bg, .force-pin') && !/^#\/(settings|tools)/.test(location.hash)) SC.render(); }
       return n;
@@ -196,7 +216,7 @@
     const rows = await req(`/rest/v1/workspaces?select=data,updated_at&id=eq.${c.ws}`, { token: await token() });
     if (!rows || !rows[0]) throw new Error('ไม่พบข้อมูลบนคลาวด์');
     window.DB = rows[0].data; applying = true; window.saveDB(); applying = false;
-    c.syncedAt = rows[0].updated_at; c.dirty = false; setC(c);
+    c.syncedAt = rows[0].updated_at; c.dirty = false; c.pushedRev = c.rev || 0; setC(c);
     const u = JSON.parse(sessionStorage.getItem(SESS) || 'null'); const nu = u && window.DB.staff.find(s => s.id === u.id);
     if (nu) sessionStorage.setItem(SESS, JSON.stringify(nu)); else sessionStorage.removeItem(SESS);
   }
@@ -205,8 +225,10 @@
     const c = getC(); if (!c || !c.ws || wsStudent || c.expired) return;
     try {
       const w = await loadWorkspace(c); if (!w) return;
+      const newer = !c.syncedAt || new Date(w.updated_at) > new Date(c.syncedAt);
+      if (c.dirty && newer && c.syncedAt) { conflict = true; setStatus('conflict'); setTimeout(showConflict, 800); return; }
       if (c.dirty) await push();
-      else if (!c.syncedAt || w.updated_at > c.syncedAt) { await pullWorkspace(c); SC.render(); }
+      else if (newer) { await pullWorkspace(c); SC.render(); }
       await pullInbox(); setStatus('ok');
     } catch (e) { setStatus('err', e.message); }
   }
@@ -225,7 +247,7 @@
     if (c.expired) return `<span class="badge b-warn">ต้องเข้าสู่ระบบคลาวด์ใหม่</span>`;
     if (!c.ws) return `<span class="badge b-warn">ยังไม่ได้อัปโหลดข้อมูล</span>`;
     const t = c.syncedAt ? new Date(c.syncedAt).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) : '–';
-    return status === 'sync' ? `<span class="badge">กำลังซิงก์…</span>` : status === 'err' ? `<span class="badge b-bad">ซิงก์ไม่สำเร็จ</span> <span class="small muted-text">${esc(lastErr)}</span>` : `<span class="badge b-ok">ซิงก์แล้ว</span> <span class="small muted-text">ล่าสุด ${t}</span>`;
+    return status === 'conflict' ? `<span class="badge b-warn">หยุดซิงก์: ข้อมูลบนคลาวด์ถูกแก้จากอีกเครื่อง</span>` : status === 'sync' ? `<span class="badge">กำลังซิงก์…</span>` : status === 'err' ? `<span class="badge b-bad">ซิงก์ไม่สำเร็จ</span> <span class="small muted-text">${esc(lastErr)}</span>` : `<span class="badge b-ok">ซิงก์แล้ว</span> <span class="small muted-text">ล่าสุด ${t}</span>`;
   }
   function cardHTML() {
     const c = getC();
@@ -250,7 +272,7 @@
       const w = await loadWorkspace(c);
       if (w) { c.ws = w.id; setC(c);
         if (await SC.confirmBox('พบข้อมูลบนคลาวด์', 'บัญชีนี้มีข้อมูลบนคลาวด์อยู่แล้ว ต้องการ <b>ดึงข้อมูลจากคลาวด์มาแทนข้อมูลในเบราว์เซอร์นี้</b> ไหม (ถ้าเลือกยกเลิก ข้อมูลในเบราว์เซอร์นี้จะถูกอัปโหลดทับข้อมูลบนคลาวด์)', 'ดึงจากคลาวด์', false)) { await pullWorkspace(c); toast('ดึงข้อมูลจากคลาวด์แล้ว'); SC.render(); return; }
-        await push(); toast('อัปโหลดข้อมูลในเบราว์เซอร์นี้ขึ้นคลาวด์แล้ว');
+        await push(true); toast('อัปโหลดข้อมูลในเบราว์เซอร์นี้ขึ้นคลาวด์แล้ว');
       } else toast('เข้าสู่ระบบคลาวด์แล้ว');
       redraw();
     };
@@ -264,9 +286,9 @@
       catch (e) { err('สมัครไม่สำเร็จ: ' + e.message); } };
     if ($('#cInit')) $('#cInit').onclick = async () => { const c = getC();
       try { const at = new Date().toISOString(); const rows = await req('/rest/v1/workspaces', { method: 'POST', token: await token(), prefer: 'return=representation', body: { data: window.DB, pub: makePub(window.DB), updated_at: at } });
-        c.ws = rows[0].id; c.syncedAt = at; c.dirty = false; setC(c); status = 'ok'; toast('อัปโหลดข้อมูลขึ้นคลาวด์แล้ว'); redraw(); }
+        c.ws = rows[0].id; c.syncedAt = rows[0].updated_at || at; c.dirty = false; c.pushedRev = c.rev || 0; setC(c); status = 'ok'; toast('อัปโหลดข้อมูลขึ้นคลาวด์แล้ว'); redraw(); }
       catch (e) { toast('อัปโหลดไม่สำเร็จ: ' + e.message, 'err'); } };
-    if ($('#cSync')) $('#cSync').onclick = async () => { await push(); const n = await pullInbox(false); if (status === 'ok') toast(n ? `ซิงก์แล้ว รับข้อมูลใหม่ ${n} รายการ` : 'ซิงก์แล้ว'); };
+    if ($('#cSync')) $('#cSync').onclick = async () => { if (conflict) { showConflict(); return; } await push(); const n = await pullInbox(false); if (status === 'ok') toast(n ? `ซิงก์แล้ว รับข้อมูลใหม่ ${n} รายการ` : 'ซิงก์แล้ว'); };
     if ($('#cPull')) $('#cPull').onclick = async () => { if (!await SC.confirmBox('ดึงข้อมูลจากคลาวด์', 'ข้อมูลในเบราว์เซอร์นี้จะถูกแทนที่ด้วยข้อมูลบนคลาวด์ แนะนำให้สำรองข้อมูลก่อน', 'ดึงข้อมูล')) return;
       try { await pullWorkspace(getC()); toast('ดึงข้อมูลจากคลาวด์แล้ว'); document.getElementById('root').innerHTML = ''; SC.render(); } catch (e) { toast('ดึงข้อมูลไม่สำเร็จ: ' + e.message, 'err'); } };
     if ($('#cOut')) $('#cOut').onclick = async () => { if (!await SC.confirmBox('ออกจากระบบคลาวด์', 'ข้อมูลในเบราว์เซอร์นี้ยังอยู่ แต่จะไม่ซิงก์ และ QR ใหม่จะใช้ได้เฉพาะเครื่องนี้', 'ออกจากระบบ')) return;
