@@ -852,3 +852,16 @@ table.tbl.score-tbl{table-layout:fixed;width:100%;min-width:900px}
 @media (max-width:900px){.pf-detail{grid-template-columns:1fr}}
 .pf-sum{font-size:14px;color:var(--muted)}.pf-sum b{color:var(--ink)}.dot-sep{margin:0 6px;color:var(--faint)}
 @media (max-width:640px){.pf-tbl th:nth-child(3),.pf-tbl td:nth-child(3),.pf-tbl th:nth-child(4),.pf-tbl td:nth-child(4){display:none}}
+
+/* single view: by-group */
+.score-tb #sGrp{width:auto;max-width:200px}
+.score-tbl tr.grp-row td{background:var(--sky-50);border-top:2px solid var(--line);padding-top:9px;padding-bottom:9px}
+.score-tbl .grp-input{border-style:dashed;border-color:var(--blue-400);background:var(--surface)}
+.score-tbl .grp-input::placeholder{font-family:inherit;font-size:12px;letter-spacing:0}
+.score-tbl.by-grp tr:not(.grp-row) td:nth-child(2){padding-left:28px}
+.score-tbl .mt-sub{color:var(--muted);font-size:13px;margin-left:6px}
+@media (max-width:760px){
+  .score-tbl tr.grp-row td:first-child{display:table-cell!important}
+  .score-tbl tr.grp-row td:nth-child(2){position:static}
+  .score-tbl.by-grp tr:not(.grp-row) td:nth-child(2){padding-left:14px}
+}
