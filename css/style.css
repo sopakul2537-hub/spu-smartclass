@@ -540,3 +540,6 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}
 .word-tiles span{width:52px;height:60px;display:grid;place-items:center;font-size:28px;font-weight:700;border-radius:10px;background:linear-gradient(160deg,var(--navy-700),var(--blue-600));color:#fff;box-shadow:var(--shadow)}
 .word-th{font-size:38px;font-weight:600;text-align:center;color:var(--ink);margin:16px 0 6px}
 @media(max-width:620px){.gs-opts,.game-opts{grid-template-columns:1fr}.word-tiles span{width:38px;height:46px;font-size:21px}.game-stage{padding:14px}}
+
+.miss-row{display:flex;align-items:center;gap:10px;padding:10px 20px;background:var(--warn-bg);color:var(--warn-ink);border-bottom:1px solid var(--warn-line);font-size:13.5px;text-decoration:none}
+.miss-row:hover{text-decoration:none;filter:brightness(.98)}.miss-row .svg{width:18px;height:18px;color:var(--warn)}

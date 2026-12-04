@@ -151,11 +151,12 @@
   }
 
   /* ---------- แถบเตือนคะแนนไม่ครบที่หน้าหลัก ---------- */
-  window.addEventListener('hashchange', () => setTimeout(missingBanner, 0)); document.addEventListener('DOMContentLoaded', () => setTimeout(missingBanner, 0));
+  let mbT; new MutationObserver(() => { clearTimeout(mbT); mbT = setTimeout(missingBanner, 30); }).observe(document.getElementById('root') || document.body, { childList: true, subtree: true });
   function missingBanner() {
     const h = location.hash.slice(1) || '/'; if (h !== '/' || !D().prefs?.notifyMissing || !$('#view') || $('#missBanner')) return;
     const n = taskRows().filter(r => r.st === 'overdue').length; if (!n) return;
-    $('#view').insertAdjacentHTML('afterbegin', `<div class="note warn mb flex" id="missBanner" style="justify-content:space-between;flex-wrap:wrap">${ic('info')}<span class="grow">มี <b>${n}</b> งานที่เลยกำหนดส่งแล้วแต่คะแนนยังไม่ครบ</span><a class="btn btn-ghost btn-sm" href="#/todo?f=overdue">ดูรายการ</a></div>`);
+    const head = $$('#view .card-head').find(h => h.querySelector('h3')?.textContent.trim() === 'งานที่ต้องดำเนินการ'); if (!head) return;
+    head.insertAdjacentHTML('afterend', `<a class="miss-row" id="missBanner" href="#/todo?f=overdue">${ic('info')}<span class="grow">มี <b>${n}</b> งานที่เลยกำหนดส่งแล้วแต่คะแนนยังไม่ครบ</span><span class="small">ดูรายการ ›</span></a>`);
   }
 
   /* ---------- 6) Live Wall และนาฬิกาจับเวลาสอบ ---------- */
