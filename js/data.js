@@ -138,7 +138,7 @@
     return {
       version: 2,
       staff: [
-        { id: 'T1001', name: 'อ.ศศิธร วัฒนากุล', role: 'teacher', courses: ['c1', 'c2', 'c3'] },
+        { id: '6950175', name: 'อ.ศศิธร วัฒนากุล', role: 'teacher', courses: ['c1', 'c2', 'c3'] },
         { id: 'A0001', name: 'ผู้ดูแลระบบ', role: 'admin', courses: ['c1', 'c2', 'c3'] },
       ],
       students, courses, enroll, groups, plan, assignments, subs, scores, notes, materials, announcements, rounds, activities, forms, portfolio,
@@ -166,6 +166,11 @@
   if (!db.seedFiles) { db.seedFiles = true; const a1 = db.assignments.find(a => a.id === 'c1-a1'); if (a1 && !a1.files) a1.files = [{ name: 'ใบงานที่ 1 (Word)', url: '#', size: 245760 }, { name: 'ตัวอย่างการวิเคราะห์ PEST', url: 'https://www.spu.ac.th' }]; db.materials.c1?.forEach((m, i) => { if (m.week == null) m.week = i < 2 ? 1 : i + 1; }); }
   db.exams = db.exams || [{ id: 'ex1', courseId: 'c1', title: 'แบบทดสอบย่อยบทที่ 1–3 (ออนไลน์)', assignId: 'c1-a2', qids: ['qb1', 'qb2', 'qb3', 'qb4'], minutes: 20, shuffle: true, open: '', close: '', status: 'draft', attempts: [] }];
   db.announcements && Object.values(db.announcements).forEach(list => list.forEach(n => { if (n.scheduleAt === undefined) n.scheduleAt = ''; }));
+  // เปลี่ยนรหัสพนักงานอาจารย์ต้นแบบ T1001 → 6950175 (ข้อมูลเดิมในเครื่องยังอยู่ครบ PIN เดิมใช้ได้)
+  if (!db.migId6950175) { db.migId6950175 = true; const t = db.staff && db.staff.find(x => x.id === 'T1001');
+    if (t && !db.staff.some(x => x.id === '6950175')) { if (t.pinHash) t.pinId = t.pinId || 'T1001'; t.id = '6950175';
+      (db.portfolio || []).forEach(p => { if (p.owner === 'T1001') p.owner = '6950175'; });
+      try { const ss = JSON.parse(sessionStorage.getItem('spu-sc-session')); if (ss && ss.id === 'T1001') sessionStorage.setItem('spu-sc-session', JSON.stringify(t)); } catch (e) {} } }
   window.DB = db;
   window.saveDB = function () { try { localStorage.setItem(KEY, JSON.stringify(window.DB)); } catch (e) { console.warn(e); } };
   window.resetDB = function () { localStorage.removeItem(KEY); location.reload(); };

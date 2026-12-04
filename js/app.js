@@ -236,8 +236,8 @@
   function renderLogin() {
     $('#root').innerHTML = `<div class="login"><section class="login-art"><div class="brand"><div class="brand-mark">SPU</div><div><div class="brand-name" style="color:#fff">SmartClass</div><div class="brand-sub">Sripatum University</div></div></div><h1>ห้องเรียนอัจฉริยะ<br><em>สำหรับการสอนยุคใหม่</em></h1><p>จัดการรายวิชา เช็กชื่อ รับงานผ่าน QR ให้คะแนน และสรุปผลการเรียน ครบในที่เดียว</p><div class="feat"><span>${ic('qr')}ส่งงานผ่าน QR</span><span>${ic('chart')}รายงานเกรดทันที</span><span>${ic('sparkles')}เครื่องมือในชั้นเรียน</span></div></section>
     <section class="login-form"><form class="box" id="loginForm" novalidate><div class="eyebrow" style="font-size:12px;letter-spacing:.16em;color:var(--blue-500);font-weight:600">STAFF SIGN IN</div><h2>เข้าสู่ระบบบุคลากร</h2><p class="muted-text mb">ใช้รหัสพนักงานและ PIN 6 หลัก</p>
-    <div class="field"><label for="sid">รหัสพนักงาน</label><input class="input" id="sid" autocomplete="username" value="T1001"></div>
-    <div class="field"><label for="pin">PIN 6 หลัก</label><input class="input pin-input" id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="••••••"><div class="help">ต้นแบบ: T1001 (อาจารย์) หรือ A0001 (ผู้ดูแลระบบ จัดการข้อมูลอาจารย์ได้) · PIN 123456</div><div class="error-text" id="loginErr" role="alert"></div></div>
+    <div class="field"><label for="sid">รหัสพนักงาน</label><input class="input" id="sid" autocomplete="username" value="6950175"></div>
+    <div class="field"><label for="pin">PIN 6 หลัก</label><input class="input pin-input" id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="••••••"><div class="help">ต้นแบบ: 6950175 (อาจารย์) หรือ A0001 (ผู้ดูแลระบบ จัดการข้อมูลอาจารย์ได้) · PIN 123456</div><div class="error-text" id="loginErr" role="alert"></div></div>
     <button class="btn btn-primary btn-lg" style="width:100%">เข้าสู่ระบบ ${ic('arrowRight')}</button>
     <p class="small muted-text mt" style="text-align:center">นักศึกษาไม่ต้องเข้าสู่ระบบ ใช้ QR จากอาจารย์เพื่อเช็กชื่อหรือส่งงาน</p></form></section></div>`;
     $('#loginForm').onsubmit = (e) => {
@@ -247,7 +247,7 @@
       if (!u) { $('#loginErr').textContent = 'ไม่พบรหัสพนักงานนี้ ตรวจสอบตัวอักษรและตัวเลขอีกครั้ง'; return; }
       if (!/^\d{6}$/.test(pin)) { $('#loginErr').textContent = 'PIN ต้องเป็นตัวเลข 6 หลัก'; return; }
       const ok = (h) => { if (!h) { $('#loginErr').textContent = 'PIN ไม่ถูกต้อง กรุณาลองใหม่'; return; } sessionStorage.setItem(SESS, JSON.stringify(u)); render(); };
-      if (u.pinHash) hashPin(u.id, pin).then(h => ok(h === u.pinHash)); else ok(pin === '123456');
+      if (u.pinHash) hashPin(u.pinId || u.id, pin).then(h => ok(h === u.pinHash)); else ok(pin === '123456');
     };
   }
 
