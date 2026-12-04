@@ -777,3 +777,13 @@ table.tbl.multi-tbl th.mt-col,table.tbl.multi-tbl td.mt-cell{width:132px;min-wid
 table.tbl.multi-tbl th.mt-col .mt-sub{white-space:normal;line-height:1.4}
 table.tbl.multi-tbl .mt-name{width:auto;min-width:190px;max-width:240px}
 #mGrp{max-width:190px!important;width:190px!important}
+/* เต็มความกว้างการ์ด: คอลัมน์คะแนนแบ่งพื้นที่เท่ากัน */
+table.tbl.multi-tbl{width:100%;table-layout:fixed}
+table.tbl.multi-tbl .mt-id{width:96px}
+table.tbl.multi-tbl .mt-name{width:240px;min-width:0;max-width:none;overflow:hidden;text-overflow:ellipsis}
+table.tbl.multi-tbl th.mt-col,table.tbl.multi-tbl td.mt-cell{width:auto;min-width:0;max-width:none}
+table.tbl.multi-tbl .mt-total{width:104px}
+table.tbl.multi-tbl th.mt-col .mt-h{max-width:150px;margin:0 auto}
+@media (max-width:640px){table.tbl.multi-tbl .mt-name{width:140px}}
+.search:has(#mq){max-width:230px;flex:1 1 180px}
+#mGrp{width:160px!important;max-width:160px!important}
