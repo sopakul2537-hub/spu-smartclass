@@ -29,7 +29,7 @@
     arrowLeft: '<path d="M19 12H5M11 18l-6-6 6-6"/>',
     arrowRight: '<path d="M5 12h14M13 6l6 6-6 6"/>',
     logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5M5 12h11"/>',
-    menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+    menu: '<path d="M4 6h16M4 12h16M4 18h16"/>', viewGrid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>', viewList: '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
     file: '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/>',
@@ -278,6 +278,15 @@
     const pct = Math.round(filled / (as.length * n || 1) * 100);
     return `<article class="card course-card" tabindex="0" data-href="#/course/${c.id}"><div class="course-band" style="background:${BANDS[(c.color || 0) % BANDS.length]}"><span class="sec">กลุ่ม ${esc(c.section)} · ${esc(c.term)}</span><span class="code">${esc(c.code)}</span></div><div class="course-body"><div class="flex" style="justify-content:space-between;align-items:flex-start;gap:8px"><h3>${esc(c.name)}</h3>${(c.status || 'เปิดสอน') === 'เปิดสอน' ? '' : `<span class="badge ${c.status === 'ร่าง' ? 'b-warn' : 'b-grey'}" style="flex:none">${esc(c.status)}</span>`}</div><div class="course-meta"><span>${ic('users')}${n} คน</span><span>${ic('clipboard')}${as.length} งาน</span><span>${ic('layers')}${esc(c.mode)}</span></div><div><div class="flex small muted-text" style="justify-content:space-between"><span>ความครบของคะแนน</span><b style="color:var(--ink)">${pct}%</b></div><div class="progress mt-s" style="margin-top:6px"><i style="width:${pct}%"></i></div></div></div></article>`;
   }
+  function courseRow(c) {
+    const n = D().enroll[c.id].length; const as = courseAssign(c.id);
+    const filled = as.reduce((s, a) => s + Object.values(D().scores[a.id] || {}).filter(v => v != null).length, 0);
+    const pct = Math.round(filled / (as.length * n || 1) * 100); const stt = c.status || 'เปิดสอน';
+    return `<tr class="course-row" tabindex="0" data-href="#/course/${c.id}"><td><span class="course-dot" style="background:${BANDS[(c.color || 0) % BANDS.length]}"></span><b class="mono">${esc(c.code)}</b></td><td class="cr-name">${esc(c.name)}</td><td>${esc(c.section)}</td><td>${esc(c.term)}</td><td>${esc(c.mode)}</td><td class="num">${n}</td><td class="num">${as.length}</td><td class="cr-prog"><div class="progress"><i style="width:${pct}%"></i></div><span>${pct}%</span></td><td><span class="badge ${stt === 'เปิดสอน' ? 'b-ok' : stt === 'ร่าง' ? 'b-warn' : 'b-grey'}">${esc(stt)}</span></td></tr>`;
+  }
+  function courseTable(list) {
+    return `<div class="card"><div class="table-wrap"><table class="tbl course-tbl"><thead><tr><th>รหัสวิชา</th><th>ชื่อรายวิชา</th><th>กลุ่ม</th><th>ภาคการศึกษา</th><th>รูปแบบ</th><th class="num">นักศึกษา</th><th class="num">งาน</th><th>ความครบของคะแนน</th><th>สถานะ</th></tr></thead><tbody>${list.map(courseRow).join('')}</tbody></table></div></div>`;
+  }
   function bindCards(root) { $$('[data-href]', root).forEach(el => { el.onclick = () => location.hash = el.dataset.href.slice(1); el.onkeydown = (e) => { if (e.key === 'Enter') el.click(); }; }); }
 
   route('/', (v) => {
@@ -296,9 +305,10 @@
   }, { nav: '/', crumbs: () => '<b>หน้าหลัก</b>' });
 
   route('/courses', (v, p, q) => {
-    const f = q.st || 'เปิดสอน'; const st = (c) => c.status || 'เปิดสอน'; const n = (k) => D().courses.filter(c => k === 'all' || st(c) === k).length; const list = D().courses.filter(c => f === 'all' || st(c) === f);
-    v.innerHTML = pageHead({ eyebrow: 'Courses', title: 'รายวิชาของฉัน', sub: 'รายวิชาที่ได้รับมอบหมาย แยกตามสถานะรายวิชา', actions: `<button class="btn btn-primary" id="addCourse">${ic('plus')}เพิ่มรายวิชา</button>` }) + `<div class="flex mb"><div class="seg">${[['เปิดสอน', 'เปิดสอน'], ['ร่าง', 'ร่าง'], ['ปิดรายวิชา', 'ปิดแล้ว'], ['all', 'ทั้งหมด']].map(([k, t]) => `<a class="btn btn-sm ${f === k ? 'btn-primary' : 'btn-ghost'}" style="border:0" href="#/courses?st=${encodeURIComponent(k)}">${t} (${n(k)})</a>`).join('')}</div></div><div class="grid g3 cards-3">${list.map(courseCard).join('') || `<div class="card card-pad span2"><div class="empty">${ic('book')}<p>ไม่มีรายวิชาในสถานะนี้</p></div></div>`}</div>`;
+    const f = q.st || 'เปิดสอน'; const st = (c) => c.status || 'เปิดสอน'; const n = (k) => D().courses.filter(c => k === 'all' || st(c) === k).length; const list = D().courses.filter(c => f === 'all' || st(c) === f); const view = localStorage.getItem('spu-sc-courseview') === 'list' ? 'list' : 'grid';
+    v.innerHTML = pageHead({ eyebrow: 'Courses', title: 'รายวิชาของฉัน', sub: 'รายวิชาที่ได้รับมอบหมาย แยกตามสถานะรายวิชา', actions: `<button class="btn btn-primary" id="addCourse">${ic('plus')}เพิ่มรายวิชา</button>` }) + `<div class="flex mb"><div class="seg">${[['เปิดสอน', 'เปิดสอน'], ['ร่าง', 'ร่าง'], ['ปิดรายวิชา', 'ปิดแล้ว'], ['all', 'ทั้งหมด']].map(([k, t]) => `<a class="btn btn-sm ${f === k ? 'btn-primary' : 'btn-ghost'}" style="border:0" href="#/courses?st=${encodeURIComponent(k)}">${t} (${n(k)})</a>`).join('')}</div><div class="spacer"></div><div class="seg view-toggle" role="group" aria-label="รูปแบบการแสดงผล"><button type="button" data-view="grid" class="${view === 'grid' ? 'on' : ''}" aria-pressed="${view === 'grid'}" title="แสดงแบบการ์ด">${ic('viewGrid')}<span>การ์ด</span></button><button type="button" data-view="list" class="${view === 'list' ? 'on' : ''}" aria-pressed="${view === 'list'}" title="แสดงแบบตาราง">${ic('viewList')}<span>ตาราง</span></button></div></div>${!list.length ? `<div class="card card-pad"><div class="empty">${ic('book')}<p>ไม่มีรายวิชาในสถานะนี้</p></div></div>` : view === 'list' ? courseTable(list) : `<div class="grid g3 cards-3">${list.map(courseCard).join('')}</div>`}`;
     bindCards(v);
+    $$('[data-view]', v).forEach(b => b.onclick = () => { localStorage.setItem('spu-sc-courseview', b.dataset.view); render(); });
     $('#addCourse').onclick = () => window.SC.courseForm();
   }, { nav: '/courses', crumbs: () => '<b>รายวิชาของฉัน</b>' });
 
