@@ -1,0 +1,347 @@
+/* ส่วนเพิ่มชุดที่ 1: ระบบข้อสอบในรายวิชา, ประกาศและการสื่อสาร, ตารางสอน, ประวัติคะแนน */
+(function () {
+  const { ic, $, $$, esc, fmtDate, fmtTime, fmtDT, today, uid, nowLocal, toast, modal, confirmBox, qrModal, exportRows, parseCSV, download,
+    D, student, course, sname, courseStudents, courseAssign, me, route, go, render, pageHead, save, TH_M } = window.SC;
+
+  /* =====================================================================
+     1) ระบบข้อสอบในรายวิชา
+     ===================================================================== */
+  const QTYPE = { single: 'เลือกตอบข้อเดียว', multi: 'เลือกได้หลายข้อ', tf: 'ถูก/ผิด', short: 'เติมคำตอบสั้น' };
+  const bank = (cid) => (D().qbank[cid] = D().qbank[cid] || []);
+  const examsOf = (cid) => D().exams.filter(x => x.courseId === cid);
+  const qById = (cid, id) => bank(cid).find(q => q.id === id);
+  const examTotal = (ex) => ex.qids.reduce((s, id) => s + (qById(ex.courseId, id)?.points || 0), 0);
+  const norm = (v) => String(v ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+  function gradeAnswer(q, a) {
+    if (!q) return 0;
+    if (q.type === 'multi') return Array.isArray(a) && Array.isArray(q.answer) && a.length === q.answer.length && a.every(x => q.answer.includes(x)) ? q.points : 0;
+    if (q.type === 'short') return String(q.answer).split('|').some(x => norm(x) === norm(a)) ? q.points : 0;
+    return a != null && a === q.answer ? q.points : 0;
+  }
+  function examStatus(ex) { const n = nowLocal(); if (ex.status === 'draft') return ['ฉบับร่าง', 'b-grey']; if (ex.status === 'closed' || (ex.close && n > ex.close)) return ['ปิดแล้ว', 'b-grey']; if (ex.open && n < ex.open) return ['รอเปิด', 'b-blue']; return ['เปิดสอบ', 'b-ok']; }
+  const scaled = (ex, raw) => { const a = D().assignments.find(x => x.id === ex.assignId); const tot = examTotal(ex) || 1; return a ? Math.round(raw / tot * a.max * 100) / 100 : raw; };
+
+  // ข้อมูลตัวอย่างผลสอบ (ครั้งแรกเท่านั้น)
+  (function seedAttempts() {
+    const ex = D().exams.find(x => x.id === 'ex1'); if (!ex || ex.attempts.length || D()._examSeeded) return;
+    const ids = (D().enroll.c1 || []).slice(0, 8); let r = 7;
+    const rnd = () => { r = (r * 9301 + 49297) % 233280; return r / 233280; };
+    ids.forEach((sid, i) => { const answers = {}; ex.qids.forEach(id => { const q = qById('c1', id); if (!q) return; if (q.type === 'multi') answers[id] = rnd() < .6 ? [...q.answer] : [q.options[0]]; else answers[id] = rnd() < .7 ? q.answer : q.options?.[0]; });
+      const raw = ex.qids.reduce((s, id) => s + gradeAnswer(qById('c1', id), answers[id]), 0);
+      ex.attempts.push({ sid, start: '2026-12-02T10:0' + i + ':00', at: '2026-12-02T10:1' + i + ':00', answers, raw, flags: i === 3 ? ['สลับหน้าจอ 4 ครั้ง'] : i === 6 ? ['หมดเวลา ส่งอัตโนมัติ'] : [], confirmed: false }); });
+    ex.status = 'closed'; ex.open = '2026-12-02T10:00'; ex.close = '2026-12-02T10:30'; D()._examSeeded = true; save();
+  })();
+
+  function examsTab(b, c, q) {
+    const sub = q.sub || 'sets';
+    const head = `<div class="flex mb" style="flex-wrap:wrap;gap:12px"><div class="seg"><a class="btn btn-sm ${sub === 'sets' ? 'btn-primary' : 'btn-ghost'}" href="#/course/${c.id}/exams?sub=sets" style="border:0">ชุดข้อสอบ</a><a class="btn btn-sm ${sub === 'bank' ? 'btn-primary' : 'btn-ghost'}" href="#/course/${c.id}/exams?sub=bank" style="border:0">คลังคำถาม (${bank(c.id).length})</a><a class="btn btn-sm ${sub === 'rooms' ? 'btn-primary' : 'btn-ghost'}" href="#/course/${c.id}/exams?sub=rooms" style="border:0">ห้องสอบและผลการตรวจ</a></div></div>`;
+    b.innerHTML = head + '<div id="exBody"></div>';
+    const body = $('#exBody', b);
+    if (sub === 'bank') bankView(body, c); else if (sub === 'rooms') roomsView(body, c, q.e); else setsView(body, c);
+  }
+
+  function setsView(body, c) {
+    const draw = () => {
+      const xs = examsOf(c.id);
+      body.innerHTML = `<div class="flex mb" style="justify-content:space-between;flex-wrap:wrap;gap:10px"><p class="muted-text small">ชุดข้อสอบดึงคำถามจากคลังคำถาม และผูกกับหัวข้อการประเมินเพื่อส่งคะแนนเข้าสมุดคะแนน</p><button class="btn btn-primary" id="newEx">${ic('plus')}สร้างข้อสอบ</button></div>
+      <div class="grid g3">${xs.map(ex => { const st = examStatus(ex); const a = D().assignments.find(x => x.id === ex.assignId); return `<article class="card"><div class="card-pad"><div class="flex mb"><span class="badge ${st[1]}">${st[0]}</span>${ex.shuffle ? '<span class="badge b-grey">สลับข้อ</span>' : ''}</div><h3>${esc(ex.title)}</h3><p class="small muted-text mt-s">${ex.qids.length} ข้อ · ${examTotal(ex)} คะแนน · ${ex.minutes} นาที</p><p class="small muted-text">ส่งคะแนนเข้า: ${a ? esc(a.title) + ` (เต็ม ${a.max})` : '<span style="color:var(--bad)">ยังไม่ผูกหัวข้อ</span>'}</p>${ex.open ? `<p class="small muted-text">ช่วงสอบ ${fmtDT(ex.open)}${ex.close ? ' – ' + fmtTime(ex.close) : ''}</p>` : ''}<p class="small mt-s"><b>${ex.attempts.length}</b> คนส่งแล้ว</p></div><div class="toolbar" style="border-top:1px solid var(--line-soft);border-bottom:0">${ex.status === 'open' ? `<button class="btn btn-soft btn-sm" data-close-ex="${ex.id}">ปิดห้องสอบ</button><button class="icon-btn" data-qr="${ex.id}" title="QR เข้าห้องสอบ">${ic('qr')}</button>` : `<button class="btn btn-primary btn-sm" data-open="${ex.id}">${ic('qr')}เปิดห้องสอบ</button>`}<a class="btn btn-ghost btn-sm" href="#/course/${c.id}/exams?sub=rooms&e=${ex.id}">ผลสอบ</a><span class="grow"></span><button class="icon-btn" data-edit="${ex.id}" title="แก้ไข">${ic('edit')}</button><button class="icon-btn" data-del="${ex.id}" title="ลบ">${ic('trash')}</button></div></article>`; }).join('') || `<div class="card empty" style="grid-column:1/-1">${ic('award')}<p>ยังไม่มีชุดข้อสอบ</p></div>`}</div>`;
+      $('#newEx', body).onclick = () => examForm(c, null, draw);
+      $$('[data-edit]', body).forEach(x => x.onclick = () => examForm(c, D().exams.find(e => e.id === x.dataset.edit), draw));
+      $$('[data-del]', body).forEach(x => x.onclick = async () => { const ex = D().exams.find(e => e.id === x.dataset.del); if (await confirmBox('ลบชุดข้อสอบ', `ลบ “${esc(ex.title)}” และผลสอบ ${ex.attempts.length} รายการ คะแนนที่ยืนยันเข้าสมุดคะแนนแล้วจะยังอยู่`, 'ลบ')) { D().exams = D().exams.filter(e => e !== ex); save(); draw(); } });
+      $$('[data-qr]', body).forEach(x => x.onclick = () => { const ex = D().exams.find(e => e.id === x.dataset.qr); qrModal(ex.title, `${c.code} กลุ่ม ${c.section} · ${ex.minutes} นาที`, '#/x/' + ex.id); });
+      $$('[data-close-ex]', body).forEach(x => x.onclick = () => { const ex = D().exams.find(e => e.id === x.dataset.closeEx); ex.status = 'closed'; ex.close = ex.close && ex.close < nowLocal() ? ex.close : nowLocal(); save(); draw(); toast('ปิดห้องสอบแล้ว'); });
+      $$('[data-open]', body).forEach(x => x.onclick = () => { const ex = D().exams.find(e => e.id === x.dataset.open); openRoom(c, ex, draw); });
+    };
+    draw();
+  }
+
+  function openRoom(c, ex, done) {
+    if (!ex.qids.length) { toast('ชุดข้อสอบยังไม่มีคำถาม', 'err'); return; }
+    if (!ex.assignId) { toast('กรุณาผูกหัวข้อการประเมินก่อนเปิดห้องสอบ', 'err'); return; }
+    const end = new Date(Date.now() + (ex.minutes + 10) * 60000); end.setMinutes(end.getMinutes() - end.getTimezoneOffset());
+    modal({ title: 'เปิดห้องสอบ', body: `<p class="mb"><b>${esc(ex.title)}</b> · ${ex.qids.length} ข้อ · ทำได้ ${ex.minutes} นาทีต่อคน</p><div class="row-2"><div class="field"><label>เริ่มเข้าห้องสอบได้</label><input class="input" type="datetime-local" id="o" value="${nowLocal()}"></div><div class="field"><label>ปิดรับคำตอบ</label><input class="input" type="datetime-local" id="cl" value="${end.toISOString().slice(0, 16)}"></div></div><div class="note">นักศึกษาสอบได้คนละ 1 ครั้ง ระบบบันทึกการสลับหน้าจอและส่งอัตโนมัติเมื่อหมดเวลา</div><div class="error-text" id="err"></div>`,
+      foot: `<button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-primary" id="ok">${ic('qr')}เปิดและแสดง QR</button>`,
+      onMount: (el, close) => $('#ok', el).onclick = () => { const o = $('#o', el).value, cl = $('#cl', el).value; if (!o || !cl || cl <= o) { $('#err', el).textContent = 'เวลาปิดต้องหลังเวลาเริ่ม'; return; } Object.assign(ex, { status: 'open', open: o, close: cl }); save(); close(); done(); qrModal(ex.title, `${c.code} กลุ่ม ${c.section} · ${fmtTime(o)}–${fmtTime(cl)}`, '#/x/' + ex.id); } });
+  }
+
+  function examForm(c, ex, done) {
+    const isNew = !ex; ex = ex || { id: uid('ex'), courseId: c.id, title: '', assignId: '', qids: [], minutes: 30, shuffle: true, open: '', close: '', status: 'draft', attempts: [] };
+    const as = courseAssign(c.id); const qs = bank(c.id); const topics = [...new Set(qs.map(q => q.topic).filter(Boolean))];
+    modal({ title: isNew ? 'สร้างข้อสอบ' : 'แก้ไขข้อสอบ', wide: true, body: `<div class="field"><label>ชื่อชุดข้อสอบ</label><input class="input" id="t" value="${esc(ex.title)}"></div><div class="row-2"><div class="field"><label>ส่งคะแนนเข้าหัวข้อการประเมิน</label><select class="input" id="as"><option value="">— เลือก —</option>${as.map(a => `<option value="${a.id}" ${a.id === ex.assignId ? 'selected' : ''}>${esc(a.title)} (เต็ม ${a.max})</option>`).join('')}</select><div class="help">คะแนนดิบจะแปลงเป็นสัดส่วนของคะแนนเต็มหัวข้อนี้</div></div><div class="field"><label>เวลาทำข้อสอบ (นาที)</label><input class="input" type="number" min="1" id="mi" value="${ex.minutes}"></div></div><label class="flex small mb"><input type="checkbox" id="sh" ${ex.shuffle ? 'checked' : ''}> สลับลำดับข้อและตัวเลือกให้นักศึกษาแต่ละคน</label>
+      <div class="flex" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><label style="font-weight:500;color:var(--navy-700);font-size:13.5px">เลือกคำถามจากคลัง (<span id="cnt"></span>)</label><select class="input input-sm" id="tp" style="width:auto"><option value="">ทุกหัวข้อ</option>${topics.map(t => `<option>${esc(t)}</option>`).join('')}</select></div>
+      <div class="table-wrap mt-s" style="max-height:300px;border:1px solid var(--line);border-radius:10px"><table class="tbl"><thead><tr><th style="width:36px"><input type="checkbox" id="all" aria-label="เลือกทั้งหมด"></th><th>คำถาม</th><th>หัวข้อ</th><th>ประเภท</th><th class="num">คะแนน</th></tr></thead><tbody>${qs.map(q => `<tr data-topic="${esc(q.topic || '')}"><td><input type="checkbox" data-q="${q.id}" ${ex.qids.includes(q.id) ? 'checked' : ''}></td><td class="wrap">${esc(q.q)}</td><td class="small">${esc(q.topic || '–')}</td><td class="small">${QTYPE[q.type]}</td><td class="num mono">${q.points}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">คลังคำถามยังว่าง เพิ่มคำถามที่แท็บคลังคำถามก่อน</td></tr>'}</tbody></table></div><div class="error-text" id="err"></div>`,
+      foot: `<button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-primary" id="ok">บันทึกชุดข้อสอบ</button>`,
+      onMount: (el, close) => {
+        const cnt = () => { const sel = $$('[data-q]:checked', el).map(x => qById(c.id, x.dataset.q)); $('#cnt', el).textContent = `${sel.length} ข้อ · ${sel.reduce((s, q) => s + q.points, 0)} คะแนน`; }; cnt();
+        $$('[data-q]', el).forEach(x => x.onchange = cnt);
+        $('#all', el).onchange = (e) => { $$('tbody tr', el).forEach(tr => { if (tr.style.display !== 'none') { const cb = $('[data-q]', tr); if (cb) cb.checked = e.target.checked; } }); cnt(); };
+        $('#tp', el).onchange = (e) => $$('tbody tr[data-topic]', el).forEach(tr => tr.style.display = !e.target.value || tr.dataset.topic === e.target.value ? '' : 'none');
+        $('#ok', el).onclick = () => { const t = $('#t', el).value.trim(); if (!t) { $('#err', el).textContent = 'กรุณากรอกชื่อชุดข้อสอบ'; return; }
+          if (ex.attempts.length && !isNew) { const newQ = $$('[data-q]:checked', el).map(x => x.dataset.q).join(); if (newQ !== ex.qids.join()) { $('#err', el).textContent = 'มีผู้สอบแล้ว ไม่สามารถเปลี่ยนคำถามได้ (สร้างชุดใหม่แทน)'; return; } }
+          Object.assign(ex, { title: t, assignId: $('#as', el).value, minutes: Math.max(1, +$('#mi', el).value || 30), shuffle: $('#sh', el).checked, qids: $$('[data-q]:checked', el).map(x => x.dataset.q) });
+          if (isNew) D().exams.push(ex); save(); close(); toast('บันทึกชุดข้อสอบแล้ว'); done(); };
+      } });
+  }
+
+  function bankView(body, c) {
+    let topic = '';
+    const draw = () => {
+      const qs = bank(c.id).filter(q => !topic || q.topic === topic); const topics = [...new Set(bank(c.id).map(q => q.topic).filter(Boolean))];
+      const used = (id) => examsOf(c.id).filter(ex => ex.qids.includes(id)).length;
+      body.innerHTML = `<section class="card"><div class="toolbar"><select class="input" id="tp" style="max-width:220px"><option value="">ทุกหัวข้อ (${bank(c.id).length})</option>${topics.map(t => `<option ${t === topic ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select><div class="grow"></div><button class="btn btn-ghost btn-sm" id="exp">${ic('download')}ส่งออก</button><button class="btn btn-ghost btn-sm" id="paste">${ic('upload')}วางคำถามหลายข้อ</button><button class="btn btn-primary btn-sm" id="add">${ic('plus')}เพิ่มคำถาม</button></div>
+      <div class="table-wrap"><table class="tbl"><thead><tr><th>#</th><th>คำถาม</th><th>หัวข้อ</th><th>ประเภท</th><th>เฉลย</th><th class="num">คะแนน</th><th class="num">ใช้ใน</th><th class="num">จัดการ</th></tr></thead><tbody>${qs.map((q, i) => `<tr><td class="mono muted-text">${i + 1}</td><td class="wrap">${esc(q.q)}</td><td class="small">${esc(q.topic || '–')}</td><td><span class="badge b-grey">${QTYPE[q.type]}</span></td><td class="small">${esc([].concat(q.answer).join(', '))}</td><td class="num mono">${q.points}</td><td class="num small">${used(q.id)} ชุด</td><td class="actions-cell"><button class="icon-btn" data-e="${q.id}" title="แก้ไข">${ic('edit')}</button><button class="icon-btn" data-c="${q.id}" title="ทำสำเนา">${ic('copy')}</button><button class="icon-btn" data-d="${q.id}" title="ลบ">${ic('trash')}</button></td></tr>`).join('') || '<tr><td colspan="8" class="empty">ยังไม่มีคำถาม</td></tr>'}</tbody></table></div></section>`;
+      $('#tp', body).onchange = (e) => { topic = e.target.value; draw(); };
+      $('#add', body).onclick = () => qForm(c, null, draw);
+      $('#paste', body).onclick = () => pasteQs(c, draw);
+      $('#exp', body).onclick = () => exportRows(`${c.code}-question-bank`, [['หัวข้อ', 'ประเภท', 'คำถาม', 'ตัวเลือก', 'เฉลย', 'คะแนน'], ...bank(c.id).map(q => [q.topic || '', QTYPE[q.type], q.q, (q.options || []).join(' | '), [].concat(q.answer).join(' | '), q.points])], 'xls');
+      $$('[data-e]', body).forEach(x => x.onclick = () => qForm(c, qById(c.id, x.dataset.e), draw));
+      $$('[data-c]', body).forEach(x => x.onclick = () => { const q = qById(c.id, x.dataset.c); bank(c.id).push({ ...JSON.parse(JSON.stringify(q)), id: uid('qb') }); save(); draw(); toast('ทำสำเนาแล้ว'); });
+      $$('[data-d]', body).forEach(x => x.onclick = async () => { const n = used(x.dataset.d); if (n) { toast(`คำถามนี้ใช้อยู่ใน ${n} ชุดข้อสอบ นำออกจากชุดก่อน`, 'err'); return; } if (await confirmBox('ลบคำถาม', 'ต้องการลบคำถามนี้ออกจากคลังหรือไม่', 'ลบ')) { D().qbank[c.id] = bank(c.id).filter(q => q.id !== x.dataset.d); save(); draw(); } });
+    };
+    draw();
+  }
+
+  function qForm(c, q, done) {
+    const isNew = !q; q = q || { id: uid('qb'), type: 'single', q: '', options: ['', '', '', ''], answer: '', points: 1, topic: '' };
+    modal({ title: isNew ? 'เพิ่มคำถาม' : 'แก้ไขคำถาม', wide: true, body: `<div class="row-2"><div class="field"><label>ประเภท</label><select class="input" id="ty">${Object.entries(QTYPE).map(([k, t]) => `<option value="${k}" ${q.type === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div><div class="row-2"><div class="field"><label>หัวข้อ/บท</label><input class="input" id="tp" value="${esc(q.topic || '')}"></div><div class="field"><label>คะแนน</label><input class="input" type="number" min="0" step="0.5" id="pt" value="${q.points}"></div></div></div><div class="field"><label>คำถาม</label><textarea class="input" id="qq">${esc(q.q)}</textarea></div><div id="optBox"></div><div class="error-text" id="err"></div>`,
+      foot: `<button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-primary" id="ok">บันทึก</button>`,
+      onMount: (el, close) => {
+        const drawOpts = () => { const ty = $('#ty', el).value;
+          if (ty === 'short') $('#optBox', el).innerHTML = `<div class="field"><label>คำตอบที่ถูก (ถ้ามีหลายแบบ คั่นด้วย |)</label><input class="input" id="ans" value="${esc(q.type === 'short' ? q.answer : '')}"><div class="help">ไม่สนตัวพิมพ์เล็กใหญ่และช่องว่างซ้ำ</div></div>`;
+          else { const opts = ty === 'tf' ? ['ถูก', 'ผิด'] : (q.type === 'tf' || !q.options ? ['', '', '', ''] : q.options); const ans = [].concat(q.answer);
+            $('#optBox', el).innerHTML = `<label style="font-weight:500;color:var(--navy-700);font-size:13.5px">ตัวเลือก (ติ๊กข้อที่ถูก)</label>${opts.map((o, i) => `<div class="row mt-s"><input type="${ty === 'multi' ? 'checkbox' : 'radio'}" name="cor" data-i="${i}" ${o && ans.includes(o) ? 'checked' : ''} aria-label="ข้อที่ถูก"><input class="input grow" data-o="${i}" value="${esc(o)}" ${ty === 'tf' ? 'readonly' : ''} placeholder="ตัวเลือก ${i + 1}"></div>`).join('')}${ty === 'tf' ? '' : `<button class="btn btn-ghost btn-sm mt-s" id="addO">${ic('plus')}เพิ่มตัวเลือก</button>`}`;
+            if ($('#addO', el)) $('#addO', el).onclick = () => { q.options = $$('[data-o]', el).map(x => x.value).concat(''); q.type = ty; drawOpts(); }; } };
+        $('#ty', el).onchange = () => { q.options = $$('[data-o]', el).map(x => x.value); drawOpts(); }; drawOpts();
+        $('#ok', el).onclick = () => { const ty = $('#ty', el).value; const text = $('#qq', el).value.trim(); if (!text) { $('#err', el).textContent = 'กรุณากรอกคำถาม'; return; } let options, answer;
+          if (ty === 'short') { answer = $('#ans', el).value.trim(); if (!answer) { $('#err', el).textContent = 'กรุณากรอกคำตอบที่ถูก'; return; } }
+          else { const raw = $$('[data-o]', el).map((x, i) => ({ v: x.value.trim(), ok: $(`[data-i="${i}"]`, el).checked })).filter(o => o.v); options = raw.map(o => o.v); const cor = raw.filter(o => o.ok).map(o => o.v);
+            if (options.length < 2) { $('#err', el).textContent = 'ต้องมีตัวเลือกอย่างน้อย 2 ข้อ'; return; } if (!cor.length) { $('#err', el).textContent = 'กรุณาเลือกข้อที่ถูก'; return; } if (new Set(options).size !== options.length) { $('#err', el).textContent = 'มีตัวเลือกซ้ำกัน'; return; } answer = ty === 'multi' ? cor : cor[0]; }
+          Object.assign(q, { type: ty, q: text, options, answer, points: Math.max(0, +$('#pt', el).value || 0), topic: $('#tp', el).value.trim() }); if (ty === 'short') delete q.options;
+          if (isNew) bank(c.id).push(q); save(); close(); toast('บันทึกคำถามแล้ว'); done(); };
+      } });
+  }
+
+  function pasteQs(c, done) {
+    modal({ title: 'วางคำถามหลายข้อ', wide: true, body: `<p class="small muted-text mb">บรรทัดแรกคือคำถาม ตามด้วยตัวเลือกที่ขึ้นต้นด้วย - และใส่ * หน้าข้อที่ถูก (ถูกหลายข้อได้) เว้นบรรทัดว่างระหว่างข้อ</p><div class="row-2"><div class="field"><label>หัวข้อ/บท</label><input class="input" id="tp" placeholder="เช่น บทที่ 6"></div><div class="field"><label>คะแนนต่อข้อ</label><input class="input" type="number" id="pt" value="1" min="0"></div></div><textarea class="input" id="t" style="min-height:170px">การสื่อสารแบบใดไหลจากผู้บริหารลงสู่พนักงาน\n*- การสื่อสารจากบนลงล่าง\n- การสื่อสารจากล่างขึ้นบน\n- การสื่อสารแนวนอน</textarea><div id="pv" class="mt"></div>`,
+      foot: `<button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-ghost" id="chk">ตรวจตัวอย่าง</button><button class="btn btn-primary" id="ok" disabled>เพิ่มเข้าคลัง</button>`,
+      onMount: (el, close) => { let parsed = [];
+        $('#chk', el).onclick = () => { parsed = $('#t', el).value.trim().split(/\n\s*\n/).map(b => { const L = b.split('\n').map(s => s.trim()).filter(Boolean); const opts = L.slice(1).map(l => ({ ok: l.startsWith('*'), t: l.replace(/^\*?\s*-\s*/, '') })); const cor = opts.filter(o => o.ok).map(o => o.t);
+          return { q: L[0], options: opts.map(o => o.t), answer: cor.length > 1 ? cor : cor[0], type: cor.length > 1 ? 'multi' : 'single', err: opts.length < 2 ? 'ตัวเลือกน้อยกว่า 2' : !cor.length ? 'ไม่มีเฉลย' : '' }; });
+          $('#pv', el).innerHTML = `<table class="tbl"><thead><tr><th>คำถาม</th><th>ตัวเลือก</th><th>เฉลย</th><th>ผล</th></tr></thead><tbody>${parsed.map(p => `<tr><td class="wrap">${esc(p.q)}</td><td class="small wrap">${p.options.map(esc).join(' / ')}</td><td class="small">${esc([].concat(p.answer || '–').join(', '))}</td><td>${p.err ? `<span class="badge b-bad">${p.err}</span>` : '<span class="badge b-ok">พร้อม</span>'}</td></tr>`).join('')}</tbody></table>`; $('#ok', el).disabled = !parsed.some(p => !p.err); };
+        $('#ok', el).onclick = () => { const ok = parsed.filter(p => !p.err); const tp = $('#tp', el).value.trim(); const pt = +$('#pt', el).value || 1; ok.forEach(p => bank(c.id).push({ id: uid('qb'), type: p.type, q: p.q, options: p.options, answer: p.answer, points: pt, topic: tp })); save(); close(); done(); toast(`เพิ่ม ${ok.length} ข้อเข้าคลัง`); }; } });
+  }
+
+  function roomsView(body, c, eid) {
+    const xs = examsOf(c.id); if (!xs.length) { body.innerHTML = `<div class="card empty">${ic('award')}<p>ยังไม่มีชุดข้อสอบ</p></div>`; return; }
+    let ex = xs.find(x => x.id === eid) || xs.find(x => x.attempts.length) || xs[0];
+    const draw = () => {
+      const a = D().assignments.find(x => x.id === ex.assignId); const tot = examTotal(ex); const st = examStatus(ex);
+      const studs = courseStudents(c.id); const byId = Object.fromEntries(ex.attempts.map(t => [t.sid, t]));
+      const done = ex.attempts.length; const avg = done ? ex.attempts.reduce((s, t) => s + t.raw, 0) / done : 0; const flagged = ex.attempts.filter(t => t.flags.length).length;
+      const unconf = ex.attempts.filter(t => !t.confirmed || (a && D().scores[a.id]?.[t.sid] !== scaled(ex, t.raw))).length;
+      body.innerHTML = `<section class="card mb"><div class="toolbar"><select class="input" id="exSel" style="max-width:360px">${xs.map(x => `<option value="${x.id}" ${x === ex ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select><span class="badge ${st[1]}">${st[0]}</span><div class="grow"></div><button class="btn btn-ghost btn-sm" id="exp">${ic('download')}ส่งออกผลสอบ</button><button class="btn btn-primary btn-sm" id="conf" ${unconf && a ? '' : 'disabled'}>${ic('check')}ยืนยันคะแนนเข้าสมุดคะแนน${unconf ? ` (${unconf})` : ''}</button></div>
+      <div class="toolbar small muted-text" style="gap:18px;border-bottom:0"><span>ส่งแล้ว <b style="color:var(--ink)">${done}/${studs.length}</b></span><span>คะแนนเฉลี่ย <b style="color:var(--ink)">${avg.toFixed(2)}/${tot}</b></span><span>มีเหตุผิดปกติ <b style="color:${flagged ? 'var(--warn)' : 'var(--navy-800)'}">${flagged}</b></span><span>${a ? `แปลงเป็นคะแนนหัวข้อ “${esc(a.title)}” เต็ม ${a.max}` : '<span style="color:var(--bad)">ยังไม่ผูกหัวข้อการประเมิน</span>'}</span></div></section>
+      <section class="card"><div class="table-wrap"><table class="tbl"><thead><tr><th>รหัสนักศึกษา</th><th>ชื่อ–นามสกุล</th><th>เหตุผิดปกติ</th><th>ส่งเมื่อ</th><th class="num">คะแนนดิบ</th><th class="num">คะแนนตามหัวข้อ</th><th>สถานะ</th><th class="num">จัดการ</th></tr></thead><tbody>${studs.map(s => { const t = byId[s.id]; if (!t) return `<tr><td class="mono">${s.id}</td><td>${esc(s.name)}</td><td>–</td><td class="muted-text">ยังไม่สอบ</td><td class="num">–</td><td class="num">–</td><td><span class="badge b-grey">ยังไม่สอบ</span></td><td></td></tr>`;
+        const inBook = a && D().scores[a.id]?.[s.id] === scaled(ex, t.raw);
+        return `<tr><td class="mono">${s.id}</td><td>${esc(s.name)}</td><td>${t.flags.length ? t.flags.map(f => `<span class="badge b-warn">${esc(f)}</span>`).join(' ') : '<span class="muted-text">–</span>'}</td><td class="small mono">${fmtDT(t.at)}</td><td class="num mono">${t.raw}/${tot}</td><td class="num mono"><b>${scaled(ex, t.raw)}</b></td><td>${inBook ? '<span class="badge b-ok">อยู่ในสมุดคะแนน</span>' : '<span class="badge b-blue">รอยืนยัน</span>'}</td><td class="actions-cell"><button class="btn btn-ghost btn-sm" data-v="${s.id}">ดูคำตอบ</button><button class="icon-btn" data-r="${s.id}" title="ให้สอบใหม่">${ic('trash')}</button></td></tr>`; }).join('')}</tbody></table></div></section>`;
+      $('#exSel', body).onchange = (e) => { ex = xs.find(x => x.id === e.target.value); draw(); };
+      $('#exp', body).onclick = () => exportRows(`${c.code}-${ex.title}`, [['รหัสนักศึกษา', 'ชื่อ-นามสกุล', 'เริ่ม', 'ส่ง', 'คะแนนดิบ', 'คะแนนเต็ม', 'คะแนนตามหัวข้อ', 'เหตุผิดปกติ'], ...ex.attempts.map(t => [t.sid, sname(t.sid), fmtDT(t.start), fmtDT(t.at), t.raw, tot, scaled(ex, t.raw), t.flags.join('; ')])], 'xls');
+      $('#conf', body).onclick = () => { const sc = D().scores[a.id] = D().scores[a.id] || {}; const pending = {}; ex.attempts.forEach(t => { const v = scaled(ex, t.raw); if (sc[t.sid] !== v) pending[t.sid] = v; });
+        if (!Object.keys(pending).length) { ex.attempts.forEach(t => t.confirmed = true); save(); draw(); toast('คะแนนตรงกับสมุดคะแนนแล้ว'); return; }
+        window.SC.reviewScores(c, a, sc, pending, 'ยืนยันจากห้องสอบ · ' + ex.title, () => { ex.attempts.forEach(t => t.confirmed = true); save(); draw(); }); };
+      $$('[data-v]', body).forEach(x => x.onclick = () => attemptDetail(ex, byId[x.dataset.v]));
+      $$('[data-r]', body).forEach(x => x.onclick = async () => { if (await confirmBox('ให้สอบใหม่', `ลบผลสอบของ ${esc(sname(x.dataset.r))} เพื่อให้เข้าสอบใหม่ได้ คะแนนในสมุดคะแนนจะไม่เปลี่ยนจนกว่าจะยืนยันใหม่`, 'ลบผลสอบ')) { ex.attempts = ex.attempts.filter(t => t.sid !== x.dataset.r); save(); draw(); } });
+    };
+    draw();
+  }
+
+  function attemptDetail(ex, t) {
+    modal({ title: 'คำตอบของ ' + sname(t.sid), wide: true, body: `<p class="small muted-text mb">${t.sid} · เริ่ม ${fmtDT(t.start)} · ส่ง ${fmtDT(t.at)} · คะแนนดิบ ${t.raw}/${examTotal(ex)}${t.flags.length ? ' · ' + t.flags.map(esc).join(', ') : ''}</p>${ex.qids.map((id, i) => { const q = qById(ex.courseId, id); if (!q) return ''; const a = t.answers[id]; const p = gradeAnswer(q, a);
+      return `<div class="card card-pad mb" style="border-left:4px solid ${p ? 'var(--ok)' : 'var(--bad)'}"><div class="flex" style="justify-content:space-between"><b>ข้อ ${i + 1}. ${esc(q.q)}</b><span class="badge ${p ? 'b-ok' : 'b-bad'}">${p}/${q.points}</span></div><p class="small mt-s">ตอบ: <b>${esc([].concat(a ?? '– ไม่ได้ตอบ –').join(', '))}</b></p><p class="small muted-text">เฉลย: ${esc([].concat(q.answer).join(', '))}</p></div>`; }).join('')}`, foot: '<button class="btn btn-primary" data-close>ปิด</button>' });
+  }
+
+  // หน้าสอบของนักศึกษา
+  route('/x/:id', (root, { id }) => {
+    const ex = D().exams.find(x => x.id === id); const c = ex && course(ex.courseId);
+    const frame = (sub, body) => `<div class="public"><div class="brand"><div class="brand-mark">SPU</div><div><div class="brand-name">SmartClass</div><div class="brand-sub">ห้องสอบออนไลน์</div></div></div><div class="public-card" style="width:min(720px,100%)"><div class="head"><h2>${esc(ex?.title || 'ไม่พบห้องสอบ')}</h2><p>${sub}</p></div><div class="body" id="pbody">${body}</div></div></div>`;
+    if (!ex) { root.innerHTML = frame('', '<div class="empty">ลิงก์ไม่ถูกต้อง</div>'); return; }
+    const sub = `${esc(c.code)} กลุ่ม ${esc(c.section)} · ${ex.qids.length} ข้อ · ${examTotal(ex)} คะแนน · ${ex.minutes} นาที`;
+    const st = examStatus(ex);
+    if (st[0] !== 'เปิดสอบ') { root.innerHTML = frame(sub, `<div class="empty">${ic(st[0] === 'รอเปิด' ? 'clock' : 'lock')}<h3>${st[0] === 'รอเปิด' ? 'ห้องสอบยังไม่เปิด' : 'ห้องสอบปิดแล้ว'}</h3>${ex.open ? `<p class="mt-s">${st[0] === 'รอเปิด' ? 'เปิด ' + fmtDT(ex.open) : 'ปิดเมื่อ ' + fmtDT(ex.close)}</p>` : ''}</div>`); return; }
+    root.innerHTML = frame(sub, '');
+    const body = $('#pbody');
+    const s1 = () => { body.innerHTML = `<div class="steps"><i class="on"></i><i></i><i></i></div><form id="f" novalidate><div class="field"><label for="sid">รหัสนักศึกษา</label><input class="input" id="sid" inputmode="numeric" style="font-size:18px"><div class="error-text" id="err"></div></div><button class="btn btn-primary btn-lg" style="width:100%">ถัดไป ${ic('arrowRight')}</button></form>`;
+      $('#f').onsubmit = (e) => { e.preventDefault(); const sid = $('#sid').value.replace(/\s/g, ''); if (!D().enroll[ex.courseId].includes(sid)) { $('#err').textContent = 'ไม่พบรหัสนี้ในรายวิชา'; return; } const prev = ex.attempts.find(t => t.sid === sid);
+        if (prev) { body.innerHTML = `<div class="success"><div class="ring">${ic('check')}</div><h3>คุณส่งข้อสอบนี้แล้ว</h3><p class="muted-text mt-s">${esc(sname(sid))} · ${fmtDT(prev.at)}</p><p class="small muted-text">สอบได้คนละ 1 ครั้ง</p></div>`; return; }
+        body.innerHTML = `<div class="steps"><i class="on"></i><i class="on"></i><i></i></div><div class="confirm-box"><div class="small muted-text mono">${sid}</div><div class="big">${esc(sname(sid))}</div></div><div class="note mb">มีเวลา ${ex.minutes} นาทีหลังกดเริ่ม ระบบจะส่งอัตโนมัติเมื่อหมดเวลา และบันทึกการสลับไปหน้าอื่นระหว่างสอบ</div><div class="row"><button class="btn btn-ghost grow" id="no">ไม่ใช่ฉัน</button><button class="btn btn-primary grow" id="go">เริ่มทำข้อสอบ</button></div>`;
+        $('#no').onclick = s1; $('#go').onclick = () => take(sid); }; };
+    const take = (sid) => {
+      const start = new Date(); const deadline = Math.min(start.getTime() + ex.minutes * 60000, new Date(ex.close).getTime()); let switches = 0; let finished = false;
+      const shuf = (arr) => { const a = [...arr]; if (ex.shuffle) for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+      const order = shuf(ex.qids).map(id => qById(ex.courseId, id)).filter(Boolean);
+      body.innerHTML = `<div class="flex mb" style="justify-content:space-between;position:sticky;top:0;background:var(--surface);padding:8px 0;z-index:2;border-bottom:1px solid var(--line-soft)"><span class="small muted-text">${esc(sname(sid))}</span><span class="badge b-blue" id="tm" style="font-size:15px">--:--</span></div><form id="xf">${order.map((q, i) => `<div class="field" style="margin-bottom:20px"><label>ข้อ ${i + 1}. ${esc(q.q)} <span class="muted-text small">(${q.points} คะแนน)</span></label>${q.type === 'short' ? `<input class="input" name="${q.id}">` : (q.type === 'tf' ? q.options : shuf(q.options)).map(o => `<label class="flex" style="padding:5px 0;font-weight:400"><input type="${q.type === 'multi' ? 'checkbox' : 'radio'}" name="${q.id}" value="${esc(o)}">${esc(o)}</label>`).join('')}</div>`).join('')}<div class="error-text" id="err"></div><button class="btn btn-primary btn-lg" style="width:100%">ตรวจสอบและส่งคำตอบ</button></form>`;
+      const onVis = () => { if (document.hidden) switches++; }; document.addEventListener('visibilitychange', onVis);
+      const submit = (auto) => { if (finished) return; finished = true; clearInterval(tick); document.removeEventListener('visibilitychange', onVis);
+        const fd = new FormData($('#xf')); const answers = {}; order.forEach(q => { answers[q.id] = q.type === 'multi' ? fd.getAll(q.id) : (fd.get(q.id) ?? null); if (answers[q.id] === '') answers[q.id] = null; });
+        const raw = order.reduce((s, q) => s + gradeAnswer(q, answers[q.id]), 0); const flags = []; if (switches) flags.push(`สลับหน้าจอ ${switches} ครั้ง`); if (auto) flags.push('หมดเวลา ส่งอัตโนมัติ');
+        ex.attempts.push({ sid, start: start.toISOString(), at: new Date().toISOString(), answers, raw, flags, confirmed: false }); save();
+        body.innerHTML = `<div class="success"><div class="ring">${ic('check')}</div><h3>${auto ? 'หมดเวลา ระบบส่งคำตอบแล้ว' : 'ส่งคำตอบเรียบร้อย'}</h3><p class="muted-text mt-s">${esc(sname(sid))} · ${fmtDT(new Date().toISOString())}</p><div class="timer-face" style="font-size:48px;padding:8px 0">${raw} / ${examTotal(ex)}</div><p class="small muted-text">คะแนนจะเข้าสมุดคะแนนเมื่ออาจารย์ยืนยัน</p></div>`; };
+      const tick = setInterval(() => { if (!document.body.contains($('#tm'))) { clearInterval(tick); return; } const left = Math.max(0, Math.round((deadline - Date.now()) / 1000)); $('#tm').textContent = `เหลือ ${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`; if (left <= 60) $('#tm').className = 'badge b-bad'; if (left <= 0) submit(true); }, 1000);
+      $('#xf').onsubmit = (e) => { e.preventDefault(); const fd = new FormData(e.target); const blank = order.filter(q => q.type === 'multi' ? !fd.getAll(q.id).length : !fd.get(q.id)).length;
+        modal({ title: 'ยืนยันส่งคำตอบ', body: `<p>${blank ? `ยังไม่ได้ตอบ <b>${blank}</b> ข้อ ` : 'ตอบครบทุกข้อแล้ว '}ส่งแล้วแก้ไขไม่ได้</p>`, foot: '<button class="btn btn-ghost" data-close>กลับไปทำต่อ</button><button class="btn btn-primary" id="ok">ส่งคำตอบ</button>', onMount: (el, close) => $('#ok', el).onclick = () => { close(); submit(false); } }); };
+    };
+    s1();
+  }, { public: true });
+
+  /* =====================================================================
+     2) ประกาศและการสื่อสาร (รวมทุกวิชา)
+     ===================================================================== */
+  function annStatus(n) { if (!n.published) return 'draft'; if (n.scheduleAt && n.scheduleAt > nowLocal()) return 'scheduled'; return 'published'; }
+  const ANN = { draft: ['ฉบับร่าง', 'b-grey'], scheduled: ['ตั้งเวลา', 'b-blue'], published: ['เผยแพร่แล้ว', 'b-ok'] };
+  window.SC.annBadge = (n) => { const s = ANN[annStatus(n)]; return `<span class="badge ${s[1]}">${s[0]}${annStatus(n) === 'scheduled' ? ' · ' + fmtDT(n.scheduleAt) : ''}</span>`; };
+  const allAnn = () => D().courses.filter(c => window.SC.canAccess(c.id)).flatMap(c => (D().announcements[c.id] || []).map(n => ({ n, c })));
+
+  route('/communications', (v, p, q) => {
+    const tab = q.s || 'all'; const cf = q.c || '';
+    const draw = () => {
+      const all = allAnn(); const cnt = (k) => all.filter(x => k === 'all' || annStatus(x.n) === k).length;
+      const list = all.filter(x => (tab === 'all' || annStatus(x.n) === tab) && (!cf || x.c.id === cf)).sort((a, b) => (b.n.scheduleAt || b.n.date).localeCompare(a.n.scheduleAt || a.n.date));
+      const link = (s, c2 = cf) => '#/communications?' + new URLSearchParams(Object.entries({ s, c: c2 }).filter(([, x]) => x && x !== 'all'));
+      v.innerHTML = pageHead({ eyebrow: 'Communications', title: 'ประกาศและการสื่อสาร', sub: 'สร้างประกาศถึงหลายรายวิชาพร้อมกัน ตั้งเวลาเผยแพร่ หรือเก็บเป็นฉบับร่าง', actions: `<button class="btn btn-primary" id="new">${ic('plus')}สร้างประกาศ</button>` }) +
+        `<section class="card"><div class="toolbar"><div class="seg">${[['all', 'ทั้งหมด'], ['published', 'เผยแพร่แล้ว'], ['scheduled', 'ตั้งเวลา'], ['draft', 'ฉบับร่าง']].map(([k, t]) => `<a class="btn btn-sm ${tab === k ? 'btn-primary' : 'btn-ghost'}" style="border:0" href="${link(k)}">${t} (${cnt(k)})</a>`).join('')}</div><div class="grow"></div><select class="input" id="cf" style="max-width:260px"><option value="">ทุกรายวิชา</option>${D().courses.filter(c => window.SC.canAccess(c.id)).map(c => `<option value="${c.id}" ${c.id === cf ? 'selected' : ''}>${esc(c.code)} กลุ่ม ${esc(c.section)}</option>`).join('')}</select></div>
+        <ul class="list">${list.map(({ n, c }) => `<li style="align-items:flex-start"><div class="icon-chip">${ic('megaphone')}</div><div class="grow"><div class="flex" style="flex-wrap:wrap;gap:6px"><span class="t">${esc(n.title)}</span><span class="badge b-grey">${esc(c.code)} · ${esc(c.section)}</span>${window.SC.annBadge(n)}</div><p class="small muted-text mt-s">${esc(n.body)}</p><div class="s">สร้าง ${fmtDate(n.date)}</div></div><div class="flex" style="flex:none">${annStatus(n) !== 'published' ? `<button class="btn btn-soft btn-sm" data-pub="${c.id}|${n.id}">เผยแพร่ตอนนี้</button>` : ''}<button class="icon-btn" data-e="${c.id}|${n.id}" title="แก้ไข">${ic('edit')}</button><button class="icon-btn" data-d="${c.id}|${n.id}" title="ลบ">${ic('trash')}</button></div></li>`).join('') || `<li><div class="empty grow">${ic('megaphone')}<p>ไม่มีประกาศในหมวดนี้</p></div></li>`}</ul></section>`;
+      $('#cf').onchange = (e) => go(link(tab, e.target.value).slice(1));
+      $('#new').onclick = () => annForm(null, null, draw);
+      const find = (key) => { const [cid, nid] = key.split('|'); return { cid, n: D().announcements[cid].find(x => x.id === nid) }; };
+      $$('[data-pub]').forEach(b => b.onclick = () => { const { n } = find(b.dataset.pub); n.published = true; n.scheduleAt = ''; save(); draw(); toast('เผยแพร่แล้ว'); });
+      $$('[data-e]').forEach(b => b.onclick = () => { const { cid, n } = find(b.dataset.e); annForm(cid, n, draw); });
+      $$('[data-d]').forEach(b => b.onclick = async () => { const { cid, n } = find(b.dataset.d); if (await confirmBox('ลบประกาศ', `ลบ “${esc(n.title)}” ของ ${esc(course(cid).code)}`, 'ลบ')) { D().announcements[cid] = D().announcements[cid].filter(x => x !== n); save(); draw(); } });
+    };
+    draw();
+  }, { nav: '/communications', crumbs: () => '<b>ประกาศและการสื่อสาร</b>' });
+
+  function annForm(cid, n, done) {
+    const isNew = !n; const cs = D().courses.filter(c => window.SC.canAccess(c.id)); const mode0 = n ? annStatus(n) : 'published';
+    modal({ title: isNew ? 'สร้างประกาศ' : 'แก้ไขประกาศ', wide: true, body: `<div class="field"><label>หัวข้อ</label><input class="input" id="t" value="${esc(n?.title || '')}"></div><div class="field"><label>รายละเอียด</label><textarea class="input" id="bd" style="min-height:120px">${esc(n?.body || '')}</textarea></div>
+      <div class="field"><label>${isNew ? 'ส่งถึงรายวิชา (เลือกได้หลายวิชา)' : 'รายวิชา'}</label><div class="chips">${isNew ? cs.map(c => `<label class="chip flex" style="cursor:pointer"><input type="checkbox" data-c="${c.id}"> ${esc(c.code)} กลุ่ม ${esc(c.section)}</label>`).join('') : `<span class="chip">${esc(course(cid).code)} กลุ่ม ${esc(course(cid).section)}</span>`}</div></div>
+      <div class="field"><label>การเผยแพร่</label><div class="seg">${[['published', 'เผยแพร่ทันที'], ['scheduled', 'ตั้งเวลา'], ['draft', 'บันทึกร่าง']].map(([k, t]) => `<button type="button" data-m="${k}" class="${k === mode0 ? 'on' : ''}">${t}</button>`).join('')}</div></div><div class="field ${mode0 === 'scheduled' ? '' : 'hide'}" id="schF"><label>เวลาเผยแพร่</label><input class="input" type="datetime-local" id="at" value="${esc(n?.scheduleAt || '')}" min="${nowLocal()}"></div><div class="error-text" id="err"></div>`,
+      foot: `<button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-primary" id="ok">บันทึก</button>`,
+      onMount: (el, close) => { let mode = mode0;
+        $$('[data-m]', el).forEach(b => b.onclick = () => { mode = b.dataset.m; $$('[data-m]', el).forEach(x => x.classList.toggle('on', x === b)); $('#schF', el).classList.toggle('hide', mode !== 'scheduled'); });
+        $('#ok', el).onclick = () => { const t = $('#t', el).value.trim(); if (!t) { $('#err', el).textContent = 'กรุณากรอกหัวข้อ'; return; } const at = $('#at', el).value;
+          if (mode === 'scheduled' && (!at || at <= nowLocal())) { $('#err', el).textContent = 'กรุณาเลือกเวลาเผยแพร่ในอนาคต'; return; }
+          const fields = { title: t, body: $('#bd', el).value, published: mode !== 'draft', scheduleAt: mode === 'scheduled' ? at : '' };
+          if (isNew) { const ids = $$('[data-c]:checked', el).map(x => x.dataset.c); if (!ids.length) { $('#err', el).textContent = 'กรุณาเลือกอย่างน้อย 1 รายวิชา'; return; } const g = uid('g'); ids.forEach(id => (D().announcements[id] = D().announcements[id] || []).unshift({ id: uid('n'), group: g, date: today(), ...fields })); toast(`สร้างประกาศถึง ${ids.length} รายวิชาแล้ว`); }
+          else { Object.assign(n, fields); toast('บันทึกแล้ว'); }
+          save(); close(); done(); }; } });
+  }
+  window.SC.annForm = annForm;
+
+  /* =====================================================================
+     3) ตารางสอนและปฏิทิน
+     ===================================================================== */
+  const DOW = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+  const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const COLORS = ['#2563C9', '#0E7490', '#4338CA', '#0F766E', '#7C3AED'];
+  function itemsOn(dateStr) {
+    const d = new Date(dateStr + 'T00:00'); const out = [];
+    D().courses.forEach((c, i) => (c.slots || []).forEach(s => { if (s.day === d.getDay() && dateStr >= c.start && dateStr <= c.end) out.push({ kind: 'class', title: `${c.code} ${c.name}`, sub: `กลุ่ม ${c.section} · ${s.room || ''}`, start: s.start, end: s.end, color: COLORS[i % COLORS.length], href: `#/course/${c.id}`, place: s.room, cid: c.id }); }));
+    D().events.filter(e => e.date === dateStr).forEach(e => out.push({ kind: 'event', title: e.title, sub: e.place, start: e.start, end: e.end, color: '#B7791F', id: e.id, place: e.place, note: e.note }));
+    D().activities.filter(a => a.date === dateStr).forEach(a => out.push({ kind: 'act', title: a.name, sub: 'ลงทะเบียนกิจกรรม', start: a.start.slice(11, 16), end: a.end.slice(11, 16), color: '#0F766E', href: `#/activities/${a.id}` }));
+    D().assignments.filter(a => !a.archived && a.due === dateStr).forEach(a => out.push({ kind: 'due', title: 'กำหนดส่ง: ' + a.title, sub: course(a.courseId)?.code, allDay: true, href: `#/course/${a.courseId}/scores?a=${a.id}` }));
+    return out.sort((a, b) => (a.allDay ? '' : a.start).localeCompare(b.allDay ? '' : b.start));
+  }
+  window.SC.itemsOn = itemsOn;
+  const toMin = (t) => { const [h, m] = (t || '0:0').split(':').map(Number); return h * 60 + m; };
+  const gcalLink = (it, date) => { const d = date.replace(/-/g, ''); const t = (x) => x.replace(':', '') + '00'; const p = new URLSearchParams({ action: 'TEMPLATE', text: it.title, dates: it.allDay ? `${d}/${d}` : `${d}T${t(it.start)}/${d}T${t(it.end)}`, ctz: 'Asia/Bangkok', details: it.sub || '', location: it.place || '' }); return 'https://calendar.google.com/calendar/render?' + p; };
+
+  route('/schedule', (v, p, q) => {
+    const view = q.v || 'week'; const off = +(q.w || 0);
+    const base = new Date(); base.setHours(0, 0, 0, 0); const mon = new Date(base); mon.setDate(base.getDate() - ((base.getDay() + 6) % 7) + off * 7);
+    const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(mon); d.setDate(mon.getDate() + i); return d; });
+    const H0 = 8, H1 = 20, PX = 52;
+    const head = pageHead({ eyebrow: 'Schedule', title: 'ตารางสอนและปฏิทิน', sub: 'คาบสอนประจำสัปดาห์ กิจกรรม และกำหนดส่งงาน', actions: `<button class="btn btn-ghost" id="ics">${ic('download')}ส่งออก .ics ทั้งหมด</button><button class="btn btn-ghost" id="gcal">${ic('calendar')}เชื่อมต่อ Google Calendar</button><button class="btn btn-primary" id="addEv">${ic('plus')}เพิ่มกิจกรรม</button>` });
+    const tabs = `<div class="flex mb" style="flex-wrap:wrap;gap:10px"><div class="seg"><a class="btn btn-sm ${view === 'week' ? 'btn-primary' : 'btn-ghost'}" style="border:0" href="#/schedule?v=week&w=${off}">ตารางสอน</a><a class="btn btn-sm ${view === 'list' ? 'btn-primary' : 'btn-ghost'}" style="border:0" href="#/schedule?v=list">รายการปฏิทิน</a><a class="btn btn-sm btn-ghost" style="border:0" href="#/calendar">รายเดือน</a></div>${view === 'week' ? `<div class="grow"></div><a class="btn btn-ghost btn-sm" href="#/schedule?w=${off - 1}" aria-label="สัปดาห์ก่อน">${ic('arrowLeft')}</a><a class="btn btn-soft btn-sm" href="#/schedule?w=0">สัปดาห์นี้</a><a class="btn btn-ghost btn-sm" href="#/schedule?w=${off + 1}" aria-label="สัปดาห์ถัดไป">${ic('arrowRight')}</a><span class="small muted-text">${days[0].getDate()} ${TH_M[days[0].getMonth()]} – ${days[6].getDate()} ${TH_M[days[6].getMonth()]} ${days[6].getFullYear() + 543}</span>` : '<div class="grow"></div>'}<button class="btn btn-ghost btn-sm" id="slots">${ic('settings')}ตั้งค่าคาบสอน</button></div>`;
+    let body = '';
+    if (view === 'week') {
+      const tday = today();
+      body = `<section class="card week-card"><div class="week-scroll"><div class="week-grid" style="--rows:${H1 - H0};--px:${PX}px"><div class="wk-corner"></div>${days.map(d => `<div class="wk-head ${ymd(d) === tday ? 'is-today' : ''}"><span>${DOW[d.getDay()].slice(0, 2)}</span><b>${d.getDate()}</b></div>`).join('')}
+        <div class="wk-allday-label">ทั้งวัน</div>${days.map(d => `<div class="wk-allday">${itemsOn(ymd(d)).filter(i => i.allDay).map(i => `<a class="wk-chip" href="${i.href}" title="${esc(i.title)}">${esc(i.title)}</a>`).join('')}</div>`).join('')}
+        <div class="wk-times">${Array.from({ length: H1 - H0 }, (_, i) => `<div>${String(H0 + i).padStart(2, '0')}:00</div>`).join('')}</div>${days.map(d => `<div class="wk-col ${ymd(d) === tday ? 'is-today' : ''}">${itemsOn(ymd(d)).filter(i => !i.allDay).map(i => { const top = (Math.max(toMin(i.start), H0 * 60) - H0 * 60) / 60 * PX; const h = Math.max(26, (Math.min(toMin(i.end), H1 * 60) - Math.max(toMin(i.start), H0 * 60)) / 60 * PX - 3);
+          return `<${i.href ? `a href="${i.href}"` : `button type="button" data-ev="${i.id}"`} class="wk-item" style="top:${top}px;height:${h}px;--c:${i.color}" title="${esc(i.title)}"><b>${esc(i.title)}</b><span>${i.start}–${i.end}${i.sub ? ' · ' + esc(i.sub) : ''}</span></${i.href ? 'a' : 'button'}>`; }).join('')}</div>`).join('')}</div></div></section>
+        <div class="row mt small muted-text">${D().courses.map((c, i) => `<span class="flex" style="gap:6px"><i style="width:10px;height:10px;border-radius:3px;background:${COLORS[i % COLORS.length]}"></i>${esc(c.code)}</span>`).join('')}<span class="flex" style="gap:6px"><i style="width:10px;height:10px;border-radius:3px;background:#B7791F"></i>กิจกรรมส่วนตัว</span><span class="flex" style="gap:6px"><i style="width:10px;height:10px;border-radius:3px;background:#0F766E"></i>ลงทะเบียนกิจกรรม</span></div>`;
+    } else {
+      const rows = []; for (let i = 0; i < 30; i++) { const d = new Date(base); d.setDate(base.getDate() + i); const k = ymd(d); itemsOn(k).forEach(it => rows.push({ k, d, it })); }
+      body = `<section class="card"><ul class="list">${rows.map(({ k, d, it }) => `<li><div class="date-chip"><b>${d.getDate()}</b><span>${TH_M[d.getMonth()]}</span></div><div class="grow"><div class="t">${it.href ? `<a href="${it.href}">${esc(it.title)}</a>` : esc(it.title)}</div><div class="s">${DOW[d.getDay()]} · ${it.allDay ? 'ทั้งวัน' : `${it.start}–${it.end} น.`}${it.sub ? ' · ' + esc(it.sub) : ''}</div></div><span class="badge ${{ class: 'b-blue', event: 'b-warn', act: 'b-ok', due: 'b-bad' }[it.kind]}">${{ class: 'คาบสอน', event: 'กิจกรรม', act: 'ลงทะเบียน', due: 'กำหนดส่ง' }[it.kind]}</span><a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="${esc(gcalLink(it, k))}" title="เพิ่มลง Google Calendar">${ic('plus')}Google</a></li>`).join('') || '<li class="muted-text">ไม่มีรายการใน 30 วันข้างหน้า</li>'}</ul></section>`;
+    }
+    v.innerHTML = head + tabs + body;
+    $('#addEv').onclick = () => eventForm(null);
+    $('#ics').onclick = () => { download('spu-smartclass.ics', buildICS(), 'text/calendar;charset=utf-8'); toast('ส่งออกไฟล์ .ics แล้ว'); };
+    $('#gcal').onclick = () => modal({ title: 'เชื่อมต่อ Google Calendar', body: `<ol style="padding-left:20px;margin:0;line-height:1.9"><li>กด <b>ดาวน์โหลด .ics</b> ด้านล่าง</li><li>เปิด Google Calendar › การตั้งค่า › <b>นำเข้าและส่งออก</b></li><li>เลือกไฟล์ที่ดาวน์โหลด แล้วเลือกปฏิทินที่ต้องการ กด <b>นำเข้า</b></li></ol><div class="note mt">คาบสอนจะซ้ำทุกสัปดาห์จนจบภาคการศึกษา ถ้าต้องการเพิ่มทีละรายการ ใช้ปุ่ม “Google” ในแท็บรายการปฏิทิน<br>การซิงก์อัตโนมัติสองทางต้องเชื่อม Google API ผ่าน Server</div>`, foot: `<a class="btn btn-ghost" href="https://calendar.google.com/calendar/r/settings/export" target="_blank" rel="noopener">เปิดหน้านำเข้าของ Google</a><button class="btn btn-primary" id="dl">${ic('download')}ดาวน์โหลด .ics</button>`, onMount: (el) => $('#dl', el).onclick = () => download('spu-smartclass.ics', buildICS(), 'text/calendar;charset=utf-8') });
+    $('#slots').onclick = slotsForm;
+    $$('[data-ev]').forEach(b => b.onclick = () => eventForm(D().events.find(e => e.id === b.dataset.ev)));
+    const sc = $('.week-scroll'); if (sc) sc.scrollTop = 0;
+  }, { nav: '/schedule', crumbs: () => '<b>ตารางสอนและปฏิทิน</b>' });
+
+  function eventForm(e) {
+    const isNew = !e; e = e || { id: uid('ev'), title: '', date: today(), start: '09:00', end: '10:00', place: '', note: '' };
+    modal({ title: isNew ? 'เพิ่มกิจกรรม' : 'แก้ไขกิจกรรม', body: `<div class="field"><label>ชื่อกิจกรรม</label><input class="input" id="t" value="${esc(e.title)}"></div><div class="field"><label>วันที่</label><input class="input" type="date" id="d" value="${e.date}"></div><div class="row-2"><div class="field"><label>เริ่ม</label><input class="input" type="time" id="s" value="${e.start}"></div><div class="field"><label>สิ้นสุด</label><input class="input" type="time" id="en" value="${e.end}"></div></div><div class="field"><label>สถานที่</label><input class="input" id="pl" value="${esc(e.place)}"></div><div class="field"><label>หมายเหตุ</label><input class="input" id="nt" value="${esc(e.note)}"></div><div class="error-text" id="err"></div>`,
+      foot: `${isNew ? '' : `<button class="btn btn-danger" id="del">${ic('trash')}ลบ</button><a class="btn btn-ghost" target="_blank" rel="noopener" href="${esc(gcalLink({ title: e.title, start: e.start, end: e.end, place: e.place, sub: e.note }, e.date))}">เพิ่มลง Google</a>`}<span class="grow"></span><button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-primary" id="ok">บันทึก</button>`,
+      onMount: (el, close) => { $('#ok', el).onclick = () => { const t = $('#t', el).value.trim(); const s = $('#s', el).value, en = $('#en', el).value; if (!t) { $('#err', el).textContent = 'กรุณากรอกชื่อกิจกรรม'; return; } if (!s || !en || en <= s) { $('#err', el).textContent = 'เวลาสิ้นสุดต้องหลังเวลาเริ่ม'; return; }
+        Object.assign(e, { title: t, date: $('#d', el).value, start: s, end: en, place: $('#pl', el).value.trim(), note: $('#nt', el).value.trim() }); if (isNew) D().events.push(e); save(); close(); toast('บันทึกกิจกรรมแล้ว'); render(); };
+        if ($('#del', el)) $('#del', el).onclick = () => { D().events = D().events.filter(x => x !== e); save(); close(); toast('ลบกิจกรรมแล้ว'); render(); }; } });
+  }
+
+  function slotsForm() {
+    const cs = D().courses.filter(c => window.SC.canAccess(c.id));
+    const row = (cid, s = { day: 1, start: '09:00', end: '12:00', room: '' }) => `<div class="row slot-row mt-s" data-cid="${cid}"><select class="input input-sm" data-k="day" style="width:auto">${DOW.map((d, i) => `<option value="${i}" ${+s.day === i ? 'selected' : ''}>${d}</option>`).join('')}</select><input class="input input-sm" type="time" data-k="start" value="${s.start}" style="width:auto"><span>–</span><input class="input input-sm" type="time" data-k="end" value="${s.end}" style="width:auto"><input class="input input-sm grow" data-k="room" value="${esc(s.room)}" placeholder="ห้องเรียน" style="min-width:140px"><button type="button" class="icon-btn" data-rm aria-label="ลบคาบ">${ic('x')}</button></div>`;
+    modal({ title: 'ตั้งค่าคาบสอนประจำสัปดาห์', wide: true, body: cs.map(c => `<div class="card card-pad mb"><div class="flex" style="justify-content:space-between"><b>${esc(c.code)} ${esc(c.name)} · กลุ่ม ${esc(c.section)}</b><button type="button" class="btn btn-soft btn-sm" data-add="${c.id}">${ic('plus')}เพิ่มคาบ</button></div><div data-box="${c.id}">${(c.slots || []).map(s => row(c.id, s)).join('')}</div><p class="small muted-text mt-s">ช่วงภาคเรียน ${fmtDate(c.start)} – ${fmtDate(c.end)}</p></div>`).join('') + '<div class="error-text" id="err"></div>',
+      foot: `<button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-primary" id="ok">บันทึกตารางสอน</button>`,
+      onMount: (el, close) => {
+        const bindRm = () => $$('[data-rm]', el).forEach(b => b.onclick = () => b.closest('.slot-row').remove()); bindRm();
+        $$('[data-add]', el).forEach(b => b.onclick = () => { $(`[data-box="${b.dataset.add}"]`, el).insertAdjacentHTML('beforeend', row(b.dataset.add)); bindRm(); });
+        $('#ok', el).onclick = () => { const next = {}; let bad = false; $$('.slot-row', el).forEach(r => { const s = Object.fromEntries($$('[data-k]', r).map(i => [i.dataset.k, i.value])); s.day = +s.day; if (!s.start || !s.end || s.end <= s.start) bad = true; (next[r.dataset.cid] = next[r.dataset.cid] || []).push(s); });
+          if (bad) { $('#err', el).textContent = 'มีคาบที่เวลาสิ้นสุดไม่หลังเวลาเริ่ม'; return; } cs.forEach(c => c.slots = next[c.id] || []); save(); close(); toast('บันทึกตารางสอนแล้ว'); render(); };
+      } });
+  }
+
+  function buildICS() {
+    const e = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/([,;])/g, '\\$1').replace(/\n/g, '\\n');
+    const dt = (d, t) => d.replace(/-/g, '') + 'T' + t.replace(':', '') + '00';
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+    const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SPU SmartClass//TH', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:SPU SmartClass', 'X-WR-TIMEZONE:Asia/Bangkok', 'BEGIN:VTIMEZONE', 'TZID:Asia/Bangkok', 'BEGIN:STANDARD', 'DTSTART:19700101T000000', 'TZOFFSETFROM:+0700', 'TZOFFSETTO:+0700', 'TZNAME:ICT', 'END:STANDARD', 'END:VTIMEZONE'];
+    const ev = (uidv, sum, start, end, loc, desc, extra = []) => L.push('BEGIN:VEVENT', 'UID:' + uidv + '@spu-smartclass', 'DTSTAMP:' + stamp, ...start, ...end, 'SUMMARY:' + e(sum), ...(loc ? ['LOCATION:' + e(loc)] : []), ...(desc ? ['DESCRIPTION:' + e(desc)] : []), ...extra, 'END:VEVENT');
+    D().courses.forEach(c => (c.slots || []).forEach((s, i) => { const d0 = new Date(c.start + 'T00:00'); while (d0.getDay() !== s.day) d0.setDate(d0.getDate() + 1); const first = ymd(d0);
+      ev(`${c.id}-slot${i}`, `${c.code} ${c.name} (กลุ่ม ${c.section})`, ['DTSTART;TZID=Asia/Bangkok:' + dt(first, s.start)], ['DTEND;TZID=Asia/Bangkok:' + dt(first, s.end)], s.room, 'คาบสอนประจำสัปดาห์', ['RRULE:FREQ=WEEKLY;UNTIL=' + c.end.replace(/-/g, '') + 'T235959Z']); }));
+    D().events.forEach(x => ev(x.id, x.title, ['DTSTART;TZID=Asia/Bangkok:' + dt(x.date, x.start)], ['DTEND;TZID=Asia/Bangkok:' + dt(x.date, x.end)], x.place, x.note));
+    D().assignments.filter(a => !a.archived).forEach(a => { const n = new Date(a.due + 'T00:00'); n.setDate(n.getDate() + 1); ev('due-' + a.id, 'กำหนดส่ง: ' + a.title + ' (' + (course(a.courseId)?.code || '') + ')', ['DTSTART;VALUE=DATE:' + a.due.replace(/-/g, '')], ['DTEND;VALUE=DATE:' + ymd(n).replace(/-/g, '')], '', ''); });
+    D().activities.forEach(a => ev('act-' + a.id, a.name, ['DTSTART;TZID=Asia/Bangkok:' + a.start.replace(/[-:]/g, '') + '00'], ['DTEND;TZID=Asia/Bangkok:' + a.end.replace(/[-:]/g, '') + '00'], '', 'ลงทะเบียนกิจกรรม'));
+    L.push('END:VCALENDAR');
+    return L.join('\r\n');
+  }
+
+  /* =====================================================================
+     4) ประวัติการเปลี่ยนแปลงคะแนน
+     ===================================================================== */
+  route('/settings/audit', (v, p, q) => {
+    let cf = q.c || '', term = '', limit = 50;
+    const draw = () => {
+      const all = (D().audit || []).filter(x => (!cf || x.cid === cf) && (!term || (x.sid + sname(x.sid) + x.by + x.note + x.channel).toLowerCase().includes(term)));
+      const aTitle = (id) => D().assignments.find(a => a.id === id)?.title || '(ลบแล้ว)';
+      const f = (x) => x == null ? '<span class="muted-text">ว่าง</span>' : x;
+      v.innerHTML = pageHead({ eyebrow: 'Audit log', title: 'ประวัติการเปลี่ยนแปลงคะแนน', sub: 'บันทึกทุกครั้งที่มีการเพิ่ม แก้ หรือลบคะแนน ทั้งจากตาราง การวาง การนำเข้า คะแนนกลุ่ม และห้องสอบ', back: '/settings', actions: `<button class="btn btn-ghost" id="exp">${ic('download')}ส่งออก</button>` }) +
+        `<section class="card"><div class="toolbar"><select class="input" id="cf" style="max-width:260px"><option value="">ทุกรายวิชา</option>${D().courses.map(c => `<option value="${c.id}" ${c.id === cf ? 'selected' : ''}>${esc(c.code)} กลุ่ม ${esc(c.section)}</option>`).join('')}</select><label class="search">${ic('search')}<input id="sq" placeholder="ค้นหานักศึกษา ผู้ดำเนินการ หรือหมายเหตุ" value="${esc(term)}"></label><span class="grow"></span><span class="small muted-text">${all.length} รายการ</span></div>
+        <div class="table-wrap"><table class="tbl"><thead><tr><th>วันและเวลา</th><th>ผู้ดำเนินการ</th><th>ช่องทาง</th><th>รายวิชา</th><th>นักศึกษา</th><th>รายการประเมิน</th><th class="c">ค่าเดิม → ค่าใหม่</th><th>หมายเหตุ</th></tr></thead><tbody>${all.slice(0, limit).map(x => `<tr><td class="mono small">${fmtDT(x.at)}</td><td>${esc(x.by)}</td><td class="small">${esc(x.channel)}</td><td class="small">${esc(course(x.cid)?.code || '')}</td><td><span class="mono small muted-text">${x.sid}</span> ${esc(sname(x.sid))}</td><td class="small">${esc(aTitle(x.aid))}</td><td class="c mono">${f(x.old)} → <b>${f(x.new)}</b></td><td class="small">${esc(x.note || '–')}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">ยังไม่มีประวัติ ลองแก้คะแนนแล้วกด “ตรวจสอบและบันทึกคะแนน”</td></tr>'}</tbody></table></div>${all.length > limit ? `<div class="pager"><button id="more" style="width:auto;padding:0 14px">แสดงเพิ่มเติม</button></div>` : ''}</section>`;
+      $('#cf').onchange = (e) => { cf = e.target.value; draw(); };
+      $('#sq').oninput = (e) => { term = e.target.value.toLowerCase(); const pos = e.target.selectionStart; draw(); $('#sq').focus(); $('#sq').setSelectionRange(pos, pos); };
+      if ($('#more')) $('#more').onclick = () => { limit += 50; draw(); };
+      $('#exp').onclick = () => exportRows('score-audit', [['วันและเวลา', 'ผู้ดำเนินการ', 'ช่องทาง', 'รายวิชา', 'รหัสนักศึกษา', 'ชื่อ', 'รายการประเมิน', 'ค่าเดิม', 'ค่าใหม่', 'หมายเหตุ'], ...all.map(x => [fmtDT(x.at), x.by, x.channel, course(x.cid)?.code || '', x.sid, sname(x.sid), aTitle(x.aid), x.old ?? '', x.new ?? '', x.note])], 'xls');
+    };
+    draw();
+  }, { nav: '/settings', crumbs: () => '<a href="#/settings">ตั้งค่า</a> / <b>ประวัติการเปลี่ยนแปลงคะแนน</b>' });
+
+  /* ---------- ลงทะเบียนแท็บข้อสอบในรายวิชา ---------- */
+  const TL = window.SC.courseTabList; const at = TL.findIndex(t => t[0] === 'assignments');
+  if (!TL.some(t => t[0] === 'exams')) TL.splice(at + 1, 0, ['exams', 'award', 'ข้อสอบ']);
+  window.SC.courseTabs.exams = examsTab;
+})();

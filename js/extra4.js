@@ -1,0 +1,260 @@
+/* ส่วนเพิ่มชุดที่ 4: นำเข้าแผนการสอนจาก Google Sheets/CSV, ส่งออก Word/PowerPoint/PNG, เกม SPU SANOOK, ทายธงชาติ, เกมภาษา */
+(function () {
+  const { ic, $, $$, esc, fmtDate, today, uid, toast, modal, D, course, courseAssign, route, save, pageHead, parseCSV, exportRows } = window.SC;
+  const FONT = 'Leelawadee UI';
+  const xe = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  /* ---------- ZIP (STORE) สำหรับสร้าง .docx / .pptx ในเบราว์เซอร์ ---------- */
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = (u8) => { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  function zip(files) {
+    const enc = new TextEncoder(); const parts = []; const central = []; let off = 0;
+    for (const [name, data] of files) {
+      const nb = enc.encode(name), db = typeof data === 'string' ? enc.encode(data) : data, crc = crc32(db);
+      const h = new DataView(new ArrayBuffer(30)); h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true); h.setUint32(14, crc, true); h.setUint32(18, db.length, true); h.setUint32(22, db.length, true); h.setUint16(26, nb.length, true);
+      parts.push(new Uint8Array(h.buffer), nb, db);
+      const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint32(16, crc, true); c.setUint32(20, db.length, true); c.setUint32(24, db.length, true); c.setUint16(28, nb.length, true); c.setUint32(42, off, true);
+      central.push(new Uint8Array(c.buffer), nb); off += 30 + nb.length + db.length;
+    }
+    const csize = central.reduce((s, x) => s + x.length, 0); const e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, csize, true); e.setUint32(16, off, true);
+    return new Blob([...parts, ...central, new Uint8Array(e.buffer)]);
+  }
+  const saveBlob = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1500); };
+  const safeName = (s) => String(s).replace(/[\\/:*?"<>|\s]+/g, '-').slice(0, 60);
+
+  /* ---------- DOCX ---------- */
+  const W = {
+    run: (t, o = {}) => `<w:r><w:rPr><w:rFonts w:ascii="${FONT}" w:hAnsi="${FONT}" w:cs="${FONT}"/>${o.b ? '<w:b/><w:bCs/>' : ''}${o.color ? `<w:color w:val="${o.color}"/>` : ''}<w:sz w:val="${(o.sz || 11) * 2}"/><w:szCs w:val="${(o.sz || 11) * 2}"/></w:rPr><w:t xml:space="preserve">${xe(t)}</w:t></w:r>`,
+    p: (t, o = {}) => `<w:p><w:pPr><w:spacing w:before="${o.before ?? 0}" w:after="${o.after ?? 120}"/>${o.align ? `<w:jc w:val="${o.align}"/>` : ''}</w:pPr>${W.run(t, o)}</w:p>`,
+    table(head, rows, widths) {
+      const tw = widths.reduce((a, b) => a + b, 0); const cell = (t, w, hd, al) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${hd ? '<w:shd w:val="clear" w:color="auto" w:fill="0B1F3A"/>' : ''}</w:tcPr><w:p><w:pPr><w:spacing w:before="40" w:after="40"/>${al ? `<w:jc w:val="${al}"/>` : ''}</w:pPr>${W.run(t, { sz: 10, b: hd, color: hd ? 'FFFFFF' : null })}</w:p></w:tc>`;
+      const B = (k) => `<w:${k} w:val="single" w:sz="4" w:space="0" w:color="C9D6EA"/>`;
+      return `<w:tbl><w:tblPr><w:tblW w:w="${tw}" w:type="dxa"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(B).join('')}</w:tblBorders><w:tblCellMar><w:left w:w="100" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${widths.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>
+        <w:tr><w:trPr><w:tblHeader/></w:trPr>${head.map((h, i) => cell(h, widths[i], true)).join('')}</w:tr>${rows.map(r => `<w:tr>${r.map((v, i) => cell(v, widths[i], false, typeof v === 'number' ? 'right' : null)).join('')}</w:tr>`).join('')}</w:tbl>${W.p('', { after: 60 })}`;
+    },
+  };
+  function docx(bodyXml, name, landscape) {
+    const [w, h] = landscape ? [16838, 11906] : [11906, 16838];
+    const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${bodyXml}<w:sectPr><w:pgSz w:w="${w}" w:h="${h}"${landscape ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+    saveBlob(zip([
+      ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'],
+      ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],
+      ['word/document.xml', doc]]), name);
+  }
+
+  /* ---------- PPTX ---------- */
+  const EMU = 12700; // 1pt
+  const P = {
+    sp(id, x, y, w, h, o = {}) {
+      const fill = o.fill ? `<a:solidFill><a:srgbClr val="${o.fill}"/></a:solidFill>` : '<a:noFill/>';
+      const paras = (o.lines || []).map(l => `<a:p><a:pPr algn="${l.align || o.align || 'l'}"/><a:r><a:rPr lang="th-TH" sz="${(l.sz || 18) * 100}" b="${l.b ? 1 : 0}" dirty="0"><a:solidFill><a:srgbClr val="${l.color || '0F1D33'}"/></a:solidFill><a:latin typeface="${FONT}"/><a:cs typeface="${FONT}"/></a:rPr><a:t>${xe(l.t)}</a:t></a:r></a:p>`).join('') || '<a:p><a:endParaRPr lang="th-TH"/></a:p>';
+      return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Shape ${id}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${Math.round(x * EMU)}" y="${Math.round(y * EMU)}"/><a:ext cx="${Math.round(w * EMU)}" cy="${Math.round(h * EMU)}"/></a:xfrm><a:prstGeom prst="${o.geom || 'rect'}"><a:avLst/></a:prstGeom>${fill}${o.line ? `<a:ln w="9525"><a:solidFill><a:srgbClr val="${o.line}"/></a:solidFill></a:ln>` : '<a:ln><a:noFill/></a:ln>'}</p:spPr><p:txBody><a:bodyPr wrap="square" lIns="${(o.pad ?? 8) * EMU}" tIns="${(o.pad ?? 4) * EMU}" rIns="${(o.pad ?? 8) * EMU}" bIns="${(o.pad ?? 4) * EMU}" anchor="${o.anchor || 't'}"><a:normAutofit/></a:bodyPr><a:lstStyle/>${paras}</p:txBody></p:sp>`;
+    },
+    slide: (shapes) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>${shapes.join('')}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`,
+  };
+  const NS = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
+  const REL = (rels) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.map(([id, t, tg]) => `<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${t}" Target="${tg}"/>`).join('')}</Relationships>`;
+  const THEME = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="SPU"><a:themeElements><a:clrScheme name="SPU"><a:dk1><a:srgbClr val="0F1D33"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="0B1F3A"/></a:dk2><a:lt2><a:srgbClr val="F4F7FB"/></a:lt2><a:accent1><a:srgbClr val="1E4FA8"/></a:accent1><a:accent2><a:srgbClr val="2563C9"/></a:accent2><a:accent3><a:srgbClr val="C9A961"/></a:accent3><a:accent4><a:srgbClr val="1F8A5B"/></a:accent4><a:accent5><a:srgbClr val="B7791F"/></a:accent5><a:accent6><a:srgbClr val="C0392B"/></a:accent6><a:hlink><a:srgbClr val="2563C9"/></a:hlink><a:folHlink><a:srgbClr val="1B3F75"/></a:folHlink></a:clrScheme><a:fontScheme name="SPU"><a:majorFont><a:latin typeface="${FONT}"/><a:ea typeface=""/><a:cs typeface="${FONT}"/></a:majorFont><a:minorFont><a:latin typeface="${FONT}"/><a:ea typeface=""/><a:cs typeface="${FONT}"/></a:minorFont></a:fontScheme><a:fmtScheme name="SPU"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="6350"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="12700"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="19050"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>`;
+  const EMPTY_TREE = '<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree>';
+  function pptx(slides, name) {
+    const n = slides.length; const files = [
+      ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>${slides.map((_, i) => `<Override PartName="/ppt/slides/slide${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`).join('')}</Types>`],
+      ['_rels/.rels', REL([['rId1', 'officeDocument', 'ppt/presentation.xml']])],
+      ['ppt/presentation.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:presentation ${NS}><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>${slides.map((_, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 3}"/>`).join('')}</p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>`],
+      ['ppt/_rels/presentation.xml.rels', REL([['rId1', 'slideMaster', 'slideMasters/slideMaster1.xml'], ['rId2', 'theme', 'theme/theme1.xml'], ...slides.map((_, i) => [`rId${i + 3}`, 'slide', `slides/slide${i + 1}.xml`])])],
+      ['ppt/slideMasters/slideMaster1.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldMaster ${NS}><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="F4F7FB"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>${EMPTY_TREE}</p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst></p:sldMaster>`],
+      ['ppt/slideMasters/_rels/slideMaster1.xml.rels', REL([['rId1', 'slideLayout', '../slideLayouts/slideLayout1.xml'], ['rId2', 'theme', '../theme/theme1.xml']])],
+      ['ppt/slideLayouts/slideLayout1.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldLayout ${NS} type="blank" preserve="1"><p:cSld name="Blank">${EMPTY_TREE}</p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`],
+      ['ppt/slideLayouts/_rels/slideLayout1.xml.rels', REL([['rId1', 'slideMaster', '../slideMasters/slideMaster1.xml']])],
+      ['ppt/theme/theme1.xml', THEME],
+      ...slides.flatMap((s, i) => [[`ppt/slides/slide${i + 1}.xml`, P.slide(s)], [`ppt/slides/_rels/slide${i + 1}.xml.rels`, REL([['rId1', 'slideLayout', '../slideLayouts/slideLayout1.xml']])]])];
+    saveBlob(zip(files), name); return n;
+  }
+
+  /* ---------- ส่งออกรายงานเกรด ---------- */
+  const GCOL = { A: '1F8A5B', 'B+': '2E9E6A', B: '1E4FA8', 'C+': '2563C9', C: '4C86E0', 'D+': 'B7791F', D: 'C9A961', F: 'C0392B' };
+  window.SC.reportExport = (kind, d) => {
+    const pct = (n) => d.done ? (n / d.done * 100).toFixed(1) : '0.0'; const passR = d.done ? (d.pass / d.done * 100).toFixed(1) + '%' : '–';
+    const scope = d.cids.map(id => { const c = course(id); return `${c.code} กลุ่ม ${c.section}`; }).join(', '); const term = course(d.cids[0])?.term || '';
+    const fname = `รายงานเกรด-${safeName(d.title)}`;
+    if (kind === 'doc') {
+      let body = W.p('มหาวิทยาลัยศรีปทุม · SPU SmartClass', { sz: 10, color: '5B6B82' }) + W.p(`รายงานผลการเรียน ${d.title}`, { sz: 20, b: true, color: '0B1F3A', after: 60 }) + W.p(`${scope} · ภาคการศึกษา ${term} · ออกรายงาน ${fmtDate(today())}`, { sz: 11, color: '5B6B82', after: 240 });
+      body += W.p('สรุปภาพรวม', { sz: 14, b: true, color: '1E4FA8' }) + W.table(['ตัวชี้วัด', 'ค่า'], [['นักศึกษาทั้งหมด', `${d.rows.length} คน`], ['ผู้มีผลครบ (ฐานคำนวณ)', `${d.done} คน`], ['คะแนนไม่ครบ (ไม่นำมาคิดเกรด)', `${d.inc} คน`], ['คะแนนเฉลี่ย', d.avg.toFixed(1) + '%'], ['อัตราผ่าน (D ขึ้นไป)', `${passR} (${d.pass}/${d.done})`]], [6000, 3600]);
+      body += W.p('สัดส่วนเกรด', { sz: 14, b: true, color: '1E4FA8', before: 120 }) + W.table(['เกรด', 'จำนวน (คน)', 'ร้อยละ'], d.GRADES.map(g => [g, d.dist[g], +pct(d.dist[g])]), [3200, 3200, 3200]);
+      if (d.comps.length) body += W.p('องค์ประกอบคะแนน', { sz: 14, b: true, color: '1E4FA8', before: 120 }) + W.table(['งาน', 'คะแนนเต็ม', 'น้ำหนัก (%)'], d.comps.map(a => [a.title, a.max, a.weight]), [6000, 1800, 1800]);
+      body += W.p('ผลรายบุคคล', { sz: 14, b: true, color: '1E4FA8', before: 120 }) + W.table(['รหัส', 'ชื่อ–นามสกุล', 'รายวิชา', 'ร้อยละ', 'เกรด'], d.rows.map(r => [r.s.id, r.s.name, course(r.cid).code, +r.pct.toFixed(1), r.complete ? r.grade : 'ไม่ครบ']), [1500, 3700, 1500, 1400, 1500]);
+      body += W.p('ลงชื่อ ........................................ อาจารย์ผู้สอน', { before: 480, align: 'right' }) + W.p('วันที่ ........................................', { align: 'right' });
+      docx(body, fname + '.docx'); toast('ส่งออกไฟล์ Word แล้ว');
+    } else if (kind === 'ppt') {
+      const slides = []; let id = 2; const N = () => id++;
+      slides.push([P.sp(N(), 0, 0, 960, 540, { fill: '0B1F3A' }), P.sp(N(), 60, 60, 120, 4, { fill: 'C9A961' }), P.sp(N(), 60, 170, 840, 140, { lines: [{ t: 'รายงานผลการเรียน', sz: 20, color: 'C7D7F0' }, { t: d.title, sz: 44, b: true, color: 'FFFFFF' }] }), P.sp(N(), 60, 330, 840, 80, { lines: [{ t: scope, sz: 18, color: 'C7D7F0' }, { t: `ภาคการศึกษา ${term} · ${fmtDate(today())}`, sz: 16, color: '8FA3C2' }] }), P.sp(N(), 60, 470, 600, 30, { lines: [{ t: 'SPU SmartClass · มหาวิทยาลัยศรีปทุม', sz: 12, color: '8FA3C2' }] })]);
+      id = 2; const kp = [['นักศึกษาทั้งหมด', `${d.rows.length}`, `${d.cids.length} รายวิชา/กลุ่ม`], ['ผู้มีผลครบ', `${d.done}`, `ไม่ครบ ${d.inc} คน`], ['คะแนนเฉลี่ย', d.avg.toFixed(1) + '%', 'เฉพาะผู้มีผลครบ'], ['อัตราผ่าน', passR, `ผ่าน ${d.pass} จาก ${d.done} คน`]];
+      slides.push([P.sp(N(), 48, 36, 864, 50, { lines: [{ t: 'ภาพรวมผลการเรียน', sz: 28, b: true, color: '0B1F3A' }] }), P.sp(N(), 48, 92, 60, 3, { fill: 'C9A961' }), ...kp.map(([l, v, h], i) => P.sp(N(), 48 + i * 222, 150, 198, 190, { fill: 'FFFFFF', line: 'DCE5F0', geom: 'roundRect', pad: 16, lines: [{ t: l, sz: 14, color: '5B6B82' }, { t: v, sz: 40, b: true, color: '0B1F3A' }, { t: h, sz: 12, color: '8A99AE' }] })), P.sp(N(), 48, 380, 864, 90, { fill: 'E3EFFC', geom: 'roundRect', pad: 16, anchor: 'ctr', lines: [{ t: 'เกรดคิดจากคะแนนถ่วงน้ำหนักเป็นร้อยละตามเกณฑ์ของรายวิชา ผู้ที่มีคะแนนไม่ครบทุกงานไม่นับรวมในสัดส่วนเกรดและอัตราผ่าน', sz: 14, color: '12305A' }] })]);
+      id = 2; const mx = Math.max(1, ...Object.values(d.dist)); const bw = 72, gap = 28, x0 = 96, base = 440, hmax = 270;
+      slides.push([P.sp(N(), 48, 36, 864, 50, { lines: [{ t: 'สัดส่วนเกรด', sz: 28, b: true, color: '0B1F3A' }] }), P.sp(N(), 48, 92, 60, 3, { fill: 'C9A961' }), P.sp(N(), 600, 44, 312, 40, { lines: [{ t: `ฐานคำนวณ: ผู้มีผลครบ ${d.done} คน`, sz: 13, color: '5B6B82', align: 'r' }] }), P.sp(N(), 72, base, 816, 2, { fill: 'C9D6EA' }),
+        ...d.GRADES.flatMap((g, i) => { const h = Math.max(2, d.dist[g] / mx * hmax); const x = x0 + i * (bw + gap); return [P.sp(N(), x, base - h, bw, h, { fill: GCOL[g] }), P.sp(N(), x - 10, base - h - 34, bw + 20, 30, { lines: [{ t: String(d.dist[g]), sz: 16, b: true, color: '0B1F3A', align: 'ctr' }] }), P.sp(N(), x - 10, base + 6, bw + 20, 30, { lines: [{ t: g, sz: 18, b: true, color: '0B1F3A', align: 'ctr' }] }), P.sp(N(), x - 10, base + 34, bw + 20, 26, { lines: [{ t: pct(d.dist[g]) + '%', sz: 12, color: '5B6B82', align: 'ctr' }] })]; })]);
+      if (d.comps.length) { id = 2; const rh = Math.min(44, 340 / (d.comps.length + 1)); const cols = [[48, 560, 'งาน'], [608, 150, 'คะแนนเต็ม'], [758, 154, 'น้ำหนัก']];
+        slides.push([P.sp(N(), 48, 36, 864, 50, { lines: [{ t: 'องค์ประกอบคะแนน', sz: 28, b: true, color: '0B1F3A' }] }), P.sp(N(), 48, 92, 60, 3, { fill: 'C9A961' }),
+          ...cols.map(([x, w, t]) => P.sp(N(), x, 120, w, rh, { fill: '0B1F3A', anchor: 'ctr', lines: [{ t, sz: 14, b: true, color: 'FFFFFF', align: x > 48 ? 'r' : 'l' }] })),
+          ...d.comps.flatMap((a, r) => [[a.title, 'l'], [String(a.max), 'r'], [a.weight + '%', 'r']].map(([t, al], k) => P.sp(N(), cols[k][0], 120 + (r + 1) * rh, cols[k][1], rh, { fill: r % 2 ? 'F2F7FD' : 'FFFFFF', line: 'EAF0F7', anchor: 'ctr', lines: [{ t, sz: 14, color: '0F1D33', align: al }] })))]); }
+      pptx(slides, fname + '.pptx'); toast('ส่งออกไฟล์ PowerPoint แล้ว');
+    } else {
+      const cv = document.createElement('canvas'); cv.width = 1600; cv.height = 900; const g = cv.getContext('2d'); const F = '"IBM Plex Sans Thai","Noto Sans Thai",Tahoma,sans-serif';
+      g.fillStyle = '#F4F7FB'; g.fillRect(0, 0, 1600, 900); const grd = g.createLinearGradient(0, 0, 1600, 0); grd.addColorStop(0, '#0B1F3A'); grd.addColorStop(1, '#1E4FA8'); g.fillStyle = grd; g.fillRect(0, 0, 1600, 150); g.fillStyle = '#C9A961'; g.fillRect(0, 150, 1600, 5);
+      g.fillStyle = '#fff'; g.font = `600 46px ${F}`; g.fillText('สัดส่วนเกรด · ' + d.title, 64, 80); g.fillStyle = '#C7D7F0'; g.font = `400 24px ${F}`; g.fillText(`${scope.slice(0, 70)} · ${term} · ฐานคำนวณ ${d.done} คน`, 64, 122);
+      const kp = [['คะแนนเฉลี่ย', d.avg.toFixed(1) + '%'], ['อัตราผ่าน', passR], ['ผู้มีผลครบ', d.done + ' คน'], ['คะแนนไม่ครบ', d.inc + ' คน']];
+      kp.forEach(([l, v], i) => { const y = 200 + i * 160; g.fillStyle = '#fff'; g.beginPath(); g.roundRect(1180, y, 360, 136, 18); g.fill(); g.strokeStyle = '#DCE5F0'; g.lineWidth = 2; g.stroke(); g.fillStyle = '#5B6B82'; g.font = `400 24px ${F}`; g.fillText(l, 1210, y + 46); g.fillStyle = '#0B1F3A'; g.font = `600 48px ${F}`; g.fillText(v, 1210, y + 106); });
+      const mx = Math.max(1, ...Object.values(d.dist)); const base = 780, hmax = 500, bw = 100, gap = 34, x0 = 80; g.fillStyle = '#C9D6EA'; g.fillRect(60, base, 1080, 3);
+      d.GRADES.forEach((gr, i) => { const h = Math.max(3, d.dist[gr] / mx * hmax), x = x0 + i * (bw + gap); g.fillStyle = '#' + GCOL[gr]; g.beginPath(); g.roundRect(x, base - h, bw, h, [10, 10, 0, 0]); g.fill(); g.textAlign = 'center'; g.fillStyle = '#0B1F3A'; g.font = `600 30px ${F}`; g.fillText(d.dist[gr], x + bw / 2, base - h - 14); g.font = `600 32px ${F}`; g.fillText(gr, x + bw / 2, base + 44); g.fillStyle = '#5B6B82'; g.font = `400 22px ${F}`; g.fillText(pct(d.dist[gr]) + '%', x + bw / 2, base + 78); g.textAlign = 'left'; });
+      g.fillStyle = '#8A99AE'; g.font = `400 20px ${F}`; g.textAlign = 'right'; g.fillText('SPU SmartClass · ' + fmtDate(today()), 1540, 870); g.textAlign = 'left';
+      cv.toBlob(b => { saveBlob(b, fname + '.png'); toast('ดาวน์โหลดภาพ PNG แล้ว'); }, 'image/png');
+    }
+  };
+
+  /* ---------- ส่งออกแผนการสอนเป็น Word ---------- */
+  window.SC.planDoc = (c) => {
+    const pl = D().plan[c.id];
+    let body = W.p('มหาวิทยาลัยศรีปทุม · SPU SmartClass', { sz: 10, color: '5B6B82' }) + W.p(`แผนการสอน ${c.code} ${c.name}`, { sz: 18, b: true, color: '0B1F3A', after: 60 }) + W.p(`กลุ่มเรียน ${c.section} · ภาคการศึกษา ${c.term} · รูปแบบ ${c.mode} · ${fmtDate(c.start)} – ${fmtDate(c.end)}`, { color: '5B6B82', after: 240 });
+    body += W.table(['สัปดาห์', 'วันที่', 'หัวข้อ', 'กิจกรรม/งานประเมิน', 'สื่อ', 'สถานะ'], pl.map(p => [p.week, fmtDate(p.date), p.topic, p.activity || '', p.media || '', p.status || '']), [900, 1700, 4200, 3300, 2200, 1500]);
+    const as = courseAssign(c.id); if (as.length) body += W.p('งานและการประเมิน', { sz: 14, b: true, color: '1E4FA8', before: 160 }) + W.table(['หัวข้อ', 'ประเภท', 'กำหนดส่ง', 'คะแนนเต็ม', 'น้ำหนัก (%)'], as.map(a => [a.title, a.type === 'group' ? 'กลุ่ม' : 'เดี่ยว', fmtDate(a.due), a.max, a.weight]), [6000, 1500, 2400, 1900, 1900]);
+    docx(body, `แผนการสอน-${safeName(c.code + '-' + c.section)}.docx`, true); toast('ส่งออกแผนการสอนเป็น Word แล้ว');
+  };
+
+  /* ---------- นำเข้าแผนการสอนจาก Google Sheets / Drive / CSV ---------- */
+  function sheetCsvUrl(u) {
+    let m = u.match(/docs\.google\.com\/spreadsheets\/d\/e\/([\w-]+)/); if (m) return `https://docs.google.com/spreadsheets/d/e/${m[1]}/pub?output=csv${(u.match(/[#&?]gid=(\d+)/) || [])[1] ? '&gid=' + u.match(/[#&?]gid=(\d+)/)[1] : ''}`;
+    m = u.match(/docs\.google\.com\/spreadsheets\/d\/([\w-]+)/); if (m) { const gid = (u.match(/[#&?]gid=(\d+)/) || [])[1]; return `https://docs.google.com/spreadsheets/d/${m[1]}/export?format=csv${gid ? '&gid=' + gid : ''}`; }
+    m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?.*id=)([\w-]+)/); if (m) return `https://drive.google.com/uc?export=download&id=${m[1]}`;
+    return null;
+  }
+  function parseDate(s) {
+    s = String(s || '').trim(); let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); let y, mo, d;
+    if (m) [, y, mo, d] = m; else if ((m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$/))) [, d, mo, y] = m; else return null;
+    y = +y; if (y < 100) y += y > 50 ? 2500 : 2000; if (y > 2400) y -= 543; const dt = new Date(y, +mo - 1, +d); if (isNaN(dt) || dt.getMonth() !== +mo - 1) return null;
+    return `${y}-${String(+mo).padStart(2, '0')}-${String(+d).padStart(2, '0')}`;
+  }
+  window.SC.importPlan = (c, done) => {
+    let rows = [];
+    modal({ title: 'นำเข้าแผนการสอน', wide: true, body: `<div class="seg mb" role="tablist"><button class="on" data-src="link">ลิงก์ Google Sheets / Drive</button><button data-src="file">ไฟล์ CSV</button><button data-src="paste">วางข้อมูล</button></div>
+      <div data-pane="link"><div class="field"><label for="gl">ลิงก์ Google Sheets หรือไฟล์ CSV บน Google Drive</label><div class="row"><input class="input grow" id="gl" placeholder="https://docs.google.com/spreadsheets/d/..."><button class="btn btn-soft" id="fetch">ดึงข้อมูล</button></div><div class="help">ตั้งค่าแชร์เป็น “ทุกคนที่มีลิงก์ดูได้” หรือใช้ ไฟล์ › แชร์ › เผยแพร่ไปยังเว็บ (CSV) ถ้าดึงไม่ได้ ให้ดาวน์โหลดเป็น CSV แล้วใช้แท็บไฟล์ CSV</div></div></div>
+      <div data-pane="file" hidden><div class="field"><label for="pf">ไฟล์ CSV (UTF-8)</label><input class="input" type="file" id="pf" accept=".csv,.txt"></div></div>
+      <div data-pane="paste" hidden><div class="field"><label for="pp">วางจาก Google Sheets หรือ Excel (คัดลอกทั้งตาราง)</label><textarea class="input" id="pp" style="min-height:120px" placeholder="1&#9;10/11/2569&#9;แนะนำรายวิชา&#9;ปฐมนิเทศ&#9;สไลด์บทที่ 1"></textarea></div></div>
+      <div class="note small mb">คอลัมน์: <b>สัปดาห์, วันที่, หัวข้อ, กิจกรรม/งานประเมิน, สื่อ</b> · วันที่ใช้ได้ทั้ง 2026-11-10 และ 10/11/2569 · แถวหัวตารางจะถูกข้ามอัตโนมัติ</div>
+      <div id="pv"></div><div class="field mt-s"><label>วิธีนำเข้า</label><select class="input" id="how"><option value="merge">รวมกับแผนเดิม (สัปดาห์ซ้ำจะถูกแทนที่)</option><option value="replace">แทนที่แผนเดิมทั้งหมด</option></select></div>`,
+      foot: `<button class="btn btn-ghost" id="tpl">${ic('download')}แม่แบบ CSV</button><span class="grow"></span><button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-primary" id="ok" disabled>นำเข้า</button>`,
+      onMount: (el, close) => {
+        $$('[data-src]', el).forEach(b => b.onclick = () => { $$('[data-src]', el).forEach(x => x.classList.toggle('on', x === b)); $$('[data-pane]', el).forEach(p => p.hidden = p.dataset.pane !== b.dataset.src); });
+        $('#tpl', el).onclick = () => exportRows('plan-template', [['สัปดาห์', 'วันที่', 'หัวข้อ', 'กิจกรรม/งานประเมิน', 'สื่อ'], [1, '10/11/2569', 'แนะนำรายวิชาและภาพรวมการจัดการ', 'ปฐมนิเทศ แบ่งกลุ่ม', 'สไลด์บทที่ 1'], [2, '17/11/2569', 'สภาพแวดล้อมทางธุรกิจ', 'ใบงานที่ 1', 'กรณีศึกษา']], 'csv');
+        const preview = (text) => {
+          const tab = text.includes('\t') && !text.includes(','); const raw = tab ? text.trim().split(/\r?\n/).map(l => l.split('\t')) : parseCSV(text);
+          const data = raw.filter(r => r.some(x => String(x).trim())); if (data.length && !/^\d+$/.test(String(data[0][0]).trim())) data.shift();
+          const seen = new Set(); rows = data.map(r => { const wk = parseInt(r[0], 10); const dt = parseDate(r[1]); const topic = String(r[2] || '').trim(); let why = '';
+            if (!(wk > 0 && wk < 60)) why = 'สัปดาห์ไม่ถูกต้อง'; else if (!dt) why = 'วันที่ไม่ถูกต้อง'; else if (!topic) why = 'ไม่มีหัวข้อ'; else if (seen.has(wk)) why = 'สัปดาห์ซ้ำในไฟล์'; seen.add(wk);
+            return { week: wk, date: dt, topic, activity: String(r[3] || '').trim(), media: String(r[4] || '').trim(), why }; });
+          const ok = rows.filter(r => !r.why).length;
+          $('#pv', el).innerHTML = rows.length ? `<div class="flex mb small"><span class="badge b-ok">พร้อมนำเข้า ${ok}</span>${rows.length - ok ? `<span class="badge b-bad">ข้อผิดพลาด ${rows.length - ok}</span>` : ''}</div><div class="table-wrap" style="max-height:260px;border:1px solid var(--line);border-radius:10px"><table class="tbl"><thead><tr><th>สัปดาห์</th><th>วันที่</th><th>หัวข้อ</th><th>กิจกรรม</th><th>สื่อ</th><th>ผล</th></tr></thead><tbody>${rows.map(r => `<tr><td class="mono">${r.week || '–'}</td><td class="small">${r.date ? fmtDate(r.date) : '–'}</td><td class="wrap">${esc(r.topic)}</td><td class="wrap small">${esc(r.activity)}</td><td class="small">${esc(r.media)}</td><td>${r.why ? `<span class="badge b-bad">${r.why}</span>` : '<span class="badge b-ok">ผ่าน</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<div class="note warn">ไม่พบข้อมูลในไฟล์</div>';
+          $('#ok', el).disabled = !ok;
+        };
+        $('#pf', el).onchange = (e) => e.target.files[0]?.text().then(preview);
+        $('#pp', el).oninput = (e) => preview(e.target.value);
+        $('#fetch', el).onclick = async () => { const url = sheetCsvUrl($('#gl', el).value.trim()); if (!url) { toast('ลิงก์ต้องเป็น Google Sheets หรือ Google Drive', 'err'); return; }
+          const b = $('#fetch', el); b.disabled = true; b.textContent = 'กำลังดึง…';
+          try { const r = await fetch(url); if (!r.ok) throw new Error(r.status); const t = await r.text(); if (/^\s*<(!doctype|html)/i.test(t)) throw new Error('html'); preview(t); toast('ดึงข้อมูลแล้ว'); }
+          catch (e) { $('#pv', el).innerHTML = `<div class="note warn">ดึงข้อมูลจากลิงก์นี้ไม่ได้ ไฟล์อาจยังไม่ได้แชร์แบบสาธารณะ ลองใช้ ไฟล์ › แชร์ › เผยแพร่ไปยังเว็บ แล้วเลือก CSV หรือดาวน์โหลดเป็น CSV แล้วใช้แท็บ “ไฟล์ CSV”</div>`; }
+          b.disabled = false; b.textContent = 'ดึงข้อมูล'; };
+        $('#ok', el).onclick = () => { const good = rows.filter(r => !r.why); const repl = $('#how', el).value === 'replace'; const pl = repl ? [] : D().plan[c.id];
+          good.forEach(r => { const ex = pl.find(p => p.week === r.week); const v = { week: r.week, date: r.date, topic: r.topic, activity: r.activity, media: r.media }; if (ex) Object.assign(ex, v); else pl.push({ id: uid('w'), status: r.date < today() ? 'สอนแล้ว' : 'วางแผน', ...v }); });
+          pl.sort((a, b) => a.week - b.week); D().plan[c.id] = pl; save(); close(); toast(`นำเข้าแผนการสอน ${good.length} สัปดาห์แล้ว`); done(); };
+      } });
+  };
+
+  /* ---------- เกม: SPU SANOOK ---------- */
+  const OPT_COL = ['#E11D48', '#2563C9', '#D97706', '#16A34A']; const OPT_SH = ['▲', '◆', '●', '■'];
+  const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const cr = (t) => () => `<a href="#/tools">พื้นที่เสริมการสอน</a> / <a href="#/tools/classroom">กิจกรรมในชั้นเรียน</a> / <b>${t}</b>`;
+  const SAMPLE = 'ข้อใดเป็นปัจจัยภายนอกใน SWOT | โอกาส | จุดแข็ง | จุดอ่อน | ทรัพยากรบุคคล\n4P ทางการตลาดไม่รวมข้อใด | People | Product | Price | Place\nตัวย่อ KPI มาจากคำใด | Key Performance Indicator | Key Process Index | Key Product Item | Key Plan Indicator\nหน้าที่แรกของการจัดการคือข้อใด | การวางแผน | การควบคุม | การชี้นำ | การจัดองค์การ\nB2C หมายถึงข้อใด | ธุรกิจขายให้ผู้บริโภค | ธุรกิจขายให้ธุรกิจ | ผู้บริโภคขายให้ธุรกิจ | รัฐขายให้ธุรกิจ';
+  route('/tools/sanook', (v) => {
+    const st = { teams: [], qs: [], i: 0, phase: 'setup', t: 0, tm: null, secs: 20, awarded: new Set() };
+    const setup = () => {
+      const banks = Object.entries(D().qbank || {}).filter(([, l]) => l.some(q => q.type === 'single' && q.options?.length >= 2));
+      v.innerHTML = pageHead({ eyebrow: 'Game', title: 'SPU SANOOK', sub: 'เกมตอบคำถามแข่งเป็นทีม ฉายขึ้นจอแล้วให้แต่ละทีมยกป้ายสีคำตอบ', back: '/tools/classroom' }) + `<div class="grid g2"><section class="card card-pad"><h3 class="mb">คำถาม</h3><div class="field"><label>แหล่งคำถาม</label><select class="input" id="src"><option value="custom">พิมพ์เอง</option>${banks.map(([cid]) => `<option value="${cid}">คลังข้อสอบ ${esc(course(cid)?.code || cid)}</option>`).join('')}</select></div><div class="field" id="cw"><label>คำถาม 1 ข้อต่อบรรทัด: คำถาม | คำตอบที่ถูก | ตัวเลือกผิด…</label><textarea class="input mono" id="cq" style="min-height:170px;font-size:13px">${esc(SAMPLE)}</textarea></div><div class="field"><label>เวลาต่อข้อ (วินาที)</label><input class="input" type="number" id="sec" value="20" min="5" max="120"></div></section>
+        <section class="card card-pad"><h3 class="mb">ทีม</h3><div class="field"><label>จำนวนทีม</label><select class="input" id="tn">${[2, 3, 4, 5, 6].map(n => `<option ${n === 4 ? 'selected' : ''}>${n}</option>`).join('')}</select></div><div id="tnames"></div><div class="error-text" id="err"></div><button class="btn btn-primary btn-lg mt" id="start" style="width:100%">${ic('trophy')}เริ่มเกม</button></section></div>`;
+      const COLORS = ['ทีมฟ้า', 'ทีมทอง', 'ทีมเขียว', 'ทีมชมพู', 'ทีมม่วง', 'ทีมส้ม'];
+      const drawNames = () => { const n = +$('#tn').value; $('#tnames').innerHTML = Array.from({ length: n }, (_, i) => `<div class="field"><input class="input" data-tn value="${COLORS[i]}" aria-label="ชื่อทีม ${i + 1}"></div>`).join(''); };
+      $('#tn').onchange = drawNames; drawNames(); $('#src').onchange = (e) => $('#cw').hidden = e.target.value !== 'custom';
+      $('#start').onclick = () => { const src = $('#src').value; let qs;
+        if (src === 'custom') qs = $('#cq').value.split(/\r?\n/).map(l => l.split('|').map(x => x.trim())).filter(p => p.length >= 3 && p.every(Boolean)).map(p => ({ q: p[0], answer: p[1], options: p.slice(1, 5) }));
+        else qs = D().qbank[src].filter(q => q.type === 'single' && q.options?.length >= 2).map(q => ({ q: q.q, answer: q.answer, options: q.options.slice(0, 4) }));
+        if (!qs.length) { $('#err').textContent = 'ไม่พบคำถามที่ใช้ได้ (ต้องมีคำถาม คำตอบที่ถูก และตัวเลือกผิดอย่างน้อย 1 ตัว)'; return; }
+        st.qs = qs.map(q => ({ ...q, options: shuffle(q.options) })); st.teams = $$('[data-tn]').map((x, i) => ({ name: x.value.trim() || COLORS[i], score: 0 })); st.secs = Math.max(5, +$('#sec').value || 20); st.i = 0; ask(); };
+    };
+    const stage = (inner) => { v.innerHTML = `<div class="game-stage" id="gs"><div class="gs-top"><b>SPU SANOOK</b><span class="grow"></span><span class="small">ข้อ ${Math.min(st.i + 1, st.qs.length)}/${st.qs.length}</span><button class="btn btn-ghost btn-sm" id="fs">เต็มจอ</button><button class="btn btn-ghost btn-sm" id="quit">ออก</button></div>${inner}<div class="gs-teams">${st.teams.map((t, k) => `<button class="gs-team ${st.awarded.has(k) ? 'on' : ''}" data-tm="${k}" ${st.phase !== 'reveal' ? 'disabled' : ''}><span>${esc(t.name)}</span><b>${t.score}</b></button>`).join('')}</div></div>`;
+      $('#fs').onclick = () => $('#gs').requestFullscreen?.(); $('#quit').onclick = () => { clearInterval(st.tm); setup(); }; };
+    const ask = () => { st.phase = 'ask'; st.awarded = new Set(); st.t = st.secs; const q = st.qs[st.i];
+      const draw = () => { stage(`<div class="gs-q">${esc(q.q)}</div><div class="gs-timer"><div class="gs-ring" style="--p:${st.t / st.secs * 100}">${st.t}</div></div><div class="gs-opts">${q.options.map((o, k) => `<div class="gs-opt ${st.phase === 'reveal' ? (o === q.answer ? 'right' : 'wrong') : ''}" style="--c:${OPT_COL[k]}"><span class="sh">${OPT_SH[k]}</span>${esc(o)}</div>`).join('')}</div><div class="gs-ctrl">${st.phase === 'ask' ? `<button class="btn btn-primary btn-lg" id="rev">เฉลยคำตอบ</button>` : `<span class="small">คลิกชื่อทีมที่ตอบถูกเพื่อให้ 100 คะแนน</span><button class="btn btn-primary btn-lg" id="next">${st.i + 1 < st.qs.length ? 'ข้อถัดไป' : 'ดูผลรวม'} ${ic('arrowRight')}</button>`}</div>`);
+        if ($('#rev')) $('#rev').onclick = reveal; if ($('#next')) $('#next').onclick = () => { st.i++; st.i < st.qs.length ? ask() : podium(); };
+        $$('[data-tm]').forEach(b => b.onclick = () => { const k = +b.dataset.tm; if (st.awarded.has(k)) { st.awarded.delete(k); st.teams[k].score -= 100; } else { st.awarded.add(k); st.teams[k].score += 100; } draw(); }); };
+      const reveal = () => { clearInterval(st.tm); st.phase = 'reveal'; draw(); };
+      clearInterval(st.tm); st.tm = setInterval(() => { if (!document.body.contains($('#gs'))) return clearInterval(st.tm); st.t--; if (st.t <= 0) reveal(); else { const r = $('.gs-ring'); if (r) { r.textContent = st.t; r.style.setProperty('--p', st.t / st.secs * 100); r.classList.toggle('hot', st.t <= 5); } } }, 1000);
+      draw(); };
+    const podium = () => { st.phase = 'end'; const rk = st.teams.map((t, k) => ({ ...t, k })).sort((a, b) => b.score - a.score);
+      stage(`<div class="gs-q">สรุปผลการแข่งขัน</div><div class="podium">${rk.map((t, i) => `<div class="pd ${i === 0 ? 'win' : ''}"><div class="medal">${i + 1}</div><div class="nm">${esc(t.name)}</div><div class="sc">${t.score}</div></div>`).join('')}</div><div class="gs-ctrl"><button class="btn btn-primary btn-lg" id="again">เล่นอีกรอบ</button></div>`);
+      $('#again').onclick = setup; };
+    setup();
+  }, { nav: '/tools', crumbs: cr('SPU SANOOK') });
+
+  /* ---------- เกม: ทายธงชาติ (วาดธงด้วย SVG จึงแสดงได้ทุกเครื่อง) ---------- */
+  const H = (...c) => ({ h: c }), V = (...c) => ({ v: c });
+  const FLAGS = [
+    ['ไทย', { h: ['#A51931', '#F4F5F8', '#2D2A4A', '#2D2A4A', '#F4F5F8', '#A51931'] }], ['ญี่ปุ่น', { bg: '#fff', disc: ['#BC002D', .3] }], ['บังกลาเทศ', { bg: '#006A4E', disc: ['#F42A41', .3, .45] }],
+    ['ลาว', { h: ['#CE1126', '#002868', '#002868', '#CE1126'], disc: ['#fff', .2] }], ['อินโดนีเซีย', H('#CE1126', '#fff')], ['โปแลนด์', H('#fff', '#DC143C')],
+    ['เยอรมนี', H('#000', '#DD0000', '#FFCE00')], ['รัสเซีย', H('#fff', '#0039A6', '#D52B1E')], ['เนเธอร์แลนด์', H('#AE1C28', '#fff', '#21468B')], ['ฮังการี', H('#CD2A3E', '#fff', '#436F4D')], ['บัลแกเรีย', H('#fff', '#00966E', '#D62612')],
+    ['เอสโตเนีย', H('#0072CE', '#000', '#fff')], ['ลิทัวเนีย', H('#FDB913', '#006A44', '#C1272D')], ['ออสเตรีย', H('#ED2939', '#fff', '#ED2939')], ['ยูเครน', H('#0057B7', '#FFD700')], ['เยเมน', H('#CE1126', '#fff', '#000')],
+    ['ฝรั่งเศส', V('#0055A4', '#fff', '#EF4135')], ['อิตาลี', V('#009246', '#fff', '#CE2B37')], ['ไอร์แลนด์', V('#169B62', '#fff', '#FF883E')], ['เบลเยียม', V('#000', '#FDDA24', '#EF3340')], ['ไนจีเรีย', V('#008751', '#fff', '#008751')],
+    ['เปรู', V('#D91023', '#fff', '#D91023')], ['โรมาเนีย', V('#002B7F', '#FCD116', '#CE1126')], ['มาลี', V('#14B53A', '#FCD116', '#CE1126')], ['กินี', V('#CE1126', '#FCD116', '#009460')], ['ไอวอรีโคสต์', V('#F77F00', '#fff', '#009E60')],
+    ['สวีเดน', { bg: '#006AA7', cross: '#FECC02' }], ['เดนมาร์ก', { bg: '#C8102E', cross: '#fff' }], ['ฟินแลนด์', { bg: '#fff', cross: '#002F6C' }], ['นอร์เวย์', { bg: '#BA0C2F', cross: '#fff', inner: '#00205B' }],
+    ['สวิตเซอร์แลนด์', { bg: '#DA291C', plus: '#fff' }], ['เวียดนาม', { bg: '#DA251D', star: ['#FFFF00', .5, .5, .3] }], ['เมียนมา', { h: ['#FECB00', '#34B233', '#EA2839'], star: ['#fff', .5, .55, .33] }], ['โคลอมเบีย', { h: ['#FCD116', '#FCD116', '#003893', '#CE1126'] }],
+    ['เซียร์ราลีโอน', H('#1EB53A', '#fff', '#0072C6')], ['กาบอง', H('#009E60', '#FCD116', '#3A75C4')], ['ปาเลา', { bg: '#4AADD6', disc: ['#FFDE00', .3, .45] }], ['โซมาเลีย', { bg: '#4189DD', star: ['#fff', .5, .5, .28] }], ['ซีเรีย', { h: ['#CE1126', '#fff', '#000'] }],
+  ];
+  function flagSVG(spec, w = 300) {
+    const h = w * 2 / 3; let s = `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="ธง"><rect width="${w}" height="${h}" fill="${spec.bg || '#fff'}"/>`;
+    if (spec.h) spec.h.forEach((c, i, a) => s += `<rect y="${i * h / a.length}" width="${w}" height="${h / a.length + .5}" fill="${c}"/>`);
+    if (spec.v) spec.v.forEach((c, i, a) => s += `<rect x="${i * w / a.length}" width="${w / a.length + .5}" height="${h}" fill="${c}"/>`);
+    if (spec.cross) { const t = h * .2, x = w * .3; s += `<rect x="${x}" width="${t}" height="${h}" fill="${spec.cross}"/><rect y="${(h - t) / 2}" width="${w}" height="${t}" fill="${spec.cross}"/>`; if (spec.inner) { const t2 = t / 2; s += `<rect x="${x + t2 / 2}" width="${t2}" height="${h}" fill="${spec.inner}"/><rect y="${(h - t2) / 2}" width="${w}" height="${t2}" fill="${spec.inner}"/>`; } }
+    if (spec.plus) { const a = h * .6, t = a / 3.2; s += `<rect x="${(w - t) / 2}" y="${(h - a) / 2}" width="${t}" height="${a}" fill="${spec.plus}"/><rect x="${(w - a) / 2}" y="${(h - t) / 2}" width="${a}" height="${t}" fill="${spec.plus}"/>`; }
+    if (spec.disc) { const [c, r, cx = .5] = spec.disc; s += `<circle cx="${w * cx}" cy="${h / 2}" r="${h * r}" fill="${c}"/>`; }
+    if (spec.star) { const [c, cx, cy, r] = spec.star; const R = h * r; const pts = Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5; const rr = i % 2 ? R * .382 : R; return `${(w * cx + rr * Math.cos(a)).toFixed(1)},${(h * cy + rr * Math.sin(a)).toFixed(1)}`; }); s += `<polygon points="${pts.join(' ')}" fill="${c}"/>`; }
+    return s + `<rect width="${w}" height="${h}" fill="none" stroke="rgba(0,0,0,.15)" stroke-width="2"/></svg>`;
+  }
+  window.SC.flagSVG = flagSVG;
+  function quizGame(v, { title, sub, rounds = 10, make, render: renderQ, onRender }) {
+    let i = 0, score = 0, streak = 0, best = 0, set = [], lock = false, tm;
+    const start = () => { set = make(rounds); i = 0; score = 0; streak = 0; best = 0; next(); };
+    const next = () => { lock = false; const q = set[i];
+      v.innerHTML = pageHead({ title, sub, back: '/tools/classroom', actions: `<button class="btn btn-ghost" id="fs">เต็มจอ</button>` }) + `<section class="card card-pad game-box" id="gb"><div class="flex mb" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><span class="badge b-blue">ข้อ ${i + 1}/${set.length}</span><span class="badge b-grey">คะแนน ${score}</span><span class="badge ${streak >= 3 ? 'b-warn' : 'b-grey'}">ถูกติดกัน ${streak}</span></div>${renderQ(q)}<div class="game-opts">${q.opts.map((o, k) => `<button class="game-opt" data-o="${k}">${esc(o)}</button>`).join('')}</div><div class="game-msg" id="gm" role="status"></div></section>`;
+      $('#fs').onclick = () => $('#gb').requestFullscreen?.(); onRender?.();
+      $$('[data-o]').forEach(b => b.onclick = () => { if (lock) return; lock = true; const ok = q.opts[+b.dataset.o] === q.answer;
+        $$('[data-o]').forEach(x => { if (q.opts[+x.dataset.o] === q.answer) x.classList.add('right'); else if (x === b) x.classList.add('wrong'); x.disabled = true; });
+        if (ok) { streak++; best = Math.max(best, streak); score += 10 + (streak >= 3 ? 5 : 0); } else streak = 0;
+        $('#gm').innerHTML = ok ? `<b style="color:var(--ok)">ถูกต้อง!</b>${streak >= 3 ? ' โบนัสถูกติดกัน +5' : ''}` : `<b style="color:var(--bad)">ยังไม่ถูก</b> คำตอบคือ <b>${esc(q.answer)}</b>${q.extra ? ' · ' + esc(q.extra) : ''}`;
+        tm = setTimeout(() => { if (!document.body.contains($('#gb'))) return; i++; i < set.length ? next() : end(); }, ok ? 1100 : 2000); });
+    };
+    const end = () => { v.innerHTML = pageHead({ title, sub, back: '/tools/classroom' }) + `<section class="card card-pad game-box" style="text-align:center"><div class="success"><div class="ring">${ic('trophy')}</div><h2>ได้ ${score} คะแนน</h2><p class="muted-text mt-s">ตอบถูกติดกันสูงสุด ${best} ข้อ จาก ${set.length} ข้อ</p><button class="btn btn-primary btn-lg mt" id="again">เล่นอีกครั้ง</button></div></section>`; $('#again').onclick = start; };
+    clearTimeout(tm); start();
+  }
+  route('/tools/flags', (v) => quizGame(v, { title: 'ทายธงชาติ', sub: 'ดูธงแล้วเลือกชื่อประเทศ ตอบถูกได้ 10 คะแนน ถูกติดกัน 3 ข้อขึ้นไปได้โบนัส',
+    make: (n) => shuffle(FLAGS).slice(0, n).map(([name, spec]) => ({ spec, answer: name, opts: shuffle([name, ...shuffle(FLAGS.filter(f => f[0] !== name)).slice(0, 3).map(f => f[0])]) })),
+    render: (q) => `<div class="flag-box">${flagSVG(q.spec, 360)}</div><p class="muted-text mb" style="text-align:center">ธงนี้เป็นของประเทศใด</p>` }), { nav: '/tools', crumbs: cr('ทายธงชาติ') });
+
+  /* ---------- เกม: ภาษา (เรียงอักษรเป็นคำศัพท์) ---------- */
+  const WORDS = [['MARKET', 'ตลาด'], ['PROFIT', 'กำไร'], ['BUDGET', 'งบประมาณ'], ['STRATEGY', 'กลยุทธ์'], ['CUSTOMER', 'ลูกค้า'], ['BRAND', 'ตราสินค้า'], ['INVEST', 'ลงทุน'], ['MANAGER', 'ผู้จัดการ'], ['PRODUCT', 'ผลิตภัณฑ์'], ['SERVICE', 'บริการ'], ['REVENUE', 'รายได้'], ['LEADER', 'ผู้นำ'], ['PLANNING', 'การวางแผน'], ['TEAMWORK', 'การทำงานเป็นทีม'], ['DIGITAL', 'ดิจิทัล'], ['SUPPLY', 'อุปทาน'], ['DEMAND', 'อุปสงค์'], ['CONTRACT', 'สัญญา'], ['MEETING', 'การประชุม'], ['GOAL', 'เป้าหมาย'], ['FINANCE', 'การเงิน'], ['EXPORT', 'การส่งออก'], ['PARTNER', 'หุ้นส่วน'], ['VALUE', 'คุณค่า']];
+  route('/tools/words', (v) => {
+    let mode = 'scramble';
+    const scram = (w) => { let s; do s = shuffle([...w]).join(''); while (s === w && w.length > 1); return s; };
+    const run = () => quizGame(v, { title: 'เกมภาษา', sub: mode === 'scramble' ? 'เรียงตัวอักษรที่สลับไว้ให้เป็นคำศัพท์ แล้วเลือกคำที่ถูก' : 'เลือกคำศัพท์ภาษาอังกฤษที่ตรงกับความหมายภาษาไทย',
+      make: (n) => shuffle(WORDS).slice(0, n).map(([en, th]) => mode === 'scramble' ? ({ en, th, answer: en, extra: th, opts: shuffle([en, ...shuffle(WORDS.filter(w => w[0] !== en && Math.abs(w[0].length - en.length) <= 2)).slice(0, 3).map(w => w[0])]), sc: scram(en) }) : ({ en, th, answer: en, opts: shuffle([en, ...shuffle(WORDS.filter(w => w[0] !== en)).slice(0, 3).map(w => w[0])]) })),
+      render: (q) => `<div class="flex mb" style="justify-content:center"><div class="seg"><button class="${mode === 'scramble' ? 'on' : ''}" data-md="scramble">เรียงอักษร</button><button class="${mode === 'meaning' ? 'on' : ''}" data-md="meaning">จับคู่ความหมาย</button></div></div>${mode === 'scramble' ? `<div class="word-tiles">${[...q.sc].map(ch => `<span>${ch}</span>`).join('')}</div><p class="muted-text mb" style="text-align:center">คำใบ้: ${esc(q.th)} · ${q.en.length} ตัวอักษร</p>` : `<div class="word-th">${esc(q.th)}</div><p class="muted-text mb" style="text-align:center">ภาษาอังกฤษคือคำใด</p>`}`,
+      onRender: () => $$('[data-md]').forEach(b => b.onclick = () => { if (b.dataset.md !== mode) { mode = b.dataset.md; run(); } }) });
+    run();
+  }, { nav: '/tools', crumbs: cr('เกมภาษา') });
+})();

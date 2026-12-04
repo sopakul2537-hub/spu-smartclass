@@ -1,0 +1,425 @@
+/* หน้าในรายวิชา: ภาพรวม นักศึกษา แผน งาน คะแนน สื่อ ประกาศ เช็กชื่อ รายงาน ตั้งค่า */
+(function () {
+  const { ic, $, $$, esc, fmtDate, fmtTime, fmtDT, today, uid, nowLocal, toast, modal, confirmBox, qrModal, exportRows, parseCSV,
+    D, student, course, sname, courseStudents, courseAssign, groupOf, gradeOf, courseResult, me, route, go, render, pageHead, save } = window.SC;
+
+  const TABS = [['overview', 'home', 'ภาพรวม'], ['students', 'users', 'นักศึกษา'], ['plan', 'calendar', 'แผนการสอน'], ['assignments', 'clipboard', 'งานและการประเมิน'], ['scores', 'star', 'คะแนน'], ['materials', 'folder', 'สื่อการสอน'], ['announcements', 'megaphone', 'ประกาศ'], ['attendance', 'checkCircle', 'เช็กชื่อ'], ['reports', 'chart', 'รายงาน'], ['settings', 'settings', 'ตั้งค่า']];
+  const STATUS = { present: ['มาเรียน', 'b-ok'], late: ['มาสาย', 'b-warn'], leave: ['ลา', 'b-blue'], absent: ['ขาด', 'b-bad'] };
+  const REASONS = ['ลาป่วย', 'ลากิจ', 'อุปกรณ์มีปัญหา', 'สแกนไม่ทันเวลา', 'เข้าร่วมกิจกรรมมหาวิทยาลัย', 'อื่น ๆ'];
+
+  function canAccess(cid) { const u = me(); const c = course(cid); return c && (u.role === 'admin' || D().staff.find(s => s.id === u.id)?.courses.includes(cid)); }
+
+  function courseHeader(c, tab) {
+    const others = D().courses.filter(x => canAccess(x.id));
+    return `<div class="page-head"><div><div class="eyebrow">${esc(c.code)} · กลุ่ม ${esc(c.section)} · ${esc(c.term)}</div><div class="back-title"><a class="back-btn" href="#/courses" aria-label="กลับรายวิชา">${ic('arrowLeft')}</a><h1>${esc(c.name)}</h1></div></div><div class="actions course-ctx"><select class="input" id="ctxSwitch" aria-label="เปลี่ยนรายวิชา">${others.map(x => `<option value="${x.id}" ${x.id === c.id ? 'selected' : ''}>${esc(x.code)} กลุ่ม ${esc(x.section)}</option>`).join('')}</select><button class="btn btn-primary" id="quickCheckin">${ic('qr')}เช็กชื่อ</button></div></div>
+    <nav class="tabs" aria-label="เมนูรายวิชา">${TABS.map(([k, i, t]) => `<a href="#/course/${c.id}/${k}" class="${tab === k ? 'active' : ''}">${ic(i)}${t}</a>`).join('')}</nav><div id="tabBody"></div>`;
+  }
+
+  function coursePage(v, { id, tab = 'overview' }, q) {
+    const c = course(id);
+    if (!c || !canAccess(id)) { v.innerHTML = `<div class="card empty">${ic('lock')}<h3>ไม่มีสิทธิ์เข้าถึงรายวิชานี้</h3><p class="mt-s">ระบบแสดงเฉพาะรายวิชาที่ได้รับมอบหมาย</p><a class="btn btn-primary mt" href="#/courses">กลับไปรายวิชาของฉัน</a></div>`; return; }
+    v.innerHTML = courseHeader(c, tab);
+    $('#ctxSwitch').onchange = (e) => go(`/course/${e.target.value}/${tab}`);
+    $('#quickCheckin').onclick = () => go(`/course/${id}/attendance?new=1`);
+    const body = $('#tabBody');
+    (TAB_FN[tab] || TAB_FN.overview)(body, c, q);
+  }
+  const crumbsFor = (p) => { const c = course(p.id); return c ? `<a href="#/courses">รายวิชา</a> <span>/</span> <b>${esc(c.code)} ${esc(c.name)}</b>` : ''; };
+  route('/course/:id', coursePage, { nav: '/courses', crumbs: crumbsFor });
+  route('/course/:id/:tab', coursePage, { nav: '/courses', crumbs: crumbsFor });
+
+  /* ---------------- Overview ---------------- */
+  function overview(b, c) {
+    const studs = courseStudents(c.id); const as = courseAssign(c.id); const res = courseResult(c.id);
+    const rounds = D().rounds.filter(r => r.courseId === c.id);
+    const attRate = rounds.length ? Math.round(rounds.reduce((s, r) => s + Object.values(r.records).filter(x => x.status === 'present' || x.status === 'late').length, 0) / (rounds.length * studs.length) * 100) : 0;
+    const complete = res.filter(r => r.complete).length;
+    const nextW = D().plan[c.id].find(p => p.date >= today()) || D().plan[c.id].at(-1);
+    b.innerHTML = `<div class="grid g4 stats">
+      ${stat('users', 'นักศึกษา', studs.length, `${D().groups[c.id].length} กลุ่มงาน`)}
+      ${stat('clipboard', 'งานและการประเมิน', as.length, `น้ำหนักรวม ${as.reduce((s, a) => s + a.weight, 0)}%`)}
+      ${stat('checkCircle', 'อัตราเข้าเรียน', attRate + '%', `${rounds.length} รอบเช็กชื่อ`)}
+      ${stat('star', 'ผู้มีคะแนนครบ', `${complete}/${studs.length}`, 'พร้อมสรุปเกรด')}
+    </div>
+    <div class="grid g3 mt">
+      <section class="card span2"><div class="card-head">${ic('clipboard')}<h3>สถานะงานและคะแนน</h3><a class="small" href="#/course/${c.id}/scores">ลงคะแนน</a></div><div class="table-wrap"><table class="tbl"><thead><tr><th>งาน</th><th>ประเภท</th><th>กำหนดส่ง</th><th class="num">ส่งแล้ว</th><th>ความครบคะแนน</th></tr></thead><tbody>${as.map(a => { const sub = Object.keys(D().subs[a.id] || {}).length; const sc = Object.values(D().scores[a.id] || {}).filter(x => x != null).length; const p = Math.round(sc / studs.length * 100); return `<tr><td><a href="#/course/${c.id}/scores?a=${a.id}">${esc(a.title)}</a></td><td>${a.type === 'group' ? '<span class="badge b-blue">กลุ่ม</span>' : '<span class="badge b-grey">เดี่ยว</span>'}</td><td>${fmtDate(a.due)}</td><td class="num mono">${a.submitMode === 'none' ? '–' : sub}</td><td style="min-width:140px"><div class="flex"><div class="progress grow"><i style="width:${p}%"></i></div><span class="small mono">${p}%</span></div></td></tr>`; }).join('')}</tbody></table></div></section>
+      <section class="card"><div class="card-head">${ic('calendar')}<h3>สัปดาห์ถัดไป</h3></div><div class="card-pad"><div class="eyebrow small" style="color:var(--blue-500)">สัปดาห์ที่ ${nextW.week} · ${fmtDate(nextW.date)}</div><h3 class="mt-s">${esc(nextW.topic)}</h3><p class="small muted-text mt-s">${esc(nextW.activity)} · ${esc(nextW.media)}</p><div class="row mt"><a class="btn btn-soft btn-sm" href="#/course/${c.id}/plan">แผนการสอน</a><a class="btn btn-ghost btn-sm" href="#/course/${c.id}/attendance?new=1&w=${nextW.week}">${ic('qr')}สร้างรอบเช็กชื่อ</a></div></div>
+      <div class="card-head" style="border-top:1px solid var(--line-soft)">${ic('megaphone')}<h3>ประกาศล่าสุด</h3></div><ul class="list">${D().announcements[c.id].slice(0, 2).map(n => `<li><div class="grow"><div class="t">${esc(n.title)}</div><div class="s">${fmtDate(n.date)}</div></div></li>`).join('')}</ul></section>
+    </div>`;
+  }
+  const stat = (i, l, v, h) => `<div class="card stat"><div class="label"><span class="icon-chip">${ic(i)}</span>${l}</div><div class="value">${v}</div><div class="hint">${h}</div></div>`;
+
+  /* ---------------- Students ---------------- */
+  function studentsTab(b, c, q) {
+    let mode = q.view === 'group' ? 'group' : 'individual'; let sortKey = 'id', dir = 1, term = '';
+    b.innerHTML = `<section class="card"><div class="toolbar"><div class="seg" role="tablist"><button data-m="individual">รายคน</button><button data-m="group">รายกลุ่ม</button></div><label class="search">${ic('search')}<input id="sq" placeholder="ค้นหารหัสหรือชื่อ"></label><div class="grow"></div><button class="btn btn-ghost btn-sm" id="exp">${ic('download')}ส่งออก Excel</button><button class="btn btn-danger btn-sm" id="clear">${ic('trash')}ล้างรายชื่อ</button><button class="btn btn-soft btn-sm" id="regroup">${ic('shuffle')}จัดกลุ่ม</button><button class="btn btn-primary btn-sm" id="imp">${ic('upload')}นำเข้ารายชื่อ</button></div><div id="sbody"></div></section>`;
+    const draw = () => {
+      $$('.seg button', b).forEach(x => x.classList.toggle('on', x.dataset.m === mode));
+      const studs = courseStudents(c.id).filter(s => (s.id + s.name).toLowerCase().includes(term));
+      if (mode === 'individual') {
+        studs.sort((a, z) => (sortKey === 'group' ? (groupOf(c.id, a.id)?.name || '').localeCompare(groupOf(c.id, z.id)?.name || '', 'th', { numeric: true }) : a[sortKey].localeCompare(z[sortKey], 'th')) * dir);
+        const arrow = (k) => sortKey === k ? (dir > 0 ? ' ▲' : ' ▼') : '';
+        $('#sbody', b).innerHTML = `<div class="table-wrap"><table class="tbl"><thead><tr><th class="sortable" data-k="id">รหัสนักศึกษา${arrow('id')}</th><th class="sortable" data-k="name">ชื่อ–นามสกุล${arrow('name')}</th><th class="sortable" data-k="group">กลุ่มงาน${arrow('group')}</th><th>อีเมล</th><th>เบอร์โทร</th><th class="num">จัดการ</th></tr></thead><tbody>${studs.map(s => `<tr><td class="mono">${s.id}</td><td>${esc(s.name)}</td><td>${esc(groupOf(c.id, s.id)?.name || '–')}</td><td class="muted-text">${esc(s.email)}</td><td class="muted-text mono">${esc(s.phone || '–')}</td><td class="actions-cell"><a class="btn btn-ghost btn-sm" href="#/course/${c.id}/student/${s.id}">ข้อมูล 360°</a><button class="icon-btn" data-edit="${s.id}" title="แก้ไขข้อมูล">${ic('edit')}</button></td></tr>`).join('')}</tbody></table></div><div class="pager"><span class="info">ทั้งหมด ${studs.length} คน</span></div>`;
+        $$('th.sortable', b).forEach(th => th.onclick = () => { if (sortKey === th.dataset.k) dir *= -1; else { sortKey = th.dataset.k; dir = 1; } draw(); });
+      } else {
+        const ids = new Set(studs.map(s => s.id));
+        const gs = D().groups[c.id].filter(g => g.members.some(m => ids.has(m)));
+        $('#sbody', b).innerHTML = `<div class="grid g3 card-pad">${gs.map(g => `<div class="card group-card"><h4>${ic('users')}${esc(g.name)} <span class="badge b-grey" style="margin-left:auto">${g.members.length} คน</span></h4>${g.members.map(m => `<div class="member"><span class="id">${m}</span><span>${esc(sname(m))}</span></div>`).join('')}</div>`).join('') || '<div class="empty">ไม่พบกลุ่ม</div>'}</div>`;
+      }
+    };
+    $$('.seg button', b).forEach(x => x.onclick = () => { mode = x.dataset.m; draw(); });
+    $('#sq', b).oninput = (e) => { term = e.target.value.toLowerCase(); draw(); };
+    $('#exp', b).onclick = () => exportRows(`${c.code}-sec${c.section}-students`, [['รหัสนักศึกษา', 'ชื่อ-นามสกุล', 'กลุ่มงาน', 'อีเมล'], ...courseStudents(c.id).map(s => [s.id, s.name, groupOf(c.id, s.id)?.name || '', s.email])], 'xls');
+    $('#imp', b).onclick = () => importRoster(c, draw);
+    $('#regroup', b).onclick = () => regroup(c, draw);
+    $('#clear', b).onclick = () => window.SC.clearRoster(c, draw);
+    b.addEventListener('click', (e) => { const x = e.target.closest('[data-edit]'); if (x) window.SC.editStudent(x.dataset.edit, draw); });
+    draw();
+  }
+
+  function importRoster(c, done) {
+    modal({ title: 'นำเข้ารายชื่อนักศึกษา', wide: true, body: `<div class="field"><label>ไฟล์ CSV (คอลัมน์: รหัสนักศึกษา, ชื่อ-นามสกุล, อีเมล)</label><input type="file" class="input" id="f" accept=".csv,.txt"><div class="help">ไฟล์ Excel ให้บันทึกเป็น CSV UTF-8 ก่อน หรือวางข้อมูลในช่องด้านล่าง</div></div><div class="field"><label>หรือวางข้อมูล</label><textarea class="input" id="paste" placeholder="66019001,สมชาย ใจดี,66019001@spumail.net"></textarea></div><div id="preview"></div>`,
+      foot: `<button class="btn btn-ghost" id="tplR">${ic('download')}ดาวน์โหลดแม่แบบ CSV</button><span class="grow"></span><button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-primary" id="ok" disabled>บันทึกรายชื่อ</button>`,
+      onMount: (el, close) => {
+        $('#tplR', el).onclick = () => exportRows('roster-template-' + c.code, [['รหัสนักศึกษา', 'ชื่อ-นามสกุล', 'อีเมล', 'เบอร์โทร'], ['66019001', 'สมชาย ใจดี', '66019001@spumail.net', '0812345678']], 'csv');
+        let rows = [];
+        const show = (text) => {
+          const raw = parseCSV(text); if (raw.length && !/^\d/.test(raw[0][0])) raw.shift();
+          const exist = new Set(D().enroll[c.id]); const seen = new Set();
+          rows = raw.map(r => { const id = (r[0] || '').replace(/\s/g, ''); let st = 'ok', msg = 'เพิ่มใหม่';
+            if (!/^\d{6,12}$/.test(id)) { st = 'bad'; msg = 'รหัสไม่ถูกต้อง'; } else if (!r[1]) { st = 'bad'; msg = 'ไม่มีชื่อ'; } else if (seen.has(id)) { st = 'bad'; msg = 'ซ้ำในไฟล์'; } else if (exist.has(id)) { st = 'warn'; msg = 'มีในรายวิชาแล้ว (ข้าม)'; }
+            seen.add(id); return { id, name: r[1] || '', email: r[2] || (id + '@spumail.net'), st, msg }; });
+          const okN = rows.filter(r => r.st === 'ok').length;
+          $('#preview', el).innerHTML = rows.length ? `<div class="note mb">ตรวจตัวอย่างก่อนบันทึก: เพิ่มได้ ${okN} คน · ข้าม ${rows.filter(r => r.st === 'warn').length} · ผิดพลาด ${rows.filter(r => r.st === 'bad').length}</div><div class="table-wrap" style="max-height:280px"><table class="tbl"><thead><tr><th>รหัส</th><th>ชื่อ</th><th>อีเมล</th><th>ผลตรวจ</th></tr></thead><tbody>${rows.map(r => `<tr><td class="mono">${esc(r.id)}</td><td>${esc(r.name)}</td><td>${esc(r.email)}</td><td><span class="badge b-${r.st === 'ok' ? 'ok' : r.st === 'warn' ? 'warn' : 'bad'}">${r.msg}</span></td></tr>`).join('')}</tbody></table></div>` : '';
+          $('#ok', el).disabled = !okN;
+        };
+        $('#f', el).onchange = (e) => { const f = e.target.files[0]; if (!f) return; if (f.size > 5 * 1024 * 1024) { toast('ไฟล์เกิน 5 MB', 'err'); return; } f.text().then(show); };
+        $('#paste', el).oninput = (e) => show(e.target.value);
+        $('#ok', el).onclick = () => { let n = 0; for (const r of rows.filter(r => r.st === 'ok')) { if (!student(r.id)) D().students.push({ id: r.id, name: r.name, email: r.email, phone: '' }); D().enroll[c.id].push(r.id); n++; } save(); close(); toast(`เพิ่มนักศึกษา ${n} คน`); done(); };
+      } });
+  }
+
+  function regroup(c, done) {
+    modal({ title: 'จัดกลุ่มงานใหม่', body: `<div class="field"><label>จำนวนกลุ่ม</label><input class="input" type="number" id="n" min="1" value="${D().groups[c.id].length}"><div class="help" id="hint"></div></div><div class="note warn">การจัดกลุ่มใหม่ไม่เปลี่ยนคะแนนกลุ่มที่บันทึกไปแล้ว (คะแนนเก็บตามสมาชิก ณ เวลาบันทึก)</div>`,
+      foot: `<button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-primary" id="ok">สุ่มจัดกลุ่ม</button>`,
+      onMount: (el, close) => { const N = D().enroll[c.id].length; const h = () => { const n = +$('#n', el).value || 1; $('#hint', el).textContent = `ประมาณ ${Math.floor(N / n)}–${Math.ceil(N / n)} คนต่อกลุ่ม`; }; $('#n', el).oninput = h; h();
+        $('#ok', el).onclick = () => { const n = Math.max(1, +$('#n', el).value || 1); const ids = [...D().enroll[c.id]].sort(() => Math.random() - .5); const gs = Array.from({ length: n }, (_, i) => ({ id: c.id + '-g' + (i + 1), name: 'กลุ่ม ' + (i + 1), members: [] })); ids.forEach((id, i) => gs[i % n].members.push(id)); D().groups[c.id] = gs; save(); close(); toast('จัดกลุ่มใหม่แล้ว'); done(); }; } });
+  }
+
+  route('/course/:id/student/:sid', (v, { id, sid }) => {
+    const c = course(id); const s = student(sid);
+    if (!c || !s || !canAccess(id) || !D().enroll[id].includes(sid)) { v.innerHTML = `<div class="card empty">${ic('lock')}<h3>ไม่พบข้อมูลหรือไม่มีสิทธิ์เข้าถึง</h3></div>`; return; }
+    const courses = D().courses.filter(x => D().enroll[x.id].includes(sid));
+    const g = groupOf(id, sid); const r = courseResult(id).find(x => x.s.id === sid);
+    const att = D().rounds.filter(x => x.courseId === id); const fu = D().followups[sid] || [];
+    v.innerHTML = pageHead({ eyebrow: 'Student 360°', title: esc(s.name), sub: `รหัส ${s.id}`, back: `/course/${id}/students` }) + `<div class="layout-360"><div class="col">
+      <section class="card card-pad"><div class="flex mb"><div class="avatar" style="width:56px;height:56px;font-size:22px">${esc(s.name[0])}</div><div><h3>${esc(s.name)}</h3><div class="mono muted-text">${s.id}</div></div></div><div class="field"><label>อีเมล</label><div>${esc(s.email)}</div></div><div class="field"><label>โทรศัพท์</label><div>${esc(s.phone || '–')}</div></div><div class="field"><label>กลุ่มเรียน / กลุ่มงาน</label><div>กลุ่ม ${esc(c.section)} · ${esc(g?.name || '–')}</div></div><div class="field"><label>รายวิชาที่ลงทะเบียน</label><div class="chips">${courses.map(x => `<span class="chip">${esc(x.code)}</span>`).join('')}</div></div></section>
+      <section class="card"><div class="card-head">${ic('edit')}<h3>บันทึกติดตาม</h3></div><div class="card-pad"><div class="row"><input class="input grow" id="fu" style="min-width:0;flex:1 1 160px" placeholder="เพิ่มบันทึก เช่น โทรติดตามงานแล้ว"><button class="btn btn-primary" id="addFu">บันทึก</button></div><ul class="list mt-s" id="fuList">${fu.map(f => `<li><div class="grow"><div>${esc(f.text)}</div><div class="s">${fmtDT(f.at)} · ${esc(f.by)}</div></div></li>`).join('') || '<li class="muted-text small">ยังไม่มีบันทึก</li>'}</ul></div></section></div><div class="col">
+      <section class="card"><div class="card-head">${ic('star')}<h3>คะแนนใน ${esc(c.code)}</h3>${r.complete ? `<span class="badge b-ok">ครบ · เกรด ${r.grade}</span>` : '<span class="badge b-warn">คะแนนยังไม่ครบ</span>'}</div><div class="table-wrap"><table class="tbl"><thead><tr><th>งาน</th><th class="num">คะแนน</th><th class="num">เต็ม</th><th>สถานะส่ง</th></tr></thead><tbody>${courseAssign(id).map(a => { const v2 = D().scores[a.id]?.[sid]; return `<tr><td>${esc(a.title)}</td><td class="num mono">${v2 == null ? '<span class="muted-text">ยังไม่มี</span>' : v2}</td><td class="num mono">${a.max}</td><td>${a.submitMode === 'none' ? '–' : D().subs[a.id]?.[sid] ? '<span class="badge b-ok">ส่งแล้ว</span>' : '<span class="badge b-grey">ยังไม่ส่ง</span>'}</td></tr>`; }).join('')}</tbody></table></div>
+      <div class="card-head" style="border-top:1px solid var(--line-soft)">${ic('checkCircle')}<h3>การเข้าเรียน</h3></div><div class="card-pad chips">${att.map(x => { const rec = x.records[sid]; const st = STATUS[rec?.status || 'absent']; return `<span class="badge ${st[1]}">สัปดาห์ ${x.week}: ${st[0]}</span>`; }).join('')}</div></section>
+</div></div>`;
+    $('#addFu').onclick = () => { const t = $('#fu').value.trim(); if (!t) return; (D().followups[sid] = D().followups[sid] || []).unshift({ text: t, at: new Date().toISOString(), by: me().name }); save(); render(); };
+  }, { nav: '/courses', crumbs: (p) => `<a href="#/course/${p.id}/students">นักศึกษา</a> <span>/</span> <b>${esc(sname(p.sid))}</b>` });
+
+  /* ---------------- Plan ---------------- */
+  function planTab(b, c, q) {
+    const per = 8; let page = +(q.p || 1);
+    const draw = () => {
+      const all = D().plan[c.id]; const pages = Math.ceil(all.length / per) || 1; page = Math.min(page, pages);
+      const rows = all.slice((page - 1) * per, page * per);
+      const roundOf = (w) => D().rounds.filter(r => r.courseId === c.id && r.week === w);
+      b.innerHTML = `<section class="card"><div class="toolbar"><h3 class="grow">แผนการสอน ${all.length} สัปดาห์</h3><button class="btn btn-ghost btn-sm" id="planDoc">${ic('file')}ส่งออก Word</button><button class="btn btn-ghost btn-sm" id="impPlan">${ic('upload')}นำเข้าจาก Google Sheets / CSV</button><button class="btn btn-primary btn-sm" id="addW">${ic('plus')}เพิ่มสัปดาห์</button></div><div class="table-wrap"><table class="tbl"><thead><tr><th class="c">สัปดาห์</th><th>วันที่</th><th>หัวข้อ</th><th>กิจกรรม/งานประเมิน</th><th>สื่อ</th><th>เช็กชื่อ</th><th>สถานะ</th><th class="num">จัดการ</th></tr></thead><tbody>${rows.map(p => { const rs = roundOf(p.week); return `<tr><td class="c mono"><b>${p.week}</b></td><td>${fmtDate(p.date)}</td><td>${esc(p.topic)}</td><td>${esc(p.activity)}</td><td class="muted-text">${esc(p.media)}</td><td>${rs.length ? `<a href="#/course/${c.id}/attendance?r=${rs[0].id}" class="badge b-ok">${rs.length} รอบ</a>` : `<a href="#/course/${c.id}/attendance?new=1&w=${p.week}" class="small">+ สร้างรอบ</a>`}</td><td><span class="badge ${p.status === 'สอนแล้ว' ? 'b-ok' : 'b-grey'}">${p.status}</span></td><td class="actions-cell"><button class="icon-btn" data-e="${p.id}" aria-label="แก้ไข">${ic('edit')}</button><button class="icon-btn" data-d="${p.id}" aria-label="ลบ">${ic('trash')}</button></td></tr>`; }).join('')}</tbody></table></div><div class="pager"><span class="info">หน้า ${page} จาก ${pages}</span><button ${page <= 1 ? 'disabled' : ''} data-pg="${page - 1}">‹</button>${Array.from({ length: pages }, (_, i) => `<button class="${i + 1 === page ? 'on' : ''}" data-pg="${i + 1}">${i + 1}</button>`).join('')}<button ${page >= pages ? 'disabled' : ''} data-pg="${page + 1}">›</button></div></section>`;
+      $$('[data-pg]', b).forEach(x => x.onclick = () => { page = +x.dataset.pg; draw(); });
+      $$('[data-e]', b).forEach(x => x.onclick = () => planForm(c, all.find(p => p.id === x.dataset.e), draw));
+      $$('[data-d]', b).forEach(x => x.onclick = async () => { const p = all.find(p => p.id === x.dataset.d); if (await confirmBox('ลบสัปดาห์', `ลบสัปดาห์ที่ ${p.week} “${esc(p.topic)}” ออกจากแผนการสอน รอบเช็กชื่อที่สร้างไว้แล้วยังคงอยู่`, 'ลบ')) { D().plan[c.id] = all.filter(z => z !== p); save(); toast('ลบแล้ว'); draw(); } });
+      $('#impPlan', b).onclick = () => window.SC.importPlan?.(c, draw); $('#planDoc', b).onclick = () => window.SC.planDoc?.(c);
+      $('#addW', b).onclick = () => planForm(c, null, () => { page = Math.ceil(D().plan[c.id].length / per); draw(); });
+    };
+    draw();
+  }
+  function planForm(c, p, done) {
+    const all = D().plan[c.id]; const isNew = !p; p = p || { id: uid('w'), week: (all.at(-1)?.week || 0) + 1, date: today(), topic: '', activity: '', media: '', status: 'วางแผน' };
+    modal({ title: isNew ? 'เพิ่มสัปดาห์' : 'แก้ไขสัปดาห์ที่ ' + p.week, body: `<div class="row-2"><div class="field"><label>สัปดาห์ที่</label><input class="input" type="number" id="w" value="${p.week}"></div><div class="field"><label>วันที่</label><input class="input" type="date" id="d" value="${p.date}"></div></div><div class="field"><label>หัวข้อ</label><input class="input" id="t" value="${esc(p.topic)}"></div><div class="field"><label>กิจกรรม/งานประเมิน</label><input class="input" id="a" value="${esc(p.activity)}"></div><div class="row-2"><div class="field"><label>สื่อ</label><input class="input" id="m" value="${esc(p.media)}"></div><div class="field"><label>สถานะ</label><select class="input" id="s"><option ${p.status === 'วางแผน' ? 'selected' : ''}>วางแผน</option><option ${p.status === 'สอนแล้ว' ? 'selected' : ''}>สอนแล้ว</option></select></div></div><div class="error-text" id="err"></div>`,
+      foot: `<button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-primary" id="ok">บันทึก</button>`,
+      onMount: (el, close) => $('#ok', el).onclick = () => { const t = $('#t', el).value.trim(); if (!t) { $('#err', el).textContent = 'กรุณากรอกหัวข้อ'; return; } Object.assign(p, { week: +$('#w', el).value, date: $('#d', el).value, topic: t, activity: $('#a', el).value, media: $('#m', el).value, status: $('#s', el).value }); if (isNew) all.push(p); all.sort((a, z) => a.week - z.week); save(); close(); toast('บันทึกแล้ว'); done(); } });
+  }
+
+  /* ---------------- Assignments ---------------- */
+  function assignTab(b, c) {
+    const draw = () => {
+      const as = courseAssign(c.id); const n = D().enroll[c.id].length;
+      b.innerHTML = `<section class="card"><div class="toolbar"><h3 class="grow">งานและการประเมิน</h3><button class="btn btn-ghost btn-sm" id="copyA">${ic('copy')}คัดลอกจากวิชา/กลุ่มอื่น</button><button class="btn btn-ghost btn-sm" id="arcA">${ic('folder')}รายการเก็บถาวร (${courseAssign(c.id, true).filter(x => x.archived).length})</button><button class="btn btn-ghost btn-sm" id="qrAll">${ic('qr')}QR เปิดหัวข้อทั้งหมด</button><button class="btn btn-primary btn-sm" id="addA">${ic('plus')}สร้างงาน</button></div><div class="table-wrap"><table class="tbl" id="atbl"><thead><tr><th style="width:36px"></th><th>หัวข้อ</th><th>ประเภท</th><th>รูปแบบส่ง</th><th class="num">คะแนนเต็ม</th><th class="num">น้ำหนัก</th><th>กำหนดส่ง</th><th class="num">ส่งแล้ว</th><th class="num">จัดการ</th></tr></thead><tbody>${as.map(a => `<tr draggable="true" data-id="${a.id}"><td class="drag-handle" title="ลากเพื่อเปลี่ยนลำดับ">${ic('grip')}</td><td><b style="font-weight:500">${esc(a.title)}</b></td><td>${a.type === 'group' ? '<span class="badge b-blue">งานกลุ่ม</span>' : '<span class="badge b-grey">งานเดี่ยว</span>'}</td><td>${{ link: 'ลิงก์', file: 'ไฟล์', none: 'ไม่ต้องส่ง' }[a.submitMode]}</td><td class="num mono">${a.max}</td><td class="num mono">${a.weight}%</td><td>${fmtDate(a.due)}</td><td class="num mono">${a.submitMode === 'none' ? '–' : Object.keys(D().subs[a.id] || {}).length + '/' + n}</td><td class="actions-cell">${a.submitMode !== 'none' ? `<button class="icon-btn" data-qr="${a.id}" title="QR ส่งงาน">${ic('qr')}</button>` : ''}<a class="icon-btn" href="#/course/${c.id}/scores?a=${a.id}" title="ลงคะแนน">${ic('star')}</a><button class="icon-btn" data-e="${a.id}" title="แก้ไข">${ic('edit')}</button><button class="icon-btn" data-arc="${a.id}" title="เก็บถาวร">${ic('folder')}</button><button class="icon-btn" data-d="${a.id}" title="ลบ">${ic('trash')}</button></td></tr>`).join('')}</tbody></table></div><div class="pager"><span class="info">ลากแถวเพื่อเปลี่ยนลำดับ · น้ำหนักรวม ${as.reduce((s, a) => s + a.weight, 0)}%</span></div></section>`;
+      $('#addA', b).onclick = () => assignForm(c, null, draw);
+      $('#copyA', b).onclick = () => window.SC.copyAssign(c, draw); $('#arcA', b).onclick = () => window.SC.archiveList(c, draw);
+      $$('[data-arc]', b).forEach(x => x.onclick = () => { const a = as.find(a => a.id === x.dataset.arc); a.archived = true; save(); draw(); toast('ย้าย “' + a.title + '” ไปรายการเก็บถาวร (ไม่นับในคะแนนและรายงาน)'); });
+      $('#qrAll', b).onclick = () => qrModal('เปิดหัวข้อทั้งหมด', `${c.code} กลุ่ม ${c.section}`, `#/s/${c.id}`);
+      $$('[data-qr]', b).forEach(x => x.onclick = () => { const a = as.find(a => a.id === x.dataset.qr); qrModal(a.title, `${c.code} กลุ่ม ${c.section} · ส่งภายใน ${fmtDate(a.due)}`, `#/s/${c.id}/${a.id}`); });
+      $$('[data-e]', b).forEach(x => x.onclick = () => assignForm(c, as.find(a => a.id === x.dataset.e), draw));
+      $$('[data-d]', b).forEach(x => x.onclick = async () => { const a = as.find(a => a.id === x.dataset.d); const ns = Object.keys(D().subs[a.id] || {}).length; const nc = Object.values(D().scores[a.id] || {}).filter(v => v != null).length;
+        if (await confirmBox('ลบหัวข้อประเมิน', `การลบ “${esc(a.title)}” เป็นการลบจริง และจะลบข้อมูลที่เกี่ยวข้องด้วย:<br><br>• งานที่ส่งแล้ว <b>${ns}</b> รายการ<br>• คะแนนที่บันทึก <b>${nc}</b> รายการ<br>• รายงานเกรดจะคำนวณใหม่<br><br>ต้องการลบหรือไม่`, 'ลบถาวร')) { D().assignments = D().assignments.filter(z => z !== a); delete D().subs[a.id]; delete D().scores[a.id]; delete D().notes[a.id]; save(); toast('ลบหัวข้อแล้ว'); draw(); } });
+      // drag & drop
+      let dragId = null;
+      $$('#atbl tbody tr', b).forEach(tr => {
+        tr.addEventListener('dragstart', () => { dragId = tr.dataset.id; tr.classList.add('dragging'); });
+        tr.addEventListener('dragend', () => tr.classList.remove('dragging'));
+        tr.addEventListener('dragover', (e) => { e.preventDefault(); tr.classList.add('drag-over'); });
+        tr.addEventListener('dragleave', () => tr.classList.remove('drag-over'));
+        tr.addEventListener('drop', (e) => { e.preventDefault(); tr.classList.remove('drag-over'); if (!dragId || dragId === tr.dataset.id) return; const list = courseAssign(c.id); const from = list.findIndex(a => a.id === dragId); const [m] = list.splice(from, 1); list.splice(list.findIndex(a => a.id === tr.dataset.id), 0, m); list.forEach((a, i) => a.order = i); save(); draw(); toast('เปลี่ยนลำดับแล้ว'); });
+      });
+    };
+    draw();
+  }
+  function assignForm(c, a, done) {
+    const isNew = !a; a = a || { id: uid('a'), courseId: c.id, order: courseAssign(c.id).length, title: '', type: 'individual', max: 10, weight: 10, submitMode: 'link', due: today(), desc: '', allowResubmit: true };
+    modal({ title: isNew ? 'สร้างงานและการประเมิน' : 'แก้ไขงาน', wide: true, body: `<div class="field"><label>ชื่อหัวข้อ</label><input class="input" id="t" value="${esc(a.title)}"></div><div class="row-2"><div class="field"><label>ประเภท</label><select class="input" id="ty"><option value="individual" ${a.type === 'individual' ? 'selected' : ''}>งานเดี่ยว</option><option value="group" ${a.type === 'group' ? 'selected' : ''}>งานกลุ่ม</option></select></div><div class="field"><label>รูปแบบการส่ง</label><select class="input" id="sm"><option value="link" ${a.submitMode === 'link' ? 'selected' : ''}>ส่งลิงก์</option><option value="file" ${a.submitMode === 'file' ? 'selected' : ''}>อัปโหลดไฟล์</option><option value="none" ${a.submitMode === 'none' ? 'selected' : ''}>ไม่ต้องส่ง (เช่น สอบ)</option></select></div></div><div class="row-2"><div class="field"><label>คะแนนเต็ม</label><input class="input" type="number" id="mx" min="0" value="${a.max}"></div><div class="field"><label>น้ำหนัก (%)</label><input class="input" type="number" id="wt" min="0" value="${a.weight}"></div></div><div class="row-2"><div class="field"><label>กำหนดส่ง</label><input class="input" type="date" id="du" value="${a.due}"></div><div class="field"><label>การส่งซ้ำ</label><select class="input" id="rs"><option value="1" ${a.allowResubmit ? 'selected' : ''}>ส่งซ้ำได้ก่อนกำหนด (เก็บฉบับล่าสุด)</option><option value="0" ${!a.allowResubmit ? 'selected' : ''}>ส่งได้ครั้งเดียว</option></select></div></div><div class="field"><label>โจทย์/คำอธิบาย</label><textarea class="input" id="de">${esc(a.desc)}</textarea></div><div class="field"><label>ไฟล์แนบและลิงก์ประกอบ (นักศึกษาเห็นในหน้ารายละเอียดงาน)</label><div id="atl" class="chips mb"></div><div class="row"><input class="input grow" id="atn" placeholder="ชื่อไฟล์หรือคำอธิบาย"><input class="input grow" id="atu" placeholder="https:// (เว้นว่างได้)"><button type="button" class="btn btn-soft" id="atAdd">${ic('plus')}เพิ่ม</button></div><div class="field mt-s" style="margin-bottom:0"><input class="input" type="file" id="atf" multiple accept="image/*,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx"><div class="help">ต้นแบบเก็บเฉพาะชื่อไฟล์ ระบบจริงจะอัปโหลดไฟล์ขึ้น Server</div></div></div><div class="error-text" id="err"></div>`,
+      foot: `<button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-primary" id="ok">บันทึก</button>`,
+      onMount: (el, close) => { const files = JSON.parse(JSON.stringify(a.files || []));
+        const drawF = () => { $('#atl', el).innerHTML = files.map((f, i) => `<span class="chip flex">${ic(f.url && f.url !== '#' ? 'link' : 'file')}${esc(f.name)}<button type="button" class="icon-btn" style="width:22px;height:22px" data-rf="${i}" aria-label="ลบไฟล์แนบ">${ic('x')}</button></span>`).join('') || '<span class="small muted-text">ยังไม่มีไฟล์แนบ</span>'; $$('[data-rf]', el).forEach(x => x.onclick = () => { files.splice(+x.dataset.rf, 1); drawF(); }); };
+        drawF(); $('#atAdd', el).onclick = () => { const n = $('#atn', el).value.trim(), u = $('#atu', el).value.trim(); if (!n) return; if (u && !/^https?:\/\//.test(u)) { toast('ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https://', 'err'); return; } files.push({ name: n, url: u || '#' }); $('#atn', el).value = $('#atu', el).value = ''; drawF(); };
+        $('#atf', el).onchange = (e) => { [...e.target.files].forEach(f => files.push({ name: f.name, url: '#', size: f.size })); e.target.value = ''; drawF(); };
+        $('#ok', el).onclick = () => { const t = $('#t', el).value.trim(); const mx = +$('#mx', el).value; if (!t) { $('#err', el).textContent = 'กรุณากรอกชื่อหัวข้อ'; return; } if (!(mx > 0)) { $('#err', el).textContent = 'คะแนนเต็มต้องมากกว่า 0'; return; }
+        Object.assign(a, { title: t, type: $('#ty', el).value, submitMode: $('#sm', el).value, max: mx, weight: +$('#wt', el).value || 0, due: $('#du', el).value, allowResubmit: $('#rs', el).value === '1', desc: $('#de', el).value, files });
+        if (isNew) { D().assignments.push(a); D().subs[a.id] = {}; D().scores[a.id] = {}; D().notes[a.id] = {}; } save(); close(); toast('บันทึกงานแล้ว'); done(); }; } });
+  }
+
+  /* ---------------- Scores ---------------- */
+  function scoresTab(b, c, q) {
+    const as = courseAssign(c.id); if (!as.length) { b.innerHTML = `<div class="card empty">${ic('clipboard')}<p>ยังไม่มีงาน</p><a class="btn btn-primary mt-s" href="#/course/${c.id}/assignments">สร้างงาน</a></div>`; return; }
+    let aid = as.find(a => a.id === q.a)?.id || as[0].id; let filter = 'all'; let term = ''; let pending = {};
+    const draw = () => {
+      const a = as.find(x => x.id === aid); const sc = D().scores[aid] = D().scores[aid] || {}; const sub = D().subs[aid] = D().subs[aid] || {}; const nt = D().notes[aid] = D().notes[aid] || {};
+      let studs = courseStudents(c.id).filter(s => (s.id + s.name).toLowerCase().includes(term));
+      const statusOf = (sid) => a.submitMode === 'none' ? (sc[sid] != null ? 'graded' : 'na') : sub[sid] ? 'sent' : sc[sid] != null ? 'graded-nosub' : 'none';
+      if (filter === 'missing') studs = studs.filter(s => sc[s.id] == null); if (filter === 'pending') studs = studs.filter(s => sub[s.id] && sc[s.id] == null); if (filter === 'nogroup') studs = studs.filter(s => !groupOf(c.id, s.id));
+      const nPend = Object.keys(pending).length; const shown = (sid) => sid in pending ? pending[sid] : sc[sid];
+      const filled = Object.values(sc).filter(v => v != null).length; const N = D().enroll[c.id].length;
+      const badge = { sent: '<span class="badge b-ok"><i class="dot"></i>ส่งแล้ว</span>', none: '<span class="badge b-grey"><i class="dot"></i>ยังไม่ส่ง</span>', 'graded-nosub': '<span class="badge b-blue"><i class="dot"></i>ไม่พบงานส่ง · มีคะแนน</span>', graded: '<span class="badge b-ok">มีคะแนน</span>', na: '<span class="badge b-grey">–</span>' };
+      b.innerHTML = `<section class="card"><div class="toolbar"><select class="input" id="aSel" style="width:auto;max-width:300px">${as.map(x => `<option value="${x.id}" ${x.id === aid ? 'selected' : ''}>${esc(x.title)} (เต็ม ${x.max})</option>`).join('')}</select><div class="seg"><button data-f="all">ทั้งหมด</button><button data-f="pending">รอตรวจ</button><button data-f="missing">ยังไม่มีคะแนน</button><button data-f="nogroup">ยังไม่มีกลุ่ม</button></div><label class="search">${ic('search')}<input id="sq" placeholder="ค้นหา" value="${esc(term)}"></label><div class="grow"></div>${a.type === 'group' ? `<button class="btn btn-soft btn-sm" id="grp">${ic('users')}ให้คะแนนรายกลุ่ม</button>` : ''}<button class="btn btn-ghost btn-sm" id="paste">${ic('copy')}วางคะแนน</button><button class="btn btn-ghost btn-sm" id="imp">${ic('upload')}นำเข้าคะแนน</button><button class="btn btn-ghost btn-sm" id="exp">${ic('download')}ส่งออก</button></div>
+      <div class="toolbar small muted-text" style="gap:18px"><span>${a.type === 'group' ? 'งานกลุ่ม' : 'งานเดี่ยว'} · กำหนดส่ง ${fmtDate(a.due)}</span><span>มีคะแนน <b style="color:var(--ink)">${filled}/${N}</b></span><span>ส่งงาน <b style="color:var(--ink)">${a.submitMode === 'none' ? '–' : Object.keys(sub).length + '/' + N}</b></span><span class="grow"></span><span>ช่องว่าง = ยังไม่มีคะแนน · 0 = ได้ศูนย์คะแนน</span></div>
+      <div class="table-wrap"><table class="tbl"><thead><tr><th>รหัส</th><th>ชื่อ–นามสกุล</th><th>กลุ่ม</th><th>สถานะส่ง</th><th>ลิงก์งาน</th><th class="num">คะแนน</th><th>หมายเหตุ</th></tr></thead><tbody>${studs.map(s => `<tr><td class="mono">${s.id}</td><td>${esc(s.name)}</td><td class="muted-text">${esc(groupOf(c.id, s.id)?.name || '–')}</td><td>${badge[statusOf(s.id)]}</td><td>${sub[s.id]?.link ? `<a href="${esc(sub[s.id].link)}" target="_blank" rel="noopener">คลิก</a>` : '<span class="muted-text">–</span>'}</td><td class="num"><input class="input input-sm score-input mono" data-s="${s.id}" inputmode="decimal" value="${shown(s.id) ?? ''}" aria-label="คะแนน ${esc(s.name)}" ${s.id in pending ? 'style="border-color:var(--warn);background:var(--warn-bg)"' : ''}></td><td><input class="input input-sm" data-n="${s.id}" value="${esc(nt[s.id] || '')}" placeholder="–" style="min-width:140px"></td></tr>`).join('')}</tbody></table></div><div class="pager" style="position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line-soft);border-radius:0 0 var(--radius) var(--radius)"><span class="info">${nPend ? `<b style="color:var(--warn)">มีคะแนนที่แก้ไขแต่ยังไม่บันทึก ${nPend} รายการ</b>` : 'แก้คะแนนในช่อง แล้วกด “ตรวจสอบและบันทึกคะแนน” · หมายเหตุบันทึกอัตโนมัติ'}</span>${nPend ? '<button class="btn btn-ghost btn-sm" id="discard" style="min-width:auto">ยกเลิกการแก้ไข</button>' : ''}<button class="btn btn-primary btn-sm" id="review" style="min-width:auto" ${nPend ? '' : 'disabled'}>${ic('check')}ตรวจสอบและบันทึกคะแนน</button></div></section>`;
+      $$('.seg button', b).forEach(x => { x.classList.toggle('on', x.dataset.f === filter); x.onclick = () => { filter = x.dataset.f; draw(); }; });
+      $('#aSel', b).onchange = (e) => { if (Object.keys(pending).length && !window.confirm('มีคะแนนที่ยังไม่บันทึก ต้องการทิ้งการแก้ไขหรือไม่')) { e.target.value = aid; return; } pending = {}; aid = e.target.value; history.replaceState(null, '', `#/course/${c.id}/scores?a=${aid}`); draw(); };
+      $('#sq', b).oninput = (e) => { term = e.target.value.toLowerCase(); const pos = e.target.selectionStart; draw(); const i = $('#sq', b); i.focus(); i.setSelectionRange(pos, pos); };
+      $$('[data-s]', b).forEach(inp => {
+        inp.onchange = () => { const sid = inp.dataset.s; const v = inp.value.trim(); let n = null; if (v !== '') { n = Number(v); if (isNaN(n) || n < 0 || n > a.max) { toast(`คะแนนต้องอยู่ระหว่าง 0–${a.max}`, 'err'); inp.value = shown(sid) ?? ''; inp.focus(); return; } } if ((sc[sid] ?? null) === n) delete pending[sid]; else pending[sid] = n; setTimeout(() => { const f = document.activeElement?.dataset?.s; const n2 = document.activeElement?.dataset?.n; draw(); const t = f ? $(`[data-s="${f}"]`, b) : n2 ? $(`[data-n="${n2}"]`, b) : null; if (t) { t.focus(); t.select?.(); } }, 0); };
+        inp.onkeydown = (e) => { if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); const all = $$('[data-s]', b); all[all.indexOf(inp) + 1]?.focus(); } if (e.key === 'ArrowUp') { e.preventDefault(); const all = $$('[data-s]', b); all[all.indexOf(inp) - 1]?.focus(); } };
+      });
+      $$('[data-n]', b).forEach(inp => inp.onchange = () => { nt[inp.dataset.n] = inp.value; save(); });
+      $('#exp', b).onclick = () => modal({ title: 'ส่งออกคะแนน', body: '<p>เลือกรูปแบบไฟล์ (รหัสนักศึกษาเก็บเป็นข้อความ)</p>', foot: `<button class="btn btn-ghost" data-k="csv">CSV</button><button class="btn btn-primary" data-k="xls">Excel</button>`, onMount: (el, close) => $$('[data-k]', el).forEach(x => x.onclick = () => { exportRows(`${c.code}-${a.title}`, [['รหัส', 'ชื่อ-นามสกุล', 'กลุ่ม', 'สถานะส่ง', 'ลิงก์', 'คะแนน', 'หมายเหตุ'], ...courseStudents(c.id).map(s => [s.id, s.name, groupOf(c.id, s.id)?.name || '', sub[s.id] ? 'ส่งแล้ว' : 'ยังไม่ส่ง', sub[s.id]?.link || '', sc[s.id] ?? '', nt[s.id] || ''])], x.dataset.k); close(); }) });
+      $('#imp', b).onclick = () => importScores(c, a, draw);
+      $('#paste', b).onclick = () => pasteScores(c, a, sc, pending, draw);
+      if ($('#discard', b)) $('#discard', b).onclick = () => { pending = {}; draw(); };
+      $('#review', b).onclick = () => reviewScores(c, a, sc, pending, 'บันทึกในตาราง', () => { pending = {}; draw(); });
+      if ($('#grp', b)) $('#grp', b).onclick = () => groupScore(c, a, draw);
+    };
+    draw();
+  }
+
+  function logScore(cid, aid, sid, oldV, newV, channel, note) { (D().audit = D().audit || []).unshift({ at: new Date().toISOString(), by: me().name, channel, cid, aid, sid, old: oldV ?? null, new: newV ?? null, note: note || '' }); }
+  window.SC.logScore = logScore; window.SC.reviewScores = (...a) => reviewScores(...a);
+  function reviewScores(c, a, sc, pending, channel, done) {
+    const rows = Object.entries(pending).map(([sid, v]) => ({ sid, old: sc[sid] ?? null, v }));
+    const fmt = (x) => x == null ? '<span class="muted-text">ว่าง</span>' : x;
+    const kind = (r) => r.old == null ? ['เพิ่มใหม่', 'b-ok'] : r.v == null ? ['ลบคะแนน', 'b-bad'] : ['แก้ไข', 'b-blue'];
+    modal({ title: 'ตรวจสอบก่อนบันทึกคะแนน', wide: true, body: `<div class="note mb">หัวข้อ <b>${esc(a.title)}</b> (เต็ม ${a.max}) · จะบันทึก ${rows.length} รายการ ตรวจค่าเดิมและค่าใหม่ก่อนยืนยัน ระบบจะเก็บประวัติการเปลี่ยนแปลงทุกรายการ</div><div class="table-wrap" style="max-height:320px"><table class="tbl"><thead><tr><th>รหัส</th><th>ชื่อ–นามสกุล</th><th class="num">ค่าเดิม</th><th class="c">→</th><th class="num">ค่าใหม่</th><th>ประเภท</th></tr></thead><tbody>${rows.map(r => { const k = kind(r); return `<tr><td class="mono">${r.sid}</td><td>${esc(sname(r.sid))}</td><td class="num mono">${fmt(r.old)}</td><td class="c muted-text">→</td><td class="num mono"><b>${fmt(r.v)}</b></td><td><span class="badge ${k[1]}">${k[0]}</span></td></tr>`; }).join('')}</tbody></table></div><div class="field mt"><label>เหตุผล/หมายเหตุ (ไม่บังคับ)</label><input class="input" id="why" placeholder="เช่น แก้คะแนนหลังตรวจทานใหม่"></div>`,
+      foot: `<button class="btn btn-ghost" data-close>กลับไปแก้ไข</button><button class="btn btn-primary" id="ok">${ic('check')}ยืนยันบันทึก ${rows.length} รายการ</button>`,
+      onMount: (el, close) => $('#ok', el).onclick = () => { const why = $('#why', el).value.trim(); for (const r of rows) { sc[r.sid] = r.v; logScore(c.id, a.id, r.sid, r.old, r.v, channel, why); } save(); close(); toast(`บันทึกคะแนน ${rows.length} รายการแล้ว`); done(); } });
+  }
+  function pasteScores(c, a, sc, pending, done) {
+    modal({ title: 'วางคะแนนจากคลิปบอร์ด', wide: true, body: `<p class="small muted-text mb">คัดลอกจาก Excel หรือ Google Sheets 2 คอลัมน์ คือ รหัสนักศึกษา และคะแนน (หรือ 3 คอลัมน์ รหัส ชื่อ คะแนน) แล้ววางด้านล่าง</p><textarea class="input mono" id="t" style="min-height:160px" placeholder="66010001	8.5&#10;66010002	9"></textarea><div id="pv" class="mt"></div>`,
+      foot: `<button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-ghost" id="chk">ตรวจตัวอย่าง</button><button class="btn btn-primary" id="ok" disabled>ใส่ลงตาราง</button>`,
+      onMount: (el, close) => { let good = [];
+        $('#chk', el).onclick = () => { const ids = new Set(D().enroll[c.id]); const seen = new Set(); good = [];
+          const rows = parseCSV($('#t', el).value).map(r => { const id = (r[0] || '').replace(/\s/g, ''); const v = (r[r.length - 1] || '').trim(); const nm = r.length >= 3 ? r[1] : ''; let why = '';
+            if (!ids.has(id)) why = 'ไม่พบรหัสในรายวิชา'; else if (seen.has(id)) why = 'รหัสซ้ำ'; else if (nm && nm.replace(/\s+/g, '') !== sname(id).replace(/\s+/g, '')) why = 'ชื่อไม่ตรงกับระบบ'; else if (v !== '' && (isNaN(+v) || +v < 0 || +v > a.max)) why = `คะแนนต้องอยู่ระหว่าง 0–${a.max}`;
+            seen.add(id); if (!why) good.push([id, v === '' ? null : +v]); return { id, v, why }; });
+          $('#pv', el).innerHTML = `<div class="note ${rows.some(r => r.why) ? 'warn' : ''} mb">ใช้ได้ ${good.length} รายการ · มีปัญหา ${rows.filter(r => r.why).length} รายการ (รายการที่มีปัญหาจะไม่ถูกใส่)</div><div class="table-wrap" style="max-height:220px"><table class="tbl"><thead><tr><th>รหัส</th><th>ชื่อในระบบ</th><th class="num">คะแนน</th><th>ผล</th></tr></thead><tbody>${rows.map(r => `<tr><td class="mono">${esc(r.id)}</td><td>${esc(sname(r.id))}</td><td class="num">${esc(r.v)}</td><td>${r.why ? `<span class="badge b-bad">${r.why}</span>` : '<span class="badge b-ok">พร้อม</span>'}</td></tr>`).join('')}</tbody></table></div>`;
+          $('#ok', el).disabled = !good.length; };
+        $('#ok', el).onclick = () => { for (const [id, v] of good) { if ((sc[id] ?? null) === v) delete pending[id]; else pending[id] = v; } close(); toast(`ใส่คะแนน ${good.length} รายการลงตาราง กรุณาตรวจสอบและบันทึก`); done(); }; } });
+  }
+
+  function groupScore(c, a, done) {
+    const gs = D().groups[c.id];
+    modal({ title: 'ให้คะแนนรายกลุ่ม · ' + a.title, wide: true, body: `<div class="note mb">คะแนนจะบันทึกให้สมาชิกตามรายชื่อกลุ่ม ณ เวลาที่กดบันทึก หากย้ายกลุ่มภายหลัง คะแนนที่บันทึกแล้วจะไม่เปลี่ยนอัตโนมัติ</div><div class="table-wrap"><table class="tbl"><thead><tr><th>กลุ่ม</th><th>สมาชิก</th><th class="num">คะแนน (เต็ม ${a.max})</th></tr></thead><tbody>${gs.map(g => `<tr><td><b>${esc(g.name)}</b></td><td class="small">${g.members.map(m => `<div class="member"><span class="id">${m}</span><span>${esc(sname(m))}</span></div>`).join('')}</td><td class="num"><input class="input input-sm score-input" data-g="${g.id}" inputmode="decimal"></td></tr>`).join('')}</tbody></table></div>`,
+      foot: `<button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-primary" id="ok">บันทึกคะแนนกลุ่ม</button>`,
+      onMount: (el, close) => $('#ok', el).onclick = () => { let n = 0, bad = 0; $$('[data-g]', el).forEach(i => { if (i.value.trim() === '') return; const v = +i.value; if (isNaN(v) || v < 0 || v > a.max) { bad++; return; } const g = gs.find(x => x.id === i.dataset.g); for (const m of [...g.members]) { logScore(c.id, a.id, m, D().scores[a.id][m], v, 'คะแนนกลุ่ม · ' + g.name); D().scores[a.id][m] = v; n++; } }); if (bad) { toast(`มี ${bad} กลุ่มที่คะแนนไม่ถูกต้อง`, 'err'); return; } save(); close(); toast(`บันทึกคะแนนให้สมาชิก ${n} คน`); done(); } });
+  }
+
+  function importScores(c, a, done) {
+    // ขั้นตอน: เลือกไฟล์ → เลือกแถวหัวตาราง → จับคู่คอลัมน์ → ตรวจสอบ → ยืนยัน → แสดงผล
+    let raw = [], headerRow = 0, map = {}, replace = false, checked = [];
+    const m = modal({ title: 'นำเข้าคะแนน · ' + a.title, wide: true, body: '<div id="wiz"></div>', foot: '<div id="wfoot" class="row"></div>' });
+    const el = m.el; const steps = ['เลือกไฟล์', 'แถวหัวตาราง', 'จับคู่คอลัมน์', 'ตรวจสอบ', 'ผลลัพธ์'];
+    const stepBar = (i) => `<div class="steps">${steps.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</div><div class="small muted-text mb">ขั้นที่ ${i + 1}/5 · ${steps[i]} · หัวข้อ: <b>${esc(a.title)}</b> (เลือกไว้แล้ว)</div>`;
+    const W = (h) => $('#wiz', el).innerHTML = h; const F = (h) => $('#wfoot', el).innerHTML = h;
+    function s1() { W(stepBar(0) + `<div class="field"><label>ไฟล์ CSV</label><input type="file" class="input" id="f" accept=".csv,.txt"><div class="help">ไฟล์ Excel ให้บันทึกเป็น CSV UTF-8 หรือคัดลอกตารางมาวางด้านล่าง</div></div><div class="field"><label>หรือวางตาราง</label><textarea class="input" id="p" placeholder="รหัส,ชื่อ-นามสกุล,คะแนน"></textarea></div><button class="btn btn-ghost btn-sm" id="sample">${ic('download')}ดาวน์โหลดไฟล์ตัวอย่าง</button>`); F(`<button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-primary" id="n" disabled>ถัดไป</button>`);
+      const set = (t) => { raw = parseCSV(t); $('#n', el).disabled = raw.length < 2; };
+      $('#f', el).onchange = (e) => e.target.files[0]?.text().then(set); $('#p', el).oninput = (e) => set(e.target.value);
+      $('#sample', el).onclick = () => exportRows('score-template', [['รหัสนักศึกษา', 'ชื่อ-นามสกุล', 'คะแนน'], ...courseStudents(c.id).slice(0, 5).map(s => [s.id, s.name, ''])], 'csv');
+      $('#n', el).onclick = s2; }
+    function s2() { W(stepBar(1) + `<p class="mb">เลือกแถวที่เป็นหัวตาราง</p><div class="table-wrap" style="max-height:300px"><table class="tbl"><tbody>${raw.slice(0, 8).map((r, i) => `<tr><td><input type="radio" name="hr" value="${i}" ${i === headerRow ? 'checked' : ''}></td>${r.map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`); F(`<button class="btn btn-ghost" id="bk">ย้อนกลับ</button><button class="btn btn-primary" id="n">ถัดไป</button>`);
+      $('#bk', el).onclick = s1; $('#n', el).onclick = () => { headerRow = +($('input[name=hr]:checked', el)?.value || 0); s3(); }; }
+    function s3() { const h = raw[headerRow]; const guess = (re) => h.findIndex(x => re.test(x)); map = { id: map.id ?? Math.max(0, guess(/รหัส|id/i)), name: map.name ?? guess(/ชื่อ|name/i), score: map.score ?? Math.max(0, guess(/คะแนน|score|point/i)) };
+      const sel = (k) => `<select class="input" data-k="${k}">${k === 'name' ? '<option value="-1">— ไม่ใช้ —</option>' : ''}${h.map((x, i) => `<option value="${i}" ${map[k] === i ? 'selected' : ''}>${esc(x || 'คอลัมน์ ' + (i + 1))}</option>`).join('')}</select>`;
+      W(stepBar(2) + `<div class="row-2"><div class="field"><label>รหัสนักศึกษา</label>${sel('id')}</div><div class="field"><label>ชื่อ–นามสกุล (ใช้ตรวจความตรงกัน)</label>${sel('name')}</div></div><div class="field"><label>คะแนน</label>${sel('score')}</div><label class="flex small"><input type="checkbox" id="rp" ${replace ? 'checked' : ''}> แทนคะแนนเดิม (เฉพาะรายการที่จับคู่สำเร็จ)</label>`); F(`<button class="btn btn-ghost" id="bk">ย้อนกลับ</button><button class="btn btn-primary" id="n">ตรวจสอบ</button>`);
+      $('#bk', el).onclick = s2; $('#n', el).onclick = () => { $$('[data-k]', el).forEach(s => map[s.dataset.k] = +s.value); replace = $('#rp', el).checked; s4(); }; }
+    function s4() {
+      const ids = new Set(D().enroll[c.id]); const seen = new Set(); const norm = (s) => s.replace(/\s+/g, '').replace(/^(นาย|นางสาว|นาง|น\.ส\.)/, '');
+      checked = raw.slice(headerRow + 1).map((r, i) => { const id = (r[map.id] || '').replace(/\s/g, ''); const nm = map.name >= 0 ? r[map.name] || '' : ''; const v = (r[map.score] ?? '').trim(); const old = D().scores[a.id][id];
+        let st = 'ok', why = 'สำเร็จ';
+        if (!ids.has(id)) { st = 'fail'; why = 'ไม่พบรหัสในรายวิชา'; }
+        else if (seen.has(id)) { st = 'fail'; why = 'รหัสซ้ำในไฟล์'; }
+        else if (nm && norm(nm) !== norm(sname(id))) { st = 'fail'; why = `รหัสตรงแต่ชื่อต่าง (ระบบ: ${sname(id)})`; }
+        else if (v === '') { st = 'skip'; why = 'ช่องคะแนนว่าง'; }
+        else if (isNaN(+v) || +v < 0 || +v > a.max) { st = 'fail'; why = `คะแนนไม่อยู่ในช่วง 0–${a.max}`; }
+        else if (old != null && !replace) { st = 'skip'; why = 'มีคะแนนเดิม (ไม่ได้เลือกแทน)'; }
+        else if (old != null && replace) { st = 'replace'; why = `แทนค่าเดิม ${old}`; }
+        seen.add(id); return { row: i + headerRow + 2, id, nm, v, st, why }; });
+      const cnt = (k) => checked.filter(x => x.st === k).length;
+      W(stepBar(3) + `<div class="grid g4 stats mb">${[['ok', 'สำเร็จ', 'b-ok'], ['replace', 'แทนค่าเดิม', 'b-blue'], ['skip', 'ข้าม', 'b-grey'], ['fail', 'ล้มเหลว', 'b-bad']].map(([k, l, cl]) => `<div class="card stat"><div class="label"><span class="badge ${cl}">${l}</span></div><div class="value">${cnt(k)}</div></div>`).join('')}</div><div class="table-wrap" style="max-height:280px"><table class="tbl"><thead><tr><th>แถว</th><th>รหัส</th><th>ชื่อในไฟล์</th><th class="num">คะแนน</th><th>ผล</th></tr></thead><tbody>${checked.map(x => `<tr><td class="mono">${x.row}</td><td class="mono">${esc(x.id)}</td><td>${esc(x.nm)}</td><td class="num">${esc(x.v)}</td><td><span class="badge ${{ ok: 'b-ok', replace: 'b-blue', skip: 'b-grey', fail: 'b-bad' }[x.st]}">${esc(x.why)}</span></td></tr>`).join('')}</tbody></table></div>`);
+      F(`<button class="btn btn-ghost" id="bk">ย้อนกลับ</button><button class="btn btn-primary" id="n" ${cnt('ok') + cnt('replace') ? '' : 'disabled'}>ยืนยันบันทึก ${cnt('ok') + cnt('replace')} รายการ</button>`);
+      $('#bk', el).onclick = s3; $('#n', el).onclick = s5; }
+    function s5() { for (const x of checked) if (x.st === 'ok' || x.st === 'replace') { logScore(c.id, a.id, x.id, D().scores[a.id][x.id], +x.v, 'นำเข้าไฟล์'); D().scores[a.id][x.id] = +x.v; } save();
+      const cnt = (k) => checked.filter(x => x.st === k).length; const probs = checked.filter(x => x.st === 'fail' || x.st === 'skip');
+      W(stepBar(4) + `<div class="success"><div class="ring">${ic('check')}</div><h3>นำเข้าคะแนนเรียบร้อย</h3><p class="muted-text mt-s">สำเร็จ ${cnt('ok')} · แทนค่าเดิม ${cnt('replace')} · ข้าม ${cnt('skip')} · ล้มเหลว ${cnt('fail')}</p></div>`);
+      F(`${probs.length ? `<button class="btn btn-ghost" id="dl">${ic('download')}ดาวน์โหลดรายการปัญหา (${probs.length})</button>` : ''}<button class="btn btn-primary" id="fin">เสร็จสิ้น</button>`);
+      if (probs.length) $('#dl', el).onclick = () => exportRows('import-problems', [['แถว', 'รหัส', 'ชื่อในไฟล์', 'คะแนน', 'ผล', 'เหตุผล'], ...probs.map(x => [x.row, x.id, x.nm, x.v, x.st === 'fail' ? 'ล้มเหลว' : 'ข้าม', x.why])], 'csv');
+      $('#fin', el).onclick = () => { m.close(); done(); }; }
+    s1();
+  }
+
+  /* ---------------- Materials & announcements ---------------- */
+  const CAT_IC = { 'เอกสาร': 'file', 'สไลด์': 'slides', 'วิดีโอ': 'video', 'ลิงก์': 'link', 'ไฟล์อื่น': 'folder' };
+  function materialsTab(b, c) {
+    const sel = new Set(); let wf = 'all';
+    const draw = () => { const all = D().materials[c.id]; const weeks = D().plan[c.id]; const ms = all.filter(m => wf === 'all' || String(m.week || '') === wf);
+      const wk = (m) => m.week ? `สัปดาห์ ${m.week}` : '<span class="faint">ไม่ระบุ</span>';
+      b.innerHTML = `<section class="card"><div class="toolbar"><h3 class="grow">สื่อการสอน ${all.length} รายการ</h3><select class="input input-sm" id="wf" style="width:auto;flex:0 0 auto;max-width:200px"><option value="all">ทุกสัปดาห์</option>${weeks.map(p => `<option value="${p.week}" ${wf === String(p.week) ? 'selected' : ''}>สัปดาห์ ${p.week}</option>`).join('')}<option value="" ${wf === '' ? 'selected' : ''}>ไม่ระบุสัปดาห์</option></select><button class="btn btn-primary btn-sm" id="add">${ic('plus')}เพิ่มสื่อ</button></div>
+        <div class="bulk-bar ${sel.size ? 'on' : ''}"><b>${sel.size}</b> รายการที่เลือก<span class="grow"></span><button class="btn btn-ghost btn-sm" id="bPub">เผยแพร่</button><button class="btn btn-ghost btn-sm" id="bDraft">ย้ายเป็นร่าง</button><button class="btn btn-danger btn-sm" id="bDel">${ic('trash')}ลบที่เลือก</button></div>
+        <div class="table-wrap"><table class="tbl"><thead><tr><th style="width:36px"><input type="checkbox" id="all" aria-label="เลือกทั้งหมด" ${ms.length && ms.every(m => sel.has(m.id)) ? 'checked' : ''}></th><th>ชื่อสื่อ</th><th>หมวด</th><th>สัปดาห์</th><th>สถานะ</th><th class="num">จัดการ</th></tr></thead><tbody>${ms.map(m => `<tr><td><input type="checkbox" data-sel="${m.id}" ${sel.has(m.id) ? 'checked' : ''} aria-label="เลือก"></td><td class="wrap"><div class="flex">${ic(CAT_IC[m.cat] || 'file')}<span>${esc(m.title)}</span></div></td><td class="small">${esc(m.cat)}</td><td class="small">${wk(m)}</td><td>${m.published ? '<span class="badge b-ok">เผยแพร่</span>' : '<span class="badge b-grey">ร่าง</span>'}</td><td class="actions-cell"><a class="btn btn-soft btn-sm" href="${esc(m.url)}" target="_blank" rel="noopener">${ic('eye')}เปิด</a><button class="btn btn-ghost btn-sm" data-e="${m.id}">แก้ไข</button><button class="btn btn-ghost btn-sm" data-t="${m.id}">${m.published ? 'ยกเลิกเผยแพร่' : 'เผยแพร่'}</button><button class="icon-btn" data-d="${m.id}" aria-label="ลบ">${ic('trash')}</button></td></tr>`).join('') || `<tr><td colspan="6"><div class="empty">${ic('folder')}<p>ยังไม่มีสื่อในหมวดนี้</p></div></td></tr>`}</tbody></table></div></section>`;
+      $('#wf', b).onchange = (e) => { wf = e.target.value; sel.clear(); draw(); };
+      $('#add', b).onclick = () => form(null); $$('[data-e]', b).forEach(x => x.onclick = () => form(all.find(m => m.id === x.dataset.e)));
+      $$('[data-sel]', b).forEach(x => x.onchange = () => { x.checked ? sel.add(x.dataset.sel) : sel.delete(x.dataset.sel); draw(); });
+      $('#all', b).onchange = (e) => { ms.forEach(m => e.target.checked ? sel.add(m.id) : sel.delete(m.id)); draw(); };
+      const bulk = (fn, msg) => { all.filter(m => sel.has(m.id)).forEach(fn); save(); toast(msg); sel.clear(); draw(); };
+      $('#bPub', b).onclick = () => bulk(m => m.published = true, 'เผยแพร่รายการที่เลือกแล้ว'); $('#bDraft', b).onclick = () => bulk(m => m.published = false, 'ย้ายเป็นร่างแล้ว');
+      $('#bDel', b).onclick = async () => { const n = sel.size; if (await confirmBox('ลบสื่อหลายรายการ', `ต้องการลบสื่อ ${n} รายการที่เลือกหรือไม่ การลบนี้ย้อนกลับไม่ได้`, `ลบ ${n} รายการ`)) { D().materials[c.id] = all.filter(m => !sel.has(m.id)); sel.clear(); save(); draw(); toast(`ลบ ${n} รายการแล้ว`); } };
+      $$('[data-t]', b).forEach(x => x.onclick = () => { const m = all.find(m => m.id === x.dataset.t); m.published = !m.published; save(); draw(); toast(m.published ? 'เผยแพร่แล้ว' : 'ย้ายเป็นร่าง'); });
+      $$('[data-d]', b).forEach(x => x.onclick = async () => { if (await confirmBox('ลบสื่อ', 'ต้องการลบสื่อนี้หรือไม่', 'ลบ')) { D().materials[c.id] = all.filter(m => m.id !== x.dataset.d); sel.delete(x.dataset.d); save(); draw(); } });
+    };
+    const form = (m) => { const isNew = !m; m = m || { id: uid('m'), title: '', cat: 'สไลด์', url: '', published: false, week: '' };
+      modal({ title: isNew ? 'เพิ่มสื่อการสอน' : 'แก้ไขสื่อการสอน', body: `<div class="field"><label>ชื่อสื่อ</label><input class="input" id="t" value="${esc(m.title)}"></div><div class="row-2"><div class="field"><label>หมวด</label><select class="input" id="cat">${Object.keys(CAT_IC).map(k => `<option ${k === m.cat ? 'selected' : ''}>${k}</option>`).join('')}</select></div><div class="field"><label>สัปดาห์</label><select class="input" id="wk"><option value="">ไม่ระบุ</option>${D().plan[c.id].map(p => `<option value="${p.week}" ${+m.week === p.week ? 'selected' : ''}>สัปดาห์ ${p.week} · ${esc(p.topic.slice(0, 28))}</option>`).join('')}</select></div></div><div class="row-2"><div class="field"><label>สถานะ</label><select class="input" id="pub"><option value="0">ร่าง</option><option value="1" ${m.published ? 'selected' : ''}>เผยแพร่</option></select></div><div class="field"><label>ลิงก์</label><input class="input" id="u" placeholder="https://" value="${esc(m.url === '#' ? '' : m.url)}"></div></div><div class="field"><label>หรือแนบไฟล์</label><input class="input" type="file" id="mf"></div><div class="error-text" id="err"></div>`, foot: `<button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-primary" id="ok">บันทึก</button>`,
+        onMount: (el, close) => $('#ok', el).onclick = () => { const t = $('#t', el).value.trim(); if (!t) { $('#err', el).textContent = 'กรุณากรอกชื่อสื่อ'; return; } const u = $('#u', el).value.trim(); if (u && !/^https?:\/\//.test(u)) { $('#err', el).textContent = 'ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https://'; return; }
+          const f = $('#mf', el).files[0]; Object.assign(m, { title: t, cat: $('#cat', el).value, week: $('#wk', el).value ? +$('#wk', el).value : '', published: $('#pub', el).value === '1', url: u || (f ? '#file:' + f.name : m.url || '#') }); if (isNew) D().materials[c.id].unshift(m); save(); close(); draw(); toast(isNew ? 'เพิ่มสื่อแล้ว' : 'บันทึกแล้ว'); } }); };
+    draw();
+  }
+  function annTab(b, c) {
+    const draw = () => { const ns = D().announcements[c.id];
+      b.innerHTML = `<div class="grid g3"><section class="card span2"><div class="card-head">${ic('megaphone')}<h3>ประกาศทั้งหมด</h3></div><ul class="list">${ns.map(n => `<li style="align-items:flex-start"><div class="date-chip"><b>${new Date(n.date).getDate()}</b><span>${window.SC.TH_M[new Date(n.date).getMonth()]}</span></div><div class="grow"><div class="t">${esc(n.title)}</div><p class="small muted-text mt-s">${esc(n.body)}</p></div>${window.SC.annBadge ? window.SC.annBadge(n) : ''}<button class="icon-btn" data-d="${n.id}" aria-label="ลบ">${ic('trash')}</button></li>`).join('') || '<li class="muted-text">ยังไม่มีประกาศ</li>'}</ul></section>
+      <section class="card card-pad"><h3 class="mb">สร้างประกาศ</h3><p class="small muted-text mb">ต้องการตั้งเวลาหรือส่งหลายวิชา ใช้ <a href="#/communications">ประกาศและการสื่อสาร</a></p><div class="field"><label>หัวข้อ</label><input class="input" id="t"></div><div class="field"><label>รายละเอียด</label><textarea class="input" id="bd"></textarea></div><div class="row"><button class="btn btn-ghost" id="draft">บันทึกร่าง</button><button class="btn btn-primary" id="pub">เผยแพร่</button></div></section></div>`;
+      const add = (p) => { const t = $('#t', b).value.trim(); if (!t) { toast('กรุณากรอกหัวข้อ', 'err'); return; } ns.unshift({ id: uid('n'), title: t, body: $('#bd', b).value, date: today(), published: p }); save(); draw(); toast(p ? 'เผยแพร่ประกาศแล้ว' : 'บันทึกร่างแล้ว'); };
+      $('#draft', b).onclick = () => add(false); $('#pub', b).onclick = () => add(true);
+      $$('[data-d]', b).forEach(x => x.onclick = async () => { if (await confirmBox('ลบประกาศ', 'ต้องการลบประกาศนี้หรือไม่', 'ลบ')) { D().announcements[c.id] = ns.filter(n => n.id !== x.dataset.d); save(); draw(); } });
+    }; draw();
+  }
+
+  /* ---------------- Attendance ---------------- */
+  function attendanceTab(b, c, q) {
+    const rounds = () => D().rounds.filter(r => r.courseId === c.id).sort((a, z) => z.open.localeCompare(a.open));
+    const drawList = () => {
+      const rs = rounds(); const N = D().enroll[c.id].length; const now = nowLocal();
+      b.innerHTML = `<section class="card"><div class="toolbar"><h3 class="grow">รอบเช็กชื่อ</h3><button class="btn btn-primary btn-sm" id="new">${ic('plus')}สร้างรอบเช็กชื่อ</button></div><div class="table-wrap"><table class="tbl"><thead><tr><th>ชื่อรอบ</th><th class="c">สัปดาห์</th><th>วันที่</th><th>ช่วงเปิดรับ</th><th>สถานะ</th><th class="num">มา/สาย/ลา</th><th class="num">จัดการ</th></tr></thead><tbody>${rs.map(r => { const v = Object.values(r.records); const cnt = (s) => v.filter(x => x.status === s).length; const open = now >= r.open && now <= r.close; return `<tr><td><a href="#/course/${c.id}/attendance?r=${r.id}"><b style="font-weight:500">${esc(r.name)}</b></a></td><td class="c mono">${r.week}</td><td>${fmtDate(r.date)}</td><td class="mono small">${fmtTime(r.open)} – ${fmtTime(r.close)}</td><td>${open ? '<span class="badge b-ok"><i class="dot"></i>เปิดรับ</span>' : now < r.open ? '<span class="badge b-blue">ยังไม่เปิด</span>' : '<span class="badge b-grey">ปิดแล้ว</span>'}</td><td class="num mono">${cnt('present')}/${cnt('late')}/${cnt('leave')} <span class="muted-text">จาก ${N}</span></td><td class="actions-cell"><a class="btn btn-ghost btn-sm" href="#/course/${c.id}/attendance?r=${r.id}">ดูผล</a><button class="icon-btn" data-qr="${r.id}" title="เปิด QR">${ic('qr')}</button><button class="icon-btn" data-x="${r.id}" title="ขยายเวลา">${ic('clock')}</button><button class="icon-btn" data-d="${r.id}" title="ลบรอบ">${ic('trash')}</button></td></tr>`; }).join('') || '<tr><td colspan="7" class="empty">ยังไม่มีรอบเช็กชื่อ</td></tr>'}</tbody></table></div></section>`;
+      $('#new', b).onclick = () => newRound(c, q.w, (r) => { showQR(r); drawList(); });
+      $$('[data-qr]', b).forEach(x => x.onclick = () => showQR(rs.find(r => r.id === x.dataset.qr)));
+      $$('[data-x]', b).forEach(x => x.onclick = () => { const r = rs.find(r => r.id === x.dataset.x); modal({ title: 'ขยายเวลาเช็กชื่อ', body: `<p class="mb">ปิดรับเดิม ${fmtDT(r.close)}</p><div class="field"><label>ขยายเพิ่ม (นาที)</label><select class="input" id="m"><option>5</option><option selected>10</option><option>15</option><option>30</option></select></div>`, foot: `<button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-primary" id="ok">ขยายเวลา</button>`, onMount: (el, close) => $('#ok', el).onclick = () => { const base = new Date(Math.max(new Date(r.close), Date.now())); base.setMinutes(base.getMinutes() + +$('#m', el).value - base.getTimezoneOffset()); r.close = base.toISOString().slice(0, 16); save(); close(); drawList(); toast('ขยายเวลาถึง ' + fmtTime(r.close)); } }); });
+      $$('[data-d]', b).forEach(x => x.onclick = async () => { const r = rs.find(r => r.id === x.dataset.d); if (await confirmBox('ลบรอบเช็กชื่อ', `ลบรอบ “${esc(r.name)}” และผลเช็กชื่อ ${Object.keys(r.records).length} รายการ ต้องการลบหรือไม่`, 'ตกลง')) { D().rounds = D().rounds.filter(z => z !== r); save(); drawList(); toast('ลบรอบแล้ว'); } });
+      if (q.new) { q.new = null; newRound(c, q.w, (r) => { showQR(r); drawList(); }); }
+    };
+    const showQR = (r) => qrModal(r.name, `${c.code} กลุ่ม ${c.section} · สัปดาห์ที่ ${r.week} · ${fmtDate(r.date)} · ${fmtTime(r.open)}–${fmtTime(r.close)}`, `#/checkin/${r.id}`);
+    if (q.r) drawRound(b, c, D().rounds.find(r => r.id === q.r), showQR); else drawList();
+  }
+  function newRound(c, w, done) {
+    const plan = D().plan[c.id]; const wk = plan.find(p => p.week === +w) || plan.find(p => p.date >= today()) || plan[0];
+    modal({ title: 'สร้างรอบเช็กชื่อ', body: `<div class="field"><label>รายวิชา</label><input class="input" value="${esc(c.code)} ${esc(c.name)} · กลุ่ม ${esc(c.section)}" disabled></div><div class="row-2"><div class="field"><label>สัปดาห์ (จากแผนการสอน)</label><select class="input" id="w">${plan.map(p => `<option value="${p.week}" data-d="${p.date}" ${p === wk ? 'selected' : ''}>สัปดาห์ที่ ${p.week} · ${esc(p.topic)}</option>`).join('')}</select></div><div class="field"><label>วันที่</label><input class="input" type="date" id="d" value="${today()}"></div></div><div class="field"><label>ชื่อรอบ</label><input class="input" id="n" value="สัปดาห์ที่ ${wk.week} ช่วงเช้า"></div><div class="field"><label>ช่วงเปิดรับ</label><div class="seg"><button class="on" data-m="now">เปิดทันที</button><button data-m="sched">กำหนดเวลา</button></div></div><div id="mNow" class="field"><label>เปิดรับ (นาที)</label><select class="input" id="min"><option>10</option><option selected>15</option><option>20</option><option>30</option><option>60</option></select></div><div id="mSched" class="row-2 hide"><div class="field"><label>เริ่ม</label><input class="input" type="datetime-local" id="o" value="${nowLocal()}"></div><div class="field"><label>สิ้นสุด</label><input class="input" type="datetime-local" id="cl"></div></div><div class="error-text" id="err"></div>`,
+      foot: `<button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-primary" id="ok">${ic('qr')}สร้าง QR</button>`,
+      onMount: (el, close) => { let mode = 'now';
+        $$('.seg button', el).forEach(x => x.onclick = (e) => { e.preventDefault(); mode = x.dataset.m; $$('.seg button', el).forEach(y => y.classList.toggle('on', y === x)); $('#mNow', el).classList.toggle('hide', mode !== 'now'); $('#mSched', el).classList.toggle('hide', mode === 'now'); });
+        $('#w', el).onchange = (e) => { $('#n', el).value = `สัปดาห์ที่ ${e.target.value} ช่วงเช้า`; };
+        $('#ok', el).onclick = () => { let open, closeT; if (mode === 'now') { open = nowLocal(); const d = new Date(); d.setMinutes(d.getMinutes() + +$('#min', el).value - d.getTimezoneOffset()); closeT = d.toISOString().slice(0, 16); } else { open = $('#o', el).value; closeT = $('#cl', el).value; if (!open || !closeT || closeT <= open) { $('#err', el).textContent = 'เวลาสิ้นสุดต้องหลังเวลาเริ่ม'; return; } }
+          const r = { id: uid('r'), courseId: c.id, week: +$('#w', el).value, date: $('#d', el).value, name: $('#n', el).value.trim() || 'รอบเช็กชื่อ', open, close: closeT, records: {} }; D().rounds.push(r); save(); close(); toast('สร้างรอบเช็กชื่อแล้ว'); done(r); }; } });
+  }
+  function drawRound(b, c, r, showQR) {
+    if (!r) { b.innerHTML = '<div class="card empty">ไม่พบรอบเช็กชื่อ</div>'; return; }
+    const draw = () => {
+      const studs = courseStudents(c.id); const cnt = (s) => studs.filter(x => (r.records[x.id]?.status || 'absent') === s).length;
+      b.innerHTML = `<div class="page-head" style="margin-bottom:16px"><div class="back-title"><a class="back-btn" href="#/course/${c.id}/attendance" aria-label="กลับ">${ic('arrowLeft')}</a><div><h2>${esc(r.name)}</h2><p class="small muted-text">สัปดาห์ที่ ${r.week} · ${fmtDate(r.date)} · เปิดรับ ${fmtTime(r.open)}–${fmtTime(r.close)}</p></div></div><div class="actions"><button class="btn btn-ghost" id="qr">${ic('qr')}เปิด QR</button><button class="btn btn-ghost" data-k="csv">${ic('download')}CSV</button><button class="btn btn-primary" data-k="xls">${ic('download')}Excel</button></div></div>
+      <div class="grid g4 stats mb">${[['present', 'มาเรียน'], ['late', 'มาสาย'], ['leave', 'ลา'], ['absent', 'ขาด/ยังไม่เช็ก']].map(([k, l]) => `<div class="card stat"><div class="label"><span class="badge ${STATUS[k][1]}">${l}</span></div><div class="value">${cnt(k)}</div></div>`).join('')}</div>
+      <section class="card"><div class="table-wrap"><table class="tbl"><thead><tr><th>รหัส</th><th>ชื่อ–นามสกุล</th><th>สถานะ</th><th>เวลาเช็กชื่อ</th><th>ผู้เช็กชื่อให้</th><th>เหตุผล</th><th class="num"></th></tr></thead><tbody>${studs.map(s => { const x = r.records[s.id]; const st = STATUS[x?.status || 'absent']; return `<tr><td class="mono">${s.id}</td><td>${esc(s.name)}</td><td><span class="badge ${st[1]}">${st[0]}</span></td><td class="mono small">${x ? fmtTime(x.at) : '–'}</td><td class="small">${x ? (x.by === 'self' ? '<span class="muted-text">นักศึกษาเช็กเอง</span>' : esc(x.by)) : '–'}</td><td class="small">${esc(x?.reason || '–')}</td><td class="num"><button class="btn btn-ghost btn-sm" data-adj="${s.id}">ปรับสถานะ</button></td></tr>`; }).join('')}</tbody></table></div></section>`;
+      $('#qr', b).onclick = () => showQR(r);
+      $$('[data-k]', b).forEach(x => x.onclick = () => exportRows(`${c.code}-${r.name}`, [['รหัสนักศึกษา', 'ชื่อ-นามสกุล', 'สถานะ', 'เวลาเช็กชื่อ', 'ผู้เช็กชื่อให้', 'เหตุผล'], ...studs.map(s => { const y = r.records[s.id]; return [s.id, s.name, STATUS[y?.status || 'absent'][0], y ? fmtDT(y.at) : '', y ? (y.by === 'self' ? 'นักศึกษา' : y.by) : '', y?.reason || '']; })], x.dataset.k));
+      $$('[data-adj]', b).forEach(x => x.onclick = () => { const sid = x.dataset.adj; const cur = r.records[sid];
+        modal({ title: 'ปรับผลเช็กชื่อ', body: `<div class="confirm-box"><div class="small muted-text">${sid}</div><div class="big">${esc(sname(sid))}</div><div class="small muted-text">${esc(r.name)}</div></div><div class="field"><label>สถานะ</label><select class="input" id="st">${['present', 'late', 'leave', 'absent'].map(k => `<option value="${k}" ${(cur?.status || 'absent') === k ? 'selected' : ''}>${STATUS[k][0]}</option>`).join('')}</select></div><div class="field"><label>เหตุผล</label><select class="input" id="rs">${REASONS.map(t => `<option ${cur?.reason === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div><div class="field hide" id="otherF"><label>ระบุเหตุผลอื่น ๆ</label><input class="input" id="oth"></div><div class="error-text" id="err"></div>`,
+          foot: `<button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-primary" id="ok">บันทึก</button>`,
+          onMount: (el, close) => { const t = () => $('#otherF', el).classList.toggle('hide', $('#rs', el).value !== 'อื่น ๆ'); $('#rs', el).onchange = t; t();
+            $('#ok', el).onclick = () => { let reason = $('#rs', el).value; if (reason === 'อื่น ๆ') { reason = $('#oth', el).value.trim(); if (!reason) { $('#err', el).textContent = 'กรุณาระบุเหตุผล'; return; } } const st = $('#st', el).value;
+              if (st === 'absent') delete r.records[sid]; else r.records[sid] = { status: st, at: cur?.at || new Date().toISOString(), by: me().name, reason }; save(); close(); draw(); toast('บันทึกการปรับสถานะแล้ว'); }; } }); });
+    }; draw();
+  }
+
+  /* ---------------- Reports ---------------- */
+  const GRADES = ['A', 'B+', 'B', 'C+', 'C', 'D+', 'D', 'F'];
+  function reportView(cids, title) {
+    const rows = cids.flatMap(id => courseResult(id).map(r => ({ ...r, cid: id })));
+    const done = rows.filter(r => r.complete); const inc = rows.length - done.length;
+    const dist = Object.fromEntries(GRADES.map(g => [g, done.filter(r => r.grade === g).length]));
+    const avg = done.length ? done.reduce((s, r) => s + r.pct, 0) / done.length : 0; const pass = done.filter(r => r.grade !== 'F').length;
+    const max = Math.max(1, ...Object.values(dist));
+    const comps = cids.length === 1 ? courseAssign(cids[0]) : [];
+    const html = `<div class="grid g4 stats mb">${stat('users', 'นักศึกษาทั้งหมด', rows.length, `${cids.length} รายวิชา/กลุ่มเรียน`)}${stat('checkCircle', 'ผู้มีผลครบ', done.length, `ไม่ครบ ${inc} คน (ไม่นำมาคิดเกรด)`)}${stat('star', 'คะแนนเฉลี่ย', avg.toFixed(1) + '%', 'เฉพาะผู้มีผลครบ')}${stat('award', 'อัตราผ่าน', done.length ? (pass / done.length * 100).toFixed(1) + '%' : '–', `ผ่าน ${pass} จาก ${done.length} คน (เกรด D ขึ้นไป)`)}</div>
+      <div class="grid g3"><section class="card span2"><div class="card-head">${ic('chart')}<h3>สัดส่วนเกรด</h3><span class="small muted-text">ฐานคำนวณ: ผู้มีผลครบ ${done.length} คน</span><span class="grow"></span><button class="btn btn-ghost btn-sm" data-rx="png">${ic('download')}PNG</button><button class="btn btn-ghost btn-sm" data-rx="doc">${ic('file')}Word</button><button class="btn btn-ghost btn-sm" data-rx="ppt">${ic('slides')}PowerPoint</button></div><div class="card-pad"><div class="bars">${GRADES.map(g => `<div class="bar ${g === 'F' ? 'f' : ''}"><span class="n">${dist[g]}</span><div class="col" style="height:${dist[g] / max * 75}%"></div><span class="g">${g}</span><span class="p">${done.length ? (dist[g] / done.length * 100).toFixed(1) : '0.0'}%</span></div>`).join('')}</div></div></section>
+      <section class="card"><div class="card-head">${ic('info')}<h3>เกณฑ์และฐานคำนวณ</h3></div><div class="card-pad small"><div class="note mb">เกรดคิดจากคะแนนถ่วงน้ำหนักเป็นร้อยละ ตามเกณฑ์ของรายวิชาที่เลือก ผู้ที่ยังมีคะแนนไม่ครบทุกงานแยกไว้และไม่นับในสัดส่วนเกรดและอัตราผ่าน</div>${cids.length === 1 ? `<table class="tbl fit"><tbody>${GRADES.slice(0, 7).map(g => `<tr><td>${g}</td><td class="num mono">≥ ${course(cids[0]).gradeCriteria[g]}%</td></tr>`).join('')}<tr><td>F</td><td class="num mono">&lt; ${course(cids[0]).gradeCriteria.D}%</td></tr></tbody></table>` : '<p class="muted-text">เลือกรายวิชาเดียวเพื่อดูเกณฑ์เกรด</p>'}</div></section></div>
+      ${comps.length ? `<section class="card mt"><div class="card-head">${ic('layers')}<h3>องค์ประกอบคะแนนและน้ำหนัก</h3></div><div class="table-wrap"><table class="tbl"><thead><tr><th>งาน</th><th class="num">คะแนนเต็ม</th><th class="num">น้ำหนัก</th><th class="num">ค่าเฉลี่ย</th><th class="num">มีคะแนน</th></tr></thead><tbody>${comps.map(a => { const v = Object.values(D().scores[a.id] || {}).filter(x => x != null); return `<tr><td>${esc(a.title)}</td><td class="num mono">${a.max}</td><td class="num mono">${a.weight}%</td><td class="num mono">${v.length ? (v.reduce((s, x) => s + x, 0) / v.length).toFixed(2) : '–'}</td><td class="num mono">${v.length}/${rows.length}</td></tr>`; }).join('')}</tbody></table></div></section>` : ''}
+      <section class="card mt"><div class="card-head">${ic('tasks')}<h3>ตารางสรุปรายบุคคล</h3><button class="btn btn-ghost btn-sm" data-ex="csv">${ic('download')}CSV</button><button class="btn btn-primary btn-sm" data-ex="xls">${ic('download')}Excel</button></div><div class="table-wrap" style="max-height:480px"><table class="tbl"><thead><tr><th>รหัส</th><th>ชื่อ–นามสกุล</th><th>รายวิชา</th><th class="num">ร้อยละ</th><th class="c">เกรด</th></tr></thead><tbody>${rows.map(r => `<tr><td class="mono">${r.s.id}</td><td>${esc(r.s.name)}</td><td class="small">${esc(course(r.cid).code)}</td><td class="num mono">${r.pct.toFixed(1)}</td><td class="c">${r.complete ? `<b>${r.grade}</b>` : '<span class="badge b-warn">ไม่ครบ</span>'}</td></tr>`).join('')}</tbody></table></div></section>`;
+    const bind = (root) => { $$('[data-rx]', root).forEach(x => x.onclick = () => window.SC.reportExport?.(x.dataset.rx, { title, cids, rows, done: done.length, inc, dist, avg, pass, comps, GRADES })); $$('[data-ex]', root).forEach(x => x.onclick = () => exportRows('report-' + title, [['รหัส', 'ชื่อ-นามสกุล', 'รายวิชา', 'ร้อยละ', 'เกรด', 'สถานะ'], ...rows.map(r => [r.s.id, r.s.name, course(r.cid).code, +r.pct.toFixed(2), r.grade || '', r.complete ? 'ครบ' : 'คะแนนไม่ครบ']), [], ['สรุป'], ['ฐานคำนวณ (ผู้มีผลครบ)', done.length], ['คะแนนไม่ครบ', inc], ...GRADES.map(g => ['เกรด ' + g, dist[g]]), ['อัตราผ่าน (%)', done.length ? +(pass / done.length * 100).toFixed(2) : '']], x.dataset.ex)); };
+    return { html, bind };
+  }
+  function reportsTab(b, c) { const r = reportView([c.id], c.code); b.innerHTML = r.html; r.bind(b); }
+
+  window.SC.reportView = reportView;
+  route('/reports', (v, p, q) => {
+    const all = D().courses.filter(c => canAccess(c.id)); const terms = [...new Set(all.map(c => c.term))];
+    const term = q.t || terms[0]; const cid = q.c || ''; const sec = q.s || '';
+    const sel = all.filter(c => c.term === term && (!cid || c.code === cid) && (!sec || c.section === sec));
+    const r = reportView(sel.map(c => c.id), term.replace('/', '-'));
+    const upd = (k, val) => { const o = { t: term, c: cid, s: sec, [k]: val }; go('/reports?' + new URLSearchParams(Object.entries(o).filter(([, x]) => x))); };
+    v.innerHTML = pageHead({ eyebrow: 'Reports', title: 'รายงานและสถิติ', sub: 'สัดส่วนเกรด คะแนนเฉลี่ย และอัตราผ่าน (ไม่รวมบัญชีทดสอบ)' }) + `<section class="card toolbar mb" style="border-radius:var(--radius)"><label class="small muted-text">ภาค/ปีการศึกษา</label><select class="input" id="ft" style="width:auto">${terms.map(t => `<option ${t === term ? 'selected' : ''}>${t}</option>`).join('')}</select><label class="small muted-text">รายวิชา</label><select class="input" id="fc" style="width:auto"><option value="">ทั้งหมด</option>${[...new Set(all.map(c => c.code))].map(x => `<option ${x === cid ? 'selected' : ''}>${x}</option>`).join('')}</select><label class="small muted-text">กลุ่มเรียน</label><select class="input" id="fs" style="width:auto"><option value="">ทั้งหมด</option>${[...new Set(all.map(c => c.section))].map(x => `<option ${x === sec ? 'selected' : ''}>${x}</option>`).join('')}</select></section>` + (sel.length ? r.html : '<div class="card empty">ไม่พบข้อมูลตามตัวกรอง</div>');
+    $('#ft').onchange = (e) => upd('t', e.target.value); $('#fc').onchange = (e) => upd('c', e.target.value); $('#fs').onchange = (e) => upd('s', e.target.value);
+    r.bind(v);
+  }, { nav: '/reports', crumbs: () => '<b>รายงานและสถิติ</b>' });
+
+  /* ---------------- Settings ---------------- */
+  function settingsTab(b, c) {
+    b.innerHTML = `<div class="grid g2"><section class="card card-pad"><h3 class="mb">ข้อมูลรายวิชา</h3><div class="row-2"><div class="field"><label>รหัสวิชา</label><input class="input" id="code" value="${esc(c.code)}"></div><div class="field"><label>กลุ่มเรียน</label><input class="input" id="sec" value="${esc(c.section)}"></div></div><div class="field"><label>ชื่อวิชา</label><input class="input" id="name" value="${esc(c.name)}"></div><div class="row-2"><div class="field"><label>ภาคการศึกษา</label><input class="input" id="term" value="${esc(c.term)}"></div><div class="field"><label>รูปแบบการสอน</label><select class="input" id="mode">${['ออนไซต์', 'ออนไลน์', 'ผสมผสาน'].map(m => `<option ${m === c.mode ? 'selected' : ''}>${m}</option>`).join('')}</select></div></div><div class="row-2"><div class="field"><label>วันที่เริ่ม</label><input class="input" type="date" id="st" value="${c.start}"></div><div class="field"><label>วันที่สิ้นสุด</label><input class="input" type="date" id="en" value="${c.end}"></div></div><div class="field"><label>สถานะ</label><select class="input" id="status">${['เปิดสอน', 'ปิดรายวิชา', 'ร่าง'].map(m => `<option ${m === c.status ? 'selected' : ''}>${m}</option>`).join('')}</select></div></section>
+      <section class="card card-pad"><h3 class="mb">เกณฑ์เกรด (ร้อยละขั้นต่ำ)</h3><div class="grade-grid">${['A', 'B+', 'B', 'C+', 'C', 'D+', 'D'].map(g => `<div class="field"><label>${g}</label><input class="input mono" type="number" data-g="${g}" value="${c.gradeCriteria[g]}"></div>`).join('')}<div class="field"><label>F</label><input class="input" value="ต่ำกว่า D" disabled></div></div><div class="error-text" id="err"></div><button class="btn btn-primary mt" id="save">บันทึกการตั้งค่า</button></section></div>`;
+    $('#save', b).onclick = () => { const gc = {}; $$('[data-g]', b).forEach(i => gc[i.dataset.g] = +i.value); const ord = ['A', 'B+', 'B', 'C+', 'C', 'D+', 'D']; for (let i = 1; i < ord.length; i++) if (gc[ord[i]] >= gc[ord[i - 1]]) { $('#err', b).textContent = `เกณฑ์ ${ord[i]} ต้องต่ำกว่า ${ord[i - 1]}`; return; }
+      const nv = { code: $('#code', b).value.trim(), section: $('#sec', b).value.trim(), name: $('#name', b).value.trim(), term: $('#term', b).value.trim(), mode: $('#mode', b).value, start: $('#st', b).value, end: $('#en', b).value, status: $('#status', b).value, gradeCriteria: gc };
+      const LBL = { code: 'รหัสวิชา', section: 'กลุ่มเรียน', name: 'ชื่อวิชา', term: 'ภาคการศึกษา', mode: 'รูปแบบการสอน', start: 'วันเริ่ม', end: 'วันสิ้นสุด', status: 'สถานะรายวิชา' };
+      const ch = Object.keys(LBL).filter(k => String(c[k] ?? '') !== String(nv[k] ?? '')).map(k => ({ f: LBL[k], o: c[k] ?? '', n: nv[k] }));
+      if (JSON.stringify(c.gradeCriteria) !== JSON.stringify(gc)) ch.push({ f: 'เกณฑ์เกรด', o: Object.entries(c.gradeCriteria).map(([k, v]) => k + ' ' + v).join(', '), n: Object.entries(gc).map(([k, v]) => k + ' ' + v).join(', ') });
+      if (!ch.length) { toast('ไม่มีการเปลี่ยนแปลง'); return; }
+      (c.history = c.history || []).unshift({ at: new Date().toISOString(), by: window.SC.me().name, changes: ch }); Object.assign(c, nv); save(); toast(`บันทึกการตั้งค่าแล้ว (${ch.length} รายการ)`); render(); };
+    const hist = c.history || [];
+    b.insertAdjacentHTML('beforeend', `<section class="card mt"><div class="card-head">${ic('clock')}<h3>ประวัติการแก้ไขรายวิชา</h3><span class="badge b-grey">${hist.length} ครั้ง</span></div><div class="table-wrap"><table class="tbl"><thead><tr><th>เวลา</th><th>ผู้แก้ไข</th><th>รายการ</th><th>เดิม</th><th>ใหม่</th></tr></thead><tbody>${hist.flatMap(h => h.changes.map((x, i) => `<tr><td class="small mono">${i ? '' : fmtDT(h.at)}</td><td class="small">${i ? '' : esc(h.by)}</td><td>${esc(x.f)}</td><td class="wrap small muted-text">${esc(x.o)}</td><td class="wrap small"><b style="font-weight:500">${esc(x.n)}</b></td></tr>`)).join('') || '<tr><td colspan="5" class="empty">ยังไม่มีการแก้ไข</td></tr>'}</tbody></table></div></section>`);
+  }
+
+  window.SC.courseForm = function () {
+    modal({ title: 'เพิ่มรายวิชา', body: `<div class="row-2"><div class="field"><label>รหัสวิชา</label><input class="input" id="code"></div><div class="field"><label>กลุ่มเรียน</label><input class="input" id="sec" value="01"></div></div><div class="field"><label>ชื่อวิชา</label><input class="input" id="name"></div><div class="row-2"><div class="field"><label>ภาคการศึกษา</label><input class="input" id="term" value="2/2569"></div><div class="field"><label>รูปแบบ</label><select class="input" id="mode"><option>ออนไซต์</option><option>ออนไลน์</option><option>ผสมผสาน</option></select></div></div><div class="error-text" id="err"></div>`,
+      foot: `<button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-primary" id="ok">สร้างรายวิชา</button>`,
+      onMount: (el, close) => $('#ok', el).onclick = () => { const code = $('#code', el).value.trim(), name = $('#name', el).value.trim(); if (!code || !name) { $('#err', el).textContent = 'กรุณากรอกรหัสและชื่อวิชา'; return; } const id = uid('c'); const t = today();
+        D().courses.push({ id, code, name, section: $('#sec', el).value, term: $('#term', el).value, mode: $('#mode', el).value, start: t, end: t, status: 'เปิดสอน', gradeCriteria: { A: 80, 'B+': 75, B: 70, 'C+': 65, C: 60, 'D+': 55, D: 50 }, color: D().courses.length });
+        D().enroll[id] = []; D().groups[id] = []; D().plan[id] = []; D().materials[id] = []; D().announcements[id] = []; D().staff.forEach(s => s.courses.push(id)); save(); close(); go('/course/' + id); } });
+  };
+
+  const TAB_FN = { overview, students: studentsTab, plan: planTab, assignments: assignTab, scores: scoresTab, materials: materialsTab, announcements: annTab, attendance: attendanceTab, reports: reportsTab, settings: settingsTab };
+  window.SC.STATUS = STATUS; window.SC.courseTabs = TAB_FN; window.SC.courseTabList = TABS; window.SC.canAccess = canAccess;
+})();

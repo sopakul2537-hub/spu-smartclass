@@ -1,0 +1,335 @@
+/* SPU SmartClass — แกนหลัก: ไอคอน ตัวช่วย เส้นทาง โครงหน้า หน้าหลัก */
+(function () {
+  /* ---------- Icons (line) ---------- */
+  const P = {
+    home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/>',
+    book: '<path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 21.5A2.5 2.5 0 0 1 6.5 19H20"/>',
+    calendar: '<rect x="3" y="4.5" width="18" height="17" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    checkCircle: '<circle cx="12" cy="12" r="9.5"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/>',
+    tasks: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1.2 1.2L7 4.8M3.5 12l1.2 1.2L7 10.8M3.5 18l1.2 1.2L7 16.8"/>',
+    chart: '<path d="M3 21h18"/><rect x="5" y="11" width="3" height="7" rx="1"/><rect x="10.5" y="6" width="3" height="12" rx="1"/><rect x="16" y="13" width="3" height="5" rx="1"/>',
+    sparkles: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    layers: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
+    clipboard: '<rect x="5" y="4" width="14" height="18" rx="2"/><path d="M9 4V2.5h6V4"/><path d="M9 11h6M9 15h4"/>',
+    star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+    folder: '<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/>',
+    megaphone: '<path d="M3 10v4a1 1 0 0 0 1 1h3l6 4V5L7 9H4a1 1 0 0 0-1 1z"/><path d="M17 8.5a5 5 0 0 1 0 7"/>',
+    qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 17h4v4h-4"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+    trash: '<path d="M4 7h16M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+    download: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 20h16"/>',
+    upload: '<path d="M12 20V9M7 14l5-5 5 5"/><path d="M4 4h16"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    x: '<path d="M6 6l12 12M18 6 6 18"/>',
+    arrowLeft: '<path d="M19 12H5M11 18l-6-6 6-6"/>',
+    arrowRight: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5M5 12h11"/>',
+    menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    file: '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/>',
+    video: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>',
+    slides: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8"/>',
+    grip: '<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',
+    eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+    shuffle: '<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
+    timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/>',
+    poll: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    cloud: '<path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 8a4.5 4.5 0 0 1-.5 10z"/>',
+    gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v9h14v-9"/><path d="M12 8S10.5 3 8 3.5 7 8 12 8zM12 8s1.5-5 4-4.5S17 8 12 8z"/>',
+    trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+    form: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+    briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18"/>',
+    award: '<circle cx="12" cy="9" r="6"/><path d="m8.5 14-1.5 8 5-3 5 3-1.5-8"/>',
+    ticket: '<path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M13 6v12" stroke-dasharray="2 2"/>',
+    bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
+    wall: '<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+    lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  };
+  const ic = (n, cls = '') => `<svg class="svg ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
+
+  /* ---------- Helpers ---------- */
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const TH_M = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  const TH_MF = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+  function fmtDate(s, withYear = true) { if (!s) return '–'; const d = new Date(s.length <= 10 ? s + 'T00:00' : s); const ce = window.DB?.prefs?.dateFmt === 'intl'; return d.getDate() + ' ' + TH_M[d.getMonth()] + (withYear ? ' ' + (ce ? d.getFullYear() : String(d.getFullYear() + 543).slice(2)) : ''); }
+  function fmtTime(s) { if (!s) return '–'; const d = new Date(s); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ' น.'; }
+  function fmtDT(s) { return s ? fmtDate(s) + ' ' + fmtTime(s) : '–'; }
+  function today() { return new Date().toISOString().slice(0, 10); }
+  function uid(p = 'id') { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function nowLocal() { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); }
+
+  function toast(msg, type = 'ok') {
+    let box = $('.toasts'); if (!box) { box = document.createElement('div'); box.className = 'toasts'; document.body.appendChild(box); }
+    const t = document.createElement('div'); t.className = 'toast ' + type; t.innerHTML = ic(type === 'ok' ? 'checkCircle' : 'info') + '<span>' + esc(msg) + '</span>';
+    box.appendChild(t); setTimeout(() => t.remove(), 3200);
+  }
+
+  function modal({ title, body, foot, wide = false, onMount }) {
+    const bg = document.createElement('div'); bg.className = 'modal-bg';
+    bg.innerHTML = `<div class="modal ${wide ? 'wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="modal-head"><h3>${esc(title)}</h3><button class="icon-btn" data-close aria-label="ปิด">${ic('x')}</button></div><div class="modal-body">${body}</div>${foot ? `<div class="modal-foot">${foot}</div>` : ''}</div>`;
+    const close = () => { bg.remove(); document.removeEventListener('keydown', onKey); };
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    bg.addEventListener('click', (e) => { if (e.target === bg || e.target.closest('[data-close]')) close(); });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(bg);
+    const first = bg.querySelector('input,select,textarea,button.btn'); if (first) setTimeout(() => first.focus(), 30);
+    if (onMount) onMount(bg, close);
+    return { el: bg, close };
+  }
+  function confirmBox(title, text, okLabel = 'ตกลง', danger = true) {
+    return new Promise((res) => {
+      modal({ title, body: `<p>${text}</p>`, foot: `<button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-ok>${esc(okLabel)}</button>`,
+        onMount: (el, close) => { el.querySelector('[data-ok]').onclick = () => { close(); res(true); }; el.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => res(false))); } });
+    });
+  }
+
+  function qrSVG(text, size = 220) {
+    try { const q = qrcode(0, 'M'); q.addData(unescape(encodeURIComponent(text))); q.make(); const n = q.getModuleCount(); const cell = size / (n + 8);
+      let r = ''; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) r += `<rect x="${(x + 4) * cell}" y="${(y + 4) * cell}" width="${cell + .3}" height="${cell + .3}"/>`;
+      return `<svg viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" fill="#fff"/><g fill="#0B1F3A">${r}</g></svg>`;
+    } catch (e) { return '<div class="small muted-text">สร้าง QR ไม่สำเร็จ</div>'; }
+  }
+  function baseURL() { return location.href.split('#')[0]; }
+  function qrModal(title, ctx, hash) {
+    const url = baseURL() + hash;
+    modal({ title: 'QR Code', body: `<div class="qr-card"><div class="small muted-text">${esc(ctx)}</div><h3>${esc(title)}</h3><div class="qr mt-s">${qrSVG(url)}</div><div class="ctx">ให้นักศึกษาสแกนเพื่อเข้าหน้านี้</div><div class="link-box"><input class="input input-sm" readonly value="${esc(url)}"><button class="btn btn-soft btn-sm" data-copy>${ic('copy')}คัดลอก</button></div></div>`,
+      foot: `<a class="btn btn-ghost" href="${esc(hash)}" target="_blank">${ic('eye')}เปิดหน้าตัวอย่าง</a><button class="btn btn-ghost" data-png>${ic('download')}ดาวน์โหลดการ์ด PNG</button><button class="btn btn-primary" data-close>เสร็จสิ้น</button>`,
+      onMount: (el) => { el.querySelector('[data-copy]').onclick = () => { navigator.clipboard?.writeText(url); toast('คัดลอกลิงก์แล้ว'); };
+        el.querySelector('[data-png]').onclick = () => qrPNG(title, ctx, url); } });
+  }
+  // การ์ด QR ขนาดพิมพ์ 1080×1350 สำหรับแชร์หรือพิมพ์ติดห้อง
+  function qrPNG(title, ctx, url) {
+    const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'); const F = '"IBM Plex Sans Thai","Noto Sans Thai",Tahoma,sans-serif';
+    const grd = g.createLinearGradient(0, 0, W, 260); grd.addColorStop(0, '#0B1F3A'); grd.addColorStop(1, '#1E4FA8'); g.fillStyle = '#F4F7FB'; g.fillRect(0, 0, W, H); g.fillStyle = grd; g.fillRect(0, 0, W, 260);
+    g.fillStyle = '#C9A961'; g.fillRect(0, 260, W, 6); g.fillStyle = '#fff'; g.font = `600 44px ${F}`; g.fillText('SPU SmartClass', 70, 120); g.font = `400 30px ${F}`; g.fillStyle = '#C7D7F0'; g.fillText(ctx.slice(0, 48), 70, 180);
+    g.fillStyle = '#fff'; g.beginPath(); g.roundRect(140, 330, 800, 800, 36); g.fill(); g.strokeStyle = '#DCE5F0'; g.lineWidth = 3; g.stroke();
+    const wrap = (t, y, max) => { let line = ''; for (const ch of t) { if (g.measureText(line + ch).width > max) { g.fillText(line, W / 2, y); y += 56; line = ch; } else line += ch; } g.fillText(line, W / 2, y); };
+    const img = new Image(); img.onload = () => { g.drawImage(img, 170, 360, 740, 740); g.textAlign = 'center'; g.fillStyle = '#0B1F3A'; g.font = `600 44px ${F}`; wrap(title.slice(0, 60), 1205, 900); g.fillStyle = '#5B6B82'; g.font = `400 26px ${F}`; g.fillText('สแกนด้วยกล้องโทรศัพท์เพื่อเข้าหน้านี้', W / 2, 1310);
+      cv.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'qr-' + title.replace(/[\\/:*?"<>|\s]+/g, '-').slice(0, 40) + '.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); toast('ดาวน์โหลดการ์ด QR แล้ว'); }, 'image/png'); };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(qrSVG(url, 740));
+  }
+
+  function download(name, content, mime = 'text/csv;charset=utf-8') {
+    const blob = new Blob([mime.startsWith('text/csv') ? '﻿' + content : content], { type: mime });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  function toCSV(rows) { return rows.map(r => r.map(v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\n'); }
+  // ส่งออกแบบ Excel (SpreadsheetML) รักษารหัสนักศึกษาเป็นข้อความและภาษาไทย
+  function toXLS(rows, sheet = 'Sheet1') {
+    const cell = (v) => { const isNum = typeof v === 'number'; return `<Cell><Data ss:Type="${isNum ? 'Number' : 'String'}">${esc(v ?? '')}</Data></Cell>`; };
+    return `<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="${esc(sheet)}"><Table>${rows.map(r => '<Row>' + r.map(cell).join('') + '</Row>').join('')}</Table></Worksheet></Workbook>`;
+  }
+  function exportRows(name, rows, kind) {
+    if (kind === 'xls') download(name + '.xls', toXLS(rows), 'application/vnd.ms-excel');
+    else download(name + '.csv', toCSV(rows));
+    toast('ส่งออกไฟล์ ' + (kind === 'xls' ? 'Excel' : 'CSV') + ' แล้ว');
+  }
+  function parseCSV(text) {
+    const rows = []; let row = [], cur = '', q = false;
+    for (let i = 0; i < text.length; i++) { const c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+      else if (c === '"') q = true; else if (c === ',' || c === '\t') { row.push(cur); cur = ''; } else if (c === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; } else if (c !== '\r') cur += c; }
+    if (cur || row.length) { row.push(cur); rows.push(row); }
+    return rows.filter(r => r.some(v => v.trim() !== '')).map(r => r.map(v => v.trim().replace(/^﻿/, '')));
+  }
+
+  // ต้นแบบ: เก็บ PIN เป็นค่า hash (SHA-256) ในเบราว์เซอร์ ระบบจริงต้อง hash และตรวจที่ Server
+  async function hashPin(id, pin) { if (!crypto?.subtle) return 'plain:' + id + ':' + pin; const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('spu-sc:' + id + ':' + pin)); return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join(''); }
+
+  /* ---------- Data helpers ---------- */
+  const D = () => window.DB;
+  const student = (id) => D().students.find(s => s.id === id);
+  const course = (id) => D().courses.find(c => c.id === id);
+  const sname = (id) => student(id)?.name || '–';
+  const courseStudents = (cid) => (D().enroll[cid] || []).map(student).filter(Boolean);
+  const activeAssign = () => D().assignments.filter(a => !a.archived);
+  const courseAssign = (cid, all = false) => D().assignments.filter(a => a.courseId === cid && (all || !a.archived)).sort((a, b) => a.order - b.order);
+  const groupOf = (cid, sid) => (D().groups[cid] || []).find(g => g.members.includes(sid));
+  function gradeOf(pct, crit) { for (const g of ['A', 'B+', 'B', 'C+', 'C', 'D+', 'D']) if (pct >= crit[g]) return g; return 'F'; }
+  function courseResult(cid) {
+    const c = course(cid); const as = courseAssign(cid); const totalW = as.reduce((s, a) => s + a.weight, 0) || 1;
+    return courseStudents(cid).map(s => {
+      let sum = 0, complete = true; const parts = {};
+      for (const a of as) { const v = D().scores[a.id]?.[s.id]; parts[a.id] = v; if (v == null) complete = false; else sum += (v / a.max) * a.weight; }
+      const pct = (sum / totalW) * 100;
+      return { s, parts, pct, complete, grade: complete ? gradeOf(pct, c.gradeCriteria) : null };
+    });
+  }
+
+  /* ---------- Session ---------- */
+  const SESS = 'spu-sc-session';
+  const me = () => { try { return JSON.parse(sessionStorage.getItem(SESS)); } catch (e) { return null; } };
+
+  /* ---------- Router ---------- */
+  const routes = [];
+  function route(pattern, handler, opts = {}) { const keys = []; const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, k) => { keys.push(k); return '([^/]+)'; }) + '$'); routes.push({ re, keys, handler, ...opts }); }
+  function go(h) { location.hash = h; }
+  function render() {
+    const hash = location.hash.slice(1) || '/';
+    const [path, qs] = hash.split('?');
+    const query = Object.fromEntries(new URLSearchParams(qs || ''));
+    document.querySelectorAll('.modal-bg').forEach(m => m.remove());
+    for (const r of routes) {
+      const m = path.match(r.re);
+      if (m) {
+        const params = Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1])]));
+        if (r.public) { document.body.classList.remove('nav-open'); $('#root').innerHTML = ''; r.handler($('#root'), params, query); window.scrollTo(0, 0); return; }
+        if (!me()) { renderLogin(); return; }
+        shell(r.nav || '', r.crumbs ? r.crumbs(params) : '');
+        r.handler($('#view'), params, query);
+        window.scrollTo(0, 0);
+        return;
+      }
+    }
+    go('/');
+  }
+  window.addEventListener('hashchange', render);
+
+  /* ---------- Shell ---------- */
+  const NAV = [
+    ['หลัก', [['/', 'home', 'หน้าหลัก'], ['/courses', 'book', 'รายวิชาของฉัน'], ['/schedule', 'calendar', 'ตารางสอนและปฏิทิน'], ['/todo', 'tasks', 'งานที่ต้องดำเนินการ'], ['/communications', 'megaphone', 'ประกาศและการสื่อสาร'], ['/followups', 'user', 'นักศึกษาที่ต้องติดตาม'], ['/reports', 'chart', 'รายงานและสถิติ']]],
+    ['พื้นที่เสริมการสอน', [['/tools', 'sparkles', 'เครื่องมือการสอน'], ['/activities', 'ticket', 'ลงทะเบียนกิจกรรม'], ['/forms', 'form', 'แบบสำรวจและแบบทดสอบ'], ['/portfolio', 'briefcase', 'แฟ้มสะสมผลงาน']]],
+    ['ระบบ', [['/settings', 'settings', 'ตั้งค่า']]],
+  ];
+  function shell(active, crumbs) {
+    const u = me();
+    if (!$('#view')) {
+      $('#root').innerHTML = `<div class="app"><aside class="sidebar" id="sidebar"><div class="brand"><div class="brand-mark">SPU</div><div><div class="brand-name">SmartClass</div><div class="brand-sub">Sripatum University</div></div></div><nav class="nav" id="nav" aria-label="เมนูหลัก"></nav><div class="sidebar-foot"><div class="avatar">${esc(u.name.replace('อ.', '').trim()[0])}</div><div><div class="who">${esc(u.name)}</div><div class="role">${u.role === 'admin' ? 'ผู้ดูแลระบบ' : 'อาจารย์'} · ${esc(u.id)}</div></div><button id="logout" title="ออกจากระบบ" aria-label="ออกจากระบบ">${ic('logout')}</button></div></aside><div class="overlay" id="overlay"></div><div class="main"><header class="topbar"><button class="menu-btn" id="menuBtn" aria-label="เปิดเมนู">${ic('menu')}</button><div class="crumbs" id="crumbs"></div><div class="spacer"></div><label class="search">${ic('search')}<input id="gsearch" placeholder="ค้นหารายวิชาหรือนักศึกษา" aria-label="ค้นหา"></label><button class="theme-btn" id="themeBtn" title="สลับโหมดมืด/สว่าง" aria-label="สลับโหมดมืด/สว่าง"></button></header><main class="content" id="view"></main></div></div>`;
+      $('#logout').onclick = () => { sessionStorage.removeItem(SESS); location.hash = '/'; render(); };
+      $('#menuBtn').onclick = () => document.body.classList.toggle('nav-open');
+      $('#overlay').onclick = () => document.body.classList.remove('nav-open');
+      $('#gsearch').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.value.trim()) go('/search?q=' + encodeURIComponent(e.target.value.trim())); });
+    }
+    $('#nav').innerHTML = NAV.map(([label, items]) => `<div class="nav-label">${label}</div>` + items.map(([h, i, t]) => `<a href="#${h}" class="${active === h ? 'active' : ''}">${ic(i)}<span>${t}</span></a>`).join('')).join('');
+    $('#crumbs').innerHTML = crumbs || '<b>SPU SmartClass</b>';
+    $('#view').innerHTML = '';
+    document.body.classList.remove('nav-open');
+  }
+
+  function pageHead({ eyebrow = '', title, sub = '', actions = '', back = '' }) {
+    return `<div class="page-head"><div>${eyebrow ? `<div class="eyebrow">${eyebrow}</div>` : ''}<div class="back-title">${back ? `<a class="back-btn" href="#${back}" aria-label="ย้อนกลับ">${ic('arrowLeft')}</a>` : ''}<h1>${title}</h1></div>${sub ? `<p>${sub}</p>` : ''}</div>${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
+  }
+
+  /* ---------- Login ---------- */
+  function renderLogin() {
+    $('#root').innerHTML = `<div class="login"><section class="login-art"><div class="brand"><div class="brand-mark">SPU</div><div><div class="brand-name" style="color:#fff">SmartClass</div><div class="brand-sub">Sripatum University</div></div></div><h1>ห้องเรียนอัจฉริยะ<br><em>สำหรับการสอนยุคใหม่</em></h1><p>จัดการรายวิชา เช็กชื่อ รับงานผ่าน QR ให้คะแนน และสรุปผลการเรียน ครบในที่เดียว</p><div class="feat"><span>${ic('qr')}ส่งงานผ่าน QR</span><span>${ic('chart')}รายงานเกรดทันที</span><span>${ic('sparkles')}เครื่องมือในชั้นเรียน</span></div></section>
+    <section class="login-form"><form class="box" id="loginForm" novalidate><div class="eyebrow" style="font-size:12px;letter-spacing:.16em;color:var(--blue-500);font-weight:600">STAFF SIGN IN</div><h2>เข้าสู่ระบบบุคลากร</h2><p class="muted-text mb">ใช้รหัสพนักงานและ PIN 6 หลัก</p>
+    <div class="field"><label for="sid">รหัสพนักงาน</label><input class="input" id="sid" autocomplete="username" value="T1001"></div>
+    <div class="field"><label for="pin">PIN 6 หลัก</label><input class="input pin-input" id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="••••••"><div class="help">ต้นแบบ: รหัส T1001 หรือ A0001 และ PIN 123456</div><div class="error-text" id="loginErr" role="alert"></div></div>
+    <button class="btn btn-primary btn-lg" style="width:100%">เข้าสู่ระบบ ${ic('arrowRight')}</button>
+    <p class="small muted-text mt" style="text-align:center">นักศึกษาไม่ต้องเข้าสู่ระบบ ใช้ QR จากอาจารย์เพื่อเช็กชื่อหรือส่งงาน</p></form></section></div>`;
+    $('#loginForm').onsubmit = (e) => {
+      e.preventDefault();
+      const id = $('#sid').value.trim().toUpperCase(); const pin = $('#pin').value.trim();
+      const u = D().staff.find(s => s.id === id);
+      if (!u) { $('#loginErr').textContent = 'ไม่พบรหัสพนักงานนี้ ตรวจสอบตัวอักษรและตัวเลขอีกครั้ง'; return; }
+      if (!/^\d{6}$/.test(pin)) { $('#loginErr').textContent = 'PIN ต้องเป็นตัวเลข 6 หลัก'; return; }
+      const ok = (h) => { if (!h) { $('#loginErr').textContent = 'PIN ไม่ถูกต้อง กรุณาลองใหม่'; return; } sessionStorage.setItem(SESS, JSON.stringify(u)); render(); };
+      if (u.pinHash) hashPin(u.id, pin).then(h => ok(h === u.pinHash)); else ok(pin === '123456');
+    };
+  }
+
+  /* ---------- Dashboard ---------- */
+  function upcoming() {
+    const t = today(); const out = [];
+    for (const a of activeAssign()) if (a.due >= t) out.push({ date: a.due, title: a.title, sub: course(a.courseId).code + ' · กำหนดส่ง', href: `#/course/${a.courseId}/assignments`, kind: 'due' });
+    for (const c of D().courses) for (const p of D().plan[c.id]) if (p.date >= t) out.push({ date: p.date, title: 'สัปดาห์ที่ ' + p.week + ': ' + p.topic, sub: c.code + ' · คาบเรียน', href: `#/course/${c.id}/plan`, kind: 'class' });
+    for (const a of D().activities) if (a.date >= t) out.push({ date: a.date, title: a.name, sub: 'กิจกรรม', href: `#/activities/${a.id}`, kind: 'act' });
+    return out.sort((a, b) => a.date.localeCompare(b.date));
+  }
+  function todoItems() {
+    const out = [];
+    for (const a of activeAssign()) {
+      const ids = D().enroll[a.courseId]; const sc = D().scores[a.id] || {}; const sub = D().subs[a.id] || {};
+      const pending = ids.filter(id => sub[id] && sc[id] == null).length;
+      const missing = ids.filter(id => sc[id] == null).length;
+      if (pending) out.push({ prio: 1, title: `ตรวจงาน “${a.title}”`, sub: `${course(a.courseId).code} · ส่งแล้วรอคะแนน ${pending} คน`, href: `#/course/${a.courseId}/scores?a=${a.id}`, badge: `<span class="badge b-warn">รอตรวจ ${pending}</span>` });
+      else if (missing && missing < ids.length && a.due < today()) out.push({ prio: 2, title: `คะแนนยังไม่ครบ “${a.title}”`, sub: `${course(a.courseId).code} · ขาด ${missing} คน`, href: `#/course/${a.courseId}/scores?a=${a.id}`, badge: `<span class="badge b-blue">ไม่ครบ ${missing}</span>` });
+    }
+    for (const c of D().courses) { const unpub = D().materials[c.id].filter(m => !m.published).length; if (unpub) out.push({ prio: 3, title: 'สื่อที่ยังไม่เผยแพร่', sub: `${c.code} · ${unpub} รายการ`, href: `#/course/${c.id}/materials`, badge: `<span class="badge b-grey">ร่าง ${unpub}</span>` }); }
+    return out.sort((a, b) => a.prio - b.prio);
+  }
+  const BANDS = ['linear-gradient(135deg,#2563C9,#12305A)', 'linear-gradient(135deg,#3B7DD8,#1B3F75)', 'linear-gradient(135deg,#1E4FA8,#071630)'];
+  function courseCard(c) {
+    const n = D().enroll[c.id].length; const as = courseAssign(c.id);
+    const filled = as.reduce((s, a) => s + Object.values(D().scores[a.id] || {}).filter(v => v != null).length, 0);
+    const pct = Math.round(filled / (as.length * n || 1) * 100);
+    return `<article class="card course-card" tabindex="0" data-href="#/course/${c.id}"><div class="course-band" style="background:${BANDS[c.color % 3]}"><span class="sec">กลุ่ม ${esc(c.section)} · ${esc(c.term)}</span><span class="code">${esc(c.code)}</span></div><div class="course-body"><div class="flex" style="justify-content:space-between;align-items:flex-start;gap:8px"><h3>${esc(c.name)}</h3>${(c.status || 'เปิดสอน') === 'เปิดสอน' ? '' : `<span class="badge ${c.status === 'ร่าง' ? 'b-warn' : 'b-grey'}" style="flex:none">${esc(c.status)}</span>`}</div><div class="course-meta"><span>${ic('users')}${n} คน</span><span>${ic('clipboard')}${as.length} งาน</span><span>${ic('layers')}${esc(c.mode)}</span></div><div><div class="flex small muted-text" style="justify-content:space-between"><span>ความครบของคะแนน</span><b style="color:var(--ink)">${pct}%</b></div><div class="progress mt-s" style="margin-top:6px"><i style="width:${pct}%"></i></div></div></div></article>`;
+  }
+  function bindCards(root) { $$('[data-href]', root).forEach(el => { el.onclick = () => location.hash = el.dataset.href.slice(1); el.onkeydown = (e) => { if (e.key === 'Enter') el.click(); }; }); }
+
+  route('/', (v) => {
+    const u = me(); const cs = D().courses; const stuCount = new Set(cs.flatMap(c => D().enroll[c.id])).size;
+    const todos = todoItems(); const up = upcoming().slice(0, 6);
+    const h = new Date().getHours(); const greet = h < 12 ? 'สวัสดีตอนเช้า' : h < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น';
+    v.innerHTML = `<section class="hero"><div style="position:relative;z-index:1"><div class="gold-line"></div><h1>${greet}, ${esc(u.name)}</h1><p>ภาคการศึกษา 2/2569 · ${fmtDate(today())} · มีงานที่ต้องดำเนินการ ${todos.length} รายการ</p></div><div class="hero-stats"><div class="hero-stat"><b>${cs.length}</b><span>รายวิชา</span></div><div class="hero-stat"><b>${stuCount}</b><span>นักศึกษา</span></div><div class="hero-stat"><b>${D().assignments.length}</b><span>งานและการประเมิน</span></div></div></section>
+    <div class="flex mb" style="justify-content:space-between"><h2>รายวิชาของฉัน</h2><a href="#/courses" class="small">ดูทั้งหมด ${ic('arrowRight')}</a></div>
+    <div class="grid g3 cards-3">${cs.map(courseCard).join('')}</div>
+    <div class="grid g2 mt">
+      <section class="card"><div class="card-head">${ic('tasks')}<h3>งานที่ต้องดำเนินการ</h3><a href="#/todo" class="small">ทั้งหมด</a></div><ul class="list">${todos.slice(0, 5).map(t => `<li><div class="grow"><div class="t"><a href="${t.href}">${esc(t.title)}</a></div><div class="s">${esc(t.sub)}</div></div>${t.badge}</li>`).join('') || '<li class="muted-text">ไม่มีงานค้าง</li>'}</ul></section>
+      <section class="card"><div class="card-head">${ic('clock')}<h3>ตารางสอนวันนี้</h3><a href="#/schedule" class="small">ตารางสอน</a></div><ul class="list">${(window.SC.itemsOn ? window.SC.itemsOn(today()) : []).map(i => `<li><div class="date-chip" style="width:64px"><b style="font-size:14px">${i.allDay ? 'ทั้งวัน' : i.start}</b><span>${i.allDay ? '' : i.end}</span></div><div class="grow"><div class="t">${i.href ? `<a href="${i.href}">${esc(i.title)}</a>` : esc(i.title)}</div><div class="s">${esc(i.sub || '')}</div></div></li>`).join('') || '<li class="muted-text small">วันนี้ไม่มีคาบสอนหรือกิจกรรม</li>'}</ul><div class="card-head" style="border-top:1px solid var(--line-soft)">${ic('calendar')}<h3>กำหนดการถัดไป</h3><a href="#/schedule?v=list" class="small">ทั้งหมด</a></div><ul class="list">${up.map(e => `<li><div class="date-chip"><b>${new Date(e.date).getDate()}</b><span>${TH_M[new Date(e.date).getMonth()]}</span></div><div class="grow"><div class="t"><a href="${e.href}">${esc(e.title)}</a></div><div class="s">${esc(e.sub)}</div></div>${e.kind === 'due' ? '<span class="badge b-warn">ส่งงาน</span>' : e.kind === 'act' ? '<span class="badge b-blue">กิจกรรม</span>' : ''}</li>`).join('') || '<li class="muted-text">ไม่มีกำหนดการ</li>'}</ul></section>
+    </div>
+    <div class="grid g4 stats mt">${[['/tools', 'sparkles', 'กิจกรรมในชั้นเรียน', 'Word Cloud, Poll, สุ่ม, จับเวลา'], ['/activities', 'ticket', 'ลงทะเบียนกิจกรรม', 'เปิดรับด้วย QR ตามช่วงเวลา'], ['/forms', 'form', 'แบบสำรวจและแบบทดสอบ', 'สร้างฟอร์ม ดูผล ส่งออก'], ['/reports', 'chart', 'รายงานและสถิติ', 'สัดส่วนเกรดและอัตราผ่าน']].map(([h, i, t, s]) => `<a class="card mini-tool" href="#${h}" style="text-decoration:none;color:inherit"><div class="ic" style="background:linear-gradient(135deg,var(--blue-400),var(--blue-600))">${ic(i)}</div><div><h3 style="font-size:15px">${t}</h3><p class="small muted-text">${s}</p></div></a>`).join('')}</div>`;
+    bindCards(v);
+  }, { nav: '/', crumbs: () => '<b>หน้าหลัก</b>' });
+
+  route('/courses', (v, p, q) => {
+    const f = q.st || 'เปิดสอน'; const st = (c) => c.status || 'เปิดสอน'; const n = (k) => D().courses.filter(c => k === 'all' || st(c) === k).length; const list = D().courses.filter(c => f === 'all' || st(c) === f);
+    v.innerHTML = pageHead({ eyebrow: 'Courses', title: 'รายวิชาของฉัน', sub: 'รายวิชาที่ได้รับมอบหมาย แยกตามสถานะรายวิชา', actions: `<button class="btn btn-primary" id="addCourse">${ic('plus')}เพิ่มรายวิชา</button>` }) + `<div class="flex mb"><div class="seg">${[['เปิดสอน', 'เปิดสอน'], ['ร่าง', 'ร่าง'], ['ปิดรายวิชา', 'ปิดแล้ว'], ['all', 'ทั้งหมด']].map(([k, t]) => `<a class="btn btn-sm ${f === k ? 'btn-primary' : 'btn-ghost'}" style="border:0" href="#/courses?st=${encodeURIComponent(k)}">${t} (${n(k)})</a>`).join('')}</div></div><div class="grid g3 cards-3">${list.map(courseCard).join('') || `<div class="card card-pad span2"><div class="empty">${ic('book')}<p>ไม่มีรายวิชาในสถานะนี้</p></div></div>`}</div>`;
+    bindCards(v);
+    $('#addCourse').onclick = () => window.SC.courseForm();
+  }, { nav: '/courses', crumbs: () => '<b>รายวิชาของฉัน</b>' });
+
+  route('/todo-legacy', (v) => {
+    const t = todoItems();
+    v.innerHTML = pageHead({ eyebrow: 'To-do', title: 'งานที่ต้องดำเนินการ', sub: 'รวมงานรอตรวจ คะแนนไม่ครบ และสื่อที่ยังไม่เผยแพร่จากทุกรายวิชา' }) + `<section class="card"><ul class="list">${t.map(x => `<li><div class="icon-chip">${ic('clipboard')}</div><div class="grow"><div class="t"><a href="${x.href}">${esc(x.title)}</a></div><div class="s">${esc(x.sub)}</div></div>${x.badge}<a class="btn btn-ghost btn-sm" href="${x.href}">เปิด</a></li>`).join('') || `<li><div class="empty grow">${ic('checkCircle')}<p>ไม่มีงานค้าง</p></div></li>`}</ul></section>`;
+  }, { nav: '/todo', crumbs: () => '<b>งานที่ต้องดำเนินการ</b>' });
+
+  route('/calendar', (v, p, q) => {
+    const base = q.m ? new Date(q.m + '-01T00:00') : new Date(); base.setDate(1);
+    const y = base.getFullYear(), m = base.getMonth(); const startDow = base.getDay(); const days = new Date(y, m + 1, 0).getDate();
+    const ev = {}; const all = [...upcoming(), ...activeAssign().map(a => ({ date: a.due, title: a.title, kind: 'due', href: `#/course/${a.courseId}/assignments` })), ...D().courses.flatMap(c => D().plan[c.id].map(pl => ({ date: pl.date, title: c.code + ' ' + pl.topic, kind: 'class', href: `#/course/${c.id}/plan` })))];
+    const seen = new Set(); for (const e of all) { const k = e.date + e.title; if (seen.has(k)) continue; seen.add(k); (ev[e.date] = ev[e.date] || []).push(e); }
+    const mk = (d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const prev = new Date(y, m - 1, 1), next = new Date(y, m + 1, 1); const ym = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    let cells = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'].map(d => `<div class="dow">${d}</div>`).join('');
+    for (let i = 0; i < startDow; i++) cells += '<div class="muted"></div>';
+    for (let d = 1; d <= days; d++) { const k = mk(d); cells += `<div class="${k === today() ? 'today' : ''}"><span class="d">${d}</span>${(ev[k] || []).slice(0, 3).map(e => `<a class="ev ${e.kind === 'due' ? 'due' : ''}" href="${e.href}" title="${esc(e.title)}">${esc(e.title)}</a>`).join('')}${(ev[k] || []).length > 3 ? `<span class="small muted-text">+${ev[k].length - 3}</span>` : ''}</div>`; }
+    v.innerHTML = pageHead({ eyebrow: 'Calendar', title: 'ปฏิทิน', sub: 'คาบเรียน กำหนดส่งงาน และกิจกรรม', actions: `<a class="btn btn-ghost" href="#/calendar?m=${ym(prev)}">${ic('arrowLeft')}</a><span class="btn btn-soft" style="cursor:default">${TH_MF[m]} ${y + 543}</span><a class="btn btn-ghost" href="#/calendar?m=${ym(next)}">${ic('arrowRight')}</a>` }) + `<section class="card" style="overflow:hidden"><div class="cal">${cells}</div></section><div class="row mt small muted-text"><span class="ev" style="display:inline-block">คาบเรียน/กิจกรรม</span><span class="ev due" style="display:inline-block">กำหนดส่งงาน</span></div>`;
+  }, { nav: '/schedule', crumbs: () => '<a href="#/schedule">ตารางสอนและปฏิทิน</a> / <b>รายเดือน</b>' });
+
+  route('/search', (v, p, q) => {
+    const s = (q.q || '').toLowerCase();
+    const cs = D().courses.filter(c => (c.code + c.name).toLowerCase().includes(s));
+    const st = D().students.filter(x => (x.id + x.name).toLowerCase().includes(s)).slice(0, 50);
+    v.innerHTML = pageHead({ title: `ผลการค้นหา “${esc(q.q)}”` }) + `<div class="grid g2"><section class="card"><div class="card-head"><h3>รายวิชา (${cs.length})</h3></div><ul class="list">${cs.map(c => `<li><a href="#/course/${c.id}">${esc(c.code)} ${esc(c.name)}</a></li>`).join('') || '<li class="muted-text">ไม่พบ</li>'}</ul></section><section class="card"><div class="card-head"><h3>นักศึกษา (${st.length})</h3></div><ul class="list">${st.map(x => { const cid = D().courses.find(c => D().enroll[c.id].includes(x.id))?.id; return `<li><span class="mono muted-text">${x.id}</span><a href="#/course/${cid}/student/${x.id}">${esc(x.name)}</a></li>`; }).join('') || '<li class="muted-text">ไม่พบ</li>'}</ul></section></div>`;
+  }, { crumbs: () => '<b>ค้นหา</b>' });
+
+  route('/settings-legacy', (v) => {
+    const u = me();
+    v.innerHTML = pageHead({ eyebrow: 'Settings', title: 'ตั้งค่า', sub: 'ตั้งค่าตามสิทธิ์ของผู้ใช้' }) + `<div class="grid g2">
+      <section class="card card-pad"><h3 class="mb">บัญชีผู้ใช้</h3><div class="field"><label>ชื่อ</label><input class="input" value="${esc(u.name)}" disabled></div><div class="field"><label>รหัสพนักงาน</label><input class="input" value="${esc(u.id)}" disabled></div><div class="field"><label>บทบาท</label><input class="input" value="${u.role === 'admin' ? 'ผู้ดูแลระบบ' : 'อาจารย์'}" disabled></div><button class="btn btn-ghost" id="chPin">${ic('lock')}เปลี่ยน PIN</button></section>
+      <section class="card card-pad"><h3 class="mb">การยืนยันตัวตนนักศึกษา</h3><div class="field"><label>โหมดการส่งงานและเช็กชื่อ</label><select class="input" ${u.role !== 'admin' ? 'disabled' : ''}><option>รหัสนักศึกษา + ยืนยันชื่อ (ใช้อยู่)</option><option disabled>OTP อีเมลมหาวิทยาลัย + PIN (รอการตั้งค่าอีเมล)</option></select><div class="help">โหมด OTP เปิดได้หลังยืนยันโดเมนอีเมลและการส่งจริงผ่านแล้ว</div></div><div class="note">การยืนยันด้วยชื่ออย่างเดียวมีระดับความน่าเชื่อถือต่ำกว่าการยืนยันผ่านอีเมลมหาวิทยาลัย</div></section>
+      ${u.role === 'admin' ? `<section class="card span2"><div class="card-head"><h3>บุคลากรและสิทธิ์รายวิชา</h3><button class="btn btn-soft btn-sm">${ic('plus')}เพิ่มบุคลากร</button></div><div class="table-wrap"><table class="tbl"><thead><tr><th>รหัส</th><th>ชื่อ</th><th>บทบาท</th><th>รายวิชาที่ได้รับมอบหมาย</th><th></th></tr></thead><tbody>${D().staff.map(s => `<tr><td class="mono">${s.id}</td><td>${esc(s.name)}</td><td>${s.role === 'admin' ? '<span class="badge b-blue">ผู้ดูแลระบบ</span>' : '<span class="badge b-grey">อาจารย์</span>'}</td><td>${s.courses.map(c => course(c).code).join(', ')}</td><td class="num"><button class="btn btn-ghost btn-sm">กู้คืนบัญชี</button></td></tr>`).join('')}</tbody></table></div></section>` : ''}
+      <section class="card card-pad span2"><div class="flex" style="justify-content:space-between;flex-wrap:wrap;gap:10px"><div><h3>ประวัติการเปลี่ยนแปลงคะแนน</h3><p class="muted-text small mt-s">ดูว่าใครแก้คะแนนของใคร เมื่อไร จากค่าเท่าไรเป็นเท่าไร</p></div><a class="btn btn-soft" href="#/settings/audit">${ic('clock')}เปิดประวัติคะแนน</a></div></section>
+      <section class="card card-pad span2"><h3>ข้อมูลตัวอย่าง</h3><p class="muted-text small mt-s">เว็บต้นแบบนี้เก็บข้อมูลไว้ในเบราว์เซอร์ (localStorage) กดปุ่มด้านล่างเพื่อล้างการเปลี่ยนแปลงและเริ่มจากข้อมูลตัวอย่างใหม่</p><button class="btn btn-danger mt-s" id="resetData">${ic('trash')}รีเซ็ตข้อมูลตัวอย่าง</button></section></div>`;
+    $('#resetData').onclick = async () => { if (await confirmBox('รีเซ็ตข้อมูล', 'ข้อมูลที่แก้ไขทั้งหมดในเบราว์เซอร์นี้จะถูกแทนด้วยข้อมูลตัวอย่าง ต้องการดำเนินการต่อหรือไม่', 'รีเซ็ต')) { window.resetDB(); toast('รีเซ็ตข้อมูลแล้ว'); render(); } };
+    $('#chPin').onclick = () => toast('ต้นแบบ: การเปลี่ยน PIN ต้องทำผ่าน Server', 'err');
+  }, { nav: '/settings', crumbs: () => '<b>ตั้งค่า</b>' });
+
+  /* expose */
+  window.SC = { ic, $, $$, esc, fmtDate, fmtTime, fmtDT, today, uid, nowLocal, toast, modal, confirmBox, qrSVG, qrModal, baseURL, download, toCSV, toXLS, exportRows, parseCSV,
+    D, student, course, sname, courseStudents, courseAssign, activeAssign, hashPin, todoItems, groupOf, gradeOf, courseResult, me, route, go, render, pageHead, bindCards, TH_M, TH_MF, save: () => window.saveDB() };
+  document.addEventListener('DOMContentLoaded', render);
+})();
