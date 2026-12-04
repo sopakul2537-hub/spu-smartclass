@@ -72,7 +72,7 @@
   }
 
   /* ---------- ส่งออกรายงานเกรด ---------- */
-  const GCOL = { A: '1F8A5B', 'B+': '2E9E6A', B: '1E4FA8', 'C+': '2563C9', C: '4C86E0', 'D+': 'B7791F', D: 'C9A961', F: 'C0392B' };
+  const GCOL = { A: '1F7A4D', 'B+': '2E9460', B: '4FA66A', 'C+': 'B59A2E', C: 'D08A2A', 'D+': 'D46A2C', D: 'C24E2C', F: 'B42318' };
   window.SC.reportExport = (kind, d) => {
     const pct = (n) => d.done ? (n / d.done * 100).toFixed(1) : '0.0'; const passR = d.done ? (d.pass / d.done * 100).toFixed(1) + '%' : '–';
     const scope = d.cids.map(id => { const c = course(id); return `${c.code} กลุ่ม ${c.section}`; }).join(', '); const term = course(d.cids[0])?.term || '';
