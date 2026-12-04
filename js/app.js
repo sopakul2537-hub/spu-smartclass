@@ -212,12 +212,15 @@
       $('#gsearch').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.value.trim()) go('/search?q=' + encodeURIComponent(e.target.value.trim())); });
     }
     $('#nav').innerHTML = NAV.map(([label, items]) => `<div class="nav-label">${label}</div>` + items.map(([h, i, t]) => `<a href="#${h}" class="${active === h ? 'active' : ''}">${ic(i)}<span>${t}</span></a>`).join('')).join('');
-    $('#crumbs').innerHTML = crumbs || '<b>SPU SmartClass</b>';
+    // แสดงเฉพาะเส้นทางระดับบน ไม่ซ้ำกับหัวข้อหน้าที่อยู่ด้านล่าง
+    const trail = (crumbs || '').replace(/<b>[\s\S]*?<\/b>\s*$/, '').replace(/(\s*(<span>\s*\/\s*<\/span>|\/))+\s*$/, '').trim();
+    $('#crumbs').innerHTML = trail;
     $('#view').innerHTML = '';
     document.body.classList.remove('nav-open');
   }
 
   function pageHead({ eyebrow = '', title, sub = '', actions = '', back = '' }) {
+    if (/^[A-Za-z][A-Za-z\s-]*$/.test(eyebrow)) eyebrow = ''; // ป้ายภาษาอังกฤษที่ซ้ำกับหัวข้อ
     return `<div class="page-head"><div>${eyebrow ? `<div class="eyebrow">${eyebrow}</div>` : ''}<div class="back-title">${back ? `<a class="back-btn" href="#${back}" aria-label="ย้อนกลับ">${ic('arrowLeft')}</a>` : ''}<h1>${title}</h1></div>${sub ? `<p>${sub}</p>` : ''}</div>${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
   }
 
