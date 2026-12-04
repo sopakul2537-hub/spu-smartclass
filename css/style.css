@@ -561,3 +561,14 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}
 .sidebar-foot{padding:12px 18px}
 @media(max-height:760px){.brand{padding:12px 18px 10px}.nav a{padding:5px 12px;font-size:14px}.nav-label{padding:8px 12px 2px;font-size:10.5px}.nav a .svg{width:18px;height:18px}.sidebar-foot{padding:10px 16px}}
 @media(max-height:640px){.nav a{padding:3px 12px;font-size:13.5px}.nav-label{padding:6px 12px 2px}}
+
+/* ปุ่มดำเนินการของหน้าอยู่ที่แถบด้านบน */
+.top-actions{display:flex;gap:8px;align-items:center;flex-wrap:nowrap}
+.top-actions:empty{display:none}
+.top-actions .btn{padding:7px 12px;font-size:13.5px;white-space:nowrap}
+.top-actions .course-ctx{display:flex;gap:8px;align-items:center}
+.top-actions .course-ctx select.input{width:auto;padding:7px 10px;font-size:13.5px}
+.topbar .crumbs{flex:0 1 auto;min-width:0}
+.content{padding-top:24px}
+@media(max-width:1180px){.topbar .search{width:200px}}
+@media(max-width:860px){.topbar{flex-wrap:wrap;height:auto;min-height:64px;padding-top:10px;padding-bottom:10px;row-gap:8px}.top-actions{order:5;width:100%;flex-wrap:wrap}.top-actions .btn{flex:1 1 auto;justify-content:center}}

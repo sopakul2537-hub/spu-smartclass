@@ -205,7 +205,7 @@
   function shell(active, crumbs) {
     const u = me();
     if (!$('#view')) {
-      $('#root').innerHTML = `<div class="app"><aside class="sidebar" id="sidebar"><div class="brand"><div class="brand-mark">SPU</div><div><div class="brand-name">SmartClass</div><div class="brand-sub">Sripatum University</div></div></div><nav class="nav" id="nav" aria-label="เมนูหลัก"></nav><div class="sidebar-foot"><div class="avatar">${esc(u.name.replace('อ.', '').trim()[0])}</div><div><div class="who">${esc(u.name)}</div><div class="role">${u.role === 'admin' ? 'ผู้ดูแลระบบ' : 'อาจารย์'} · ${esc(u.id)}</div></div><button id="logout" title="ออกจากระบบ" aria-label="ออกจากระบบ">${ic('logout')}</button></div></aside><div class="overlay" id="overlay"></div><div class="main"><header class="topbar"><button class="menu-btn" id="menuBtn" aria-label="เปิดเมนู">${ic('menu')}</button><div class="crumbs" id="crumbs"></div><div class="spacer"></div><label class="search">${ic('search')}<input id="gsearch" placeholder="ค้นหารายวิชาหรือนักศึกษา" aria-label="ค้นหา"></label><button class="theme-btn" id="themeBtn" title="สลับโหมดมืด/สว่าง" aria-label="สลับโหมดมืด/สว่าง"></button></header><main class="content" id="view"></main></div></div>`;
+      $('#root').innerHTML = `<div class="app"><aside class="sidebar" id="sidebar"><div class="brand"><div class="brand-mark">SPU</div><div><div class="brand-name">SmartClass</div><div class="brand-sub">Sripatum University</div></div></div><nav class="nav" id="nav" aria-label="เมนูหลัก"></nav><div class="sidebar-foot"><div class="avatar">${esc(u.name.replace('อ.', '').trim()[0])}</div><div><div class="who">${esc(u.name)}</div><div class="role">${u.role === 'admin' ? 'ผู้ดูแลระบบ' : 'อาจารย์'} · ${esc(u.id)}</div></div><button id="logout" title="ออกจากระบบ" aria-label="ออกจากระบบ">${ic('logout')}</button></div></aside><div class="overlay" id="overlay"></div><div class="main"><header class="topbar"><button class="menu-btn" id="menuBtn" aria-label="เปิดเมนู">${ic('menu')}</button><div class="crumbs" id="crumbs"></div><div class="spacer"></div><div class="top-actions" id="topActions"></div><label class="search">${ic('search')}<input id="gsearch" placeholder="ค้นหารายวิชาหรือนักศึกษา" aria-label="ค้นหา"></label><button class="theme-btn" id="themeBtn" title="สลับโหมดมืด/สว่าง" aria-label="สลับโหมดมืด/สว่าง"></button></header><main class="content" id="view"></main></div></div>`;
       $('#logout').onclick = () => { sessionStorage.removeItem(SESS); location.hash = '/'; render(); };
       $('#menuBtn').onclick = () => document.body.classList.toggle('nav-open');
       $('#overlay').onclick = () => document.body.classList.remove('nav-open');
@@ -215,11 +215,12 @@
     // หัวข้อหน้าอยู่ที่แถบด้านบนจุดเดียว: เส้นทางระดับบน / ชื่อหน้า
     const last = ((crumbs || '').match(/<b>([\s\S]*?)<\/b>\s*$/) || [])[1];
     const trail = (crumbs || '').replace(/<b>[\s\S]*?<\/b>\s*$/, '').replace(/(\s*(<span>\s*\/\s*<\/span>|\/))+\s*$/, '').trim();
-    $('#crumbs').dataset.trail = trail; setTitle(last || 'หน้าหลัก');
+    $('#crumbs').dataset.trail = trail; setTitle(last || 'หน้าหลัก'); $('#topActions').innerHTML = '';
     $('#view').innerHTML = '';
     document.body.classList.remove('nav-open');
   }
 
+  function setActions(html) { const el = document.getElementById('topActions'); if (el) el.innerHTML = html || ''; }
   function setTitle(title, back = '') {
     const cr = document.getElementById('crumbs'); if (!cr) return; const trail = cr.dataset.trail || '';
     cr.innerHTML = (back ? `<a class="back-btn top-back" href="#${back}" aria-label="ย้อนกลับ">${ic('arrowLeft')}</a>` : '') + (trail ? `<span class="trail">${trail}</span><span class="sep">/</span>` : '') + `<h1 class="top-title">${title}</h1>`;
@@ -227,9 +228,8 @@
   }
   function pageHead({ eyebrow = '', title, sub = '', actions = '', back = '' }) {
     if (/^[A-Za-z][A-Za-z\s-]*$/.test(eyebrow)) eyebrow = ''; // ป้ายภาษาอังกฤษที่ซ้ำกับหัวข้อ
-    setTitle(title, back);
-    if (!eyebrow && !sub && !actions) return '';
-    return `<div class="page-head"><div>${eyebrow ? `<div class="eyebrow">${eyebrow}</div>` : ''}${sub ? `<p>${sub}</p>` : ''}</div>${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
+    setTitle(title, back); setActions(actions);
+    return ''; // หัวข้ออยู่ที่แถบด้านบน ปุ่มดำเนินการอยู่มุมขวาของแถบ เนื้อหาเริ่มบนสุด
   }
 
   /* ---------- Login ---------- */
@@ -341,6 +341,6 @@
 
   /* expose */
   window.SC = { ic, $, $$, esc, fmtDate, fmtTime, fmtDT, today, uid, nowLocal, toast, modal, confirmBox, qrSVG, qrModal, baseURL, download, toCSV, toXLS, exportRows, parseCSV,
-    D, student, course, sname, courseStudents, courseAssign, activeAssign, hashPin, todoItems, groupOf, gradeOf, courseResult, me, route, go, render, pageHead, bindCards, setTitle, TH_M, TH_MF, save: () => window.saveDB() };
+    D, student, course, sname, courseStudents, courseAssign, activeAssign, hashPin, todoItems, groupOf, gradeOf, courseResult, me, route, go, render, pageHead, bindCards, setTitle, setActions, TH_M, TH_MF, save: () => window.saveDB() };
   document.addEventListener('DOMContentLoaded', render);
 })();

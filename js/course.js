@@ -12,8 +12,8 @@
   function courseHeader(c, tab) {
     const others = D().courses.filter(x => canAccess(x.id));
     window.SC.setTitle(`${esc(c.code)} ${esc(c.name)}`, '/courses');
-    return `<div class="page-head"><div><div class="eyebrow">${esc(c.code)} · กลุ่ม ${esc(c.section)} · ${esc(c.term)}</div><p>${esc(c.mode)} · ${esc(fmtDate(c.start))} – ${esc(fmtDate(c.end))}</p></div><div class="actions course-ctx"><select class="input" id="ctxSwitch" aria-label="เปลี่ยนรายวิชา">${others.map(x => `<option value="${x.id}" ${x.id === c.id ? 'selected' : ''}>${esc(x.code)} กลุ่ม ${esc(x.section)}</option>`).join('')}</select><button class="btn btn-primary" id="quickCheckin">${ic('qr')}เช็กชื่อ</button></div></div>
-    <nav class="tabs" aria-label="เมนูรายวิชา">${TABS.map(([k, i, t]) => `<a href="#/course/${c.id}/${k}" class="${tab === k ? 'active' : ''}">${ic(i)}${t}</a>`).join('')}</nav><div id="tabBody"></div>`;
+    window.SC.setActions(`<div class="course-ctx"><select class="input" id="ctxSwitch" aria-label="เปลี่ยนรายวิชา">${others.map(x => `<option value="${x.id}" ${x.id === c.id ? 'selected' : ''}>${esc(x.code)} กลุ่ม ${esc(x.section)}</option>`).join('')}</select><button class="btn btn-primary" id="quickCheckin">${ic('qr')}เช็กชื่อ</button></div>`);
+    return `    <nav class="tabs" aria-label="เมนูรายวิชา">${TABS.map(([k, i, t]) => `<a href="#/course/${c.id}/${k}" class="${tab === k ? 'active' : ''}">${ic(i)}${t}</a>`).join('')}</nav><div id="tabBody"></div>`;
   }
 
   function coursePage(v, { id, tab = 'overview' }, q) {
