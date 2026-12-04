@@ -865,3 +865,9 @@ table.tbl.score-tbl{table-layout:fixed;width:100%;min-width:900px}
   .score-tbl tr.grp-row td:nth-child(2){position:static}
   .score-tbl.by-grp tr:not(.grp-row) td:nth-child(2){padding-left:14px}
 }
+/* multi: total column centred + consistently shaded */
+table.tbl.multi-tbl .mt-total,table.tbl.multi-tbl th.mt-total{width:124px;text-align:center;padding-left:16px;padding-right:16px;background:var(--sky-100);border-left:1px solid var(--line)}
+table.tbl.multi-tbl tr.grp-row td.mt-total{background:var(--sky-100)}
+table.tbl.multi-tbl td.mt-total b,table.tbl.multi-tbl td.mt-total{font-variant-numeric:tabular-nums}
+[data-theme="dark"] table.tbl.multi-tbl .mt-total{background:rgba(255,255,255,.06)}
+table.tbl.multi-tbl th.mt-total{color:var(--ink);font-weight:700}
