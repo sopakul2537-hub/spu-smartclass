@@ -739,3 +739,20 @@ body{line-height:1.6}
 .l2-lead{margin-bottom:28px}
 .l2-hi{color:#C2186B}
 [data-theme="dark"] .l2-hi{color:#F27DB5}
+
+/* ตารางคะแนนหลายงาน */
+.mode-seg button{display:inline-flex;align-items:center;gap:6px}
+.mode-seg svg{width:15px;height:15px}
+.col-pick{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:0 22px 14px}
+.chip{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);padding:5px 12px;border-radius:999px;cursor:pointer;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip:hover{border-color:var(--blue-400)}
+.chip.on{background:var(--sky-100,#E6F0FC);border-color:var(--blue-400);color:var(--link-2);font-weight:500}
+.multi-tbl th.mt-col{min-width:120px;max-width:170px;white-space:normal;vertical-align:bottom}
+.mt-h{font-weight:600;color:var(--ink-2);letter-spacing:0;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mt-sub{font-size:12px;font-weight:400;color:var(--muted);letter-spacing:0;white-space:nowrap}
+.multi-tbl .score-input{width:72px}
+.multi-tbl .score-input.changed{border-color:var(--warn);background:var(--warn-bg)}
+.multi-tbl .mt-name{position:sticky;left:0;z-index:2;background:var(--surface);min-width:170px;box-shadow:2px 0 0 var(--line-soft)}
+.multi-tbl thead .mt-name{background:var(--sky-50);z-index:3}
+.multi-tbl .mt-total{background:var(--sky-50);min-width:90px}
+@media (max-width:640px){.multi-tbl .mt-id{display:none}.multi-tbl .mt-name{min-width:120px;max-width:140px;white-space:normal}.col-pick{padding:0 14px 12px}}

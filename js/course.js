@@ -186,6 +186,7 @@
   /* ---------------- Scores ---------------- */
   function scoresTab(b, c, q) {
     const as = courseAssign(c.id); if (!as.length) { b.innerHTML = `<div class="card empty">${ic('clipboard')}<p>ยังไม่มีงาน</p><a class="btn btn-primary mt-s" href="#/course/${c.id}/assignments">สร้างงาน</a></div>`; return; }
+    if (q.view === 'multi' || (!q.a && q.view !== 'one' && localStorage.getItem('spu-sc-scoreview') === 'multi')) return scoresMulti(b, c, as);
     let aid = as.find(a => a.id === q.a)?.id || as[0].id; let filter = 'all'; let term = ''; let pending = {};
     const draw = () => {
       const a = as.find(x => x.id === aid); const sc = D().scores[aid] = D().scores[aid] || {}; const sub = D().subs[aid] = D().subs[aid] || {}; const nt = D().notes[aid] = D().notes[aid] || {};
@@ -195,10 +196,11 @@
       const nPend = Object.keys(pending).length; const shown = (sid) => sid in pending ? pending[sid] : sc[sid];
       const filled = Object.values(sc).filter(v => v != null).length; const N = D().enroll[c.id].length;
       const badge = { sent: '<span class="badge b-ok"><i class="dot"></i>ส่งแล้ว</span>', none: '<span class="badge b-grey"><i class="dot"></i>ยังไม่ส่ง</span>', 'graded-nosub': '<span class="badge b-blue"><i class="dot"></i>ไม่พบงานส่ง · มีคะแนน</span>', graded: '<span class="badge b-ok">มีคะแนน</span>', na: '<span class="badge b-grey">–</span>' };
-      b.innerHTML = `<section class="card"><div class="toolbar"><select class="input" id="aSel" style="width:auto;max-width:300px">${as.map(x => `<option value="${x.id}" ${x.id === aid ? 'selected' : ''}>${esc(x.title)} (เต็ม ${x.max})</option>`).join('')}</select><div class="seg"><button data-f="all">ทั้งหมด</button><button data-f="pending">รอตรวจ</button><button data-f="missing">ยังไม่มีคะแนน</button><button data-f="nogroup">ยังไม่มีกลุ่ม</button></div><label class="search">${ic('search')}<input id="sq" placeholder="ค้นหา" value="${esc(term)}"></label><div class="grow"></div>${a.type === 'group' ? `<button class="btn btn-soft btn-sm" id="grp">${ic('users')}ให้คะแนนรายกลุ่ม</button>` : ''}<button class="btn btn-ghost btn-sm" id="paste">${ic('copy')}วางคะแนน</button><button class="btn btn-ghost btn-sm" id="imp">${ic('upload')}นำเข้าคะแนน</button><button class="btn btn-ghost btn-sm" id="exp">${ic('download')}ส่งออก</button></div>
+      b.innerHTML = `<section class="card"><div class="toolbar">${modeSeg('one')}<select class="input" id="aSel" style="width:auto;max-width:300px">${as.map(x => `<option value="${x.id}" ${x.id === aid ? 'selected' : ''}>${esc(x.title)} (เต็ม ${x.max})</option>`).join('')}</select><div class="seg"><button data-f="all">ทั้งหมด</button><button data-f="pending">รอตรวจ</button><button data-f="missing">ยังไม่มีคะแนน</button><button data-f="nogroup">ยังไม่มีกลุ่ม</button></div><label class="search">${ic('search')}<input id="sq" placeholder="ค้นหา" value="${esc(term)}"></label><div class="grow"></div>${a.type === 'group' ? `<button class="btn btn-soft btn-sm" id="grp">${ic('users')}ให้คะแนนรายกลุ่ม</button>` : ''}<button class="btn btn-ghost btn-sm" id="paste">${ic('copy')}วางคะแนน</button><button class="btn btn-ghost btn-sm" id="imp">${ic('upload')}นำเข้าคะแนน</button><button class="btn btn-ghost btn-sm" id="exp">${ic('download')}ส่งออก</button></div>
       <div class="toolbar small muted-text" style="gap:18px"><span>${a.type === 'group' ? 'งานกลุ่ม' : 'งานเดี่ยว'} · กำหนดส่ง ${fmtDate(a.due)}</span><span>มีคะแนน <b style="color:var(--ink)">${filled}/${N}</b></span><span>ส่งงาน <b style="color:var(--ink)">${a.submitMode === 'none' ? '–' : Object.keys(sub).length + '/' + N}</b></span><span class="grow"></span><span>ช่องว่าง = ยังไม่มีคะแนน · 0 = ได้ศูนย์คะแนน</span></div>
       <div class="table-wrap"><table class="tbl score-tbl"><thead><tr><th>รหัส</th><th>ชื่อ–นามสกุล</th><th>กลุ่ม</th><th>สถานะส่ง</th><th>ลิงก์งาน</th><th class="num">คะแนน</th><th>หมายเหตุ</th></tr></thead><tbody>${studs.map(s => `<tr><td class="mono">${s.id}</td><td>${esc(s.name)}</td><td class="muted-text">${esc(groupOf(c.id, s.id)?.name || '–')}</td><td>${badge[statusOf(s.id)]}</td><td>${sub[s.id]?.link ? `<a href="${esc(sub[s.id].link)}" target="_blank" rel="noopener">คลิก</a>` : '<span class="muted-text">–</span>'}</td><td class="num"><input class="input input-sm score-input mono" data-s="${s.id}" inputmode="decimal" value="${shown(s.id) ?? ''}" aria-label="คะแนน ${esc(s.name)}" ${s.id in pending ? 'style="border-color:var(--warn);background:var(--warn-bg)"' : ''}></td><td><input class="input input-sm" data-n="${s.id}" value="${esc(nt[s.id] || '')}" placeholder="–" style="min-width:140px"></td></tr>`).join('')}</tbody></table></div><div class="pager" style="position:sticky;bottom:0;z-index:4;background:var(--surface);border-top:1px solid var(--line-soft);border-radius:0 0 var(--radius) var(--radius)"><span class="info">${nPend ? `<b style="color:var(--warn)">มีคะแนนที่แก้ไขแต่ยังไม่บันทึก ${nPend} รายการ</b>` : 'แก้คะแนนในช่อง แล้วกด “ตรวจสอบและบันทึกคะแนน” · หมายเหตุบันทึกอัตโนมัติ'}</span>${nPend ? '<button class="btn btn-ghost btn-sm" id="discard" style="min-width:auto">ยกเลิกการแก้ไข</button>' : ''}<button class="btn btn-primary btn-sm" id="review" style="min-width:auto" ${nPend ? '' : 'disabled'}>${ic('check')}ตรวจสอบและบันทึกคะแนน</button></div></section>`;
-      $$('.seg button', b).forEach(x => { x.classList.toggle('on', x.dataset.f === filter); x.onclick = () => { filter = x.dataset.f; draw(); }; });
+      $$('.seg button[data-f]', b).forEach(x => { x.classList.toggle('on', x.dataset.f === filter); x.onclick = () => { filter = x.dataset.f; draw(); }; });
+      bindModeSeg(b, c, () => Object.keys(pending).length);
       $('#aSel', b).onchange = (e) => { if (Object.keys(pending).length && !window.confirm('มีคะแนนที่ยังไม่บันทึก ต้องการทิ้งการแก้ไขหรือไม่')) { e.target.value = aid; return; } pending = {}; aid = e.target.value; history.replaceState(null, '', `#/course/${c.id}/scores?a=${aid}`); draw(); };
       $('#sq', b).oninput = (e) => { term = e.target.value.toLowerCase(); const pos = e.target.selectionStart; draw(); const i = $('#sq', b); i.focus(); i.setSelectionRange(pos, pos); };
       $$('[data-s]', b).forEach(inp => {
@@ -212,6 +214,70 @@
       if ($('#discard', b)) $('#discard', b).onclick = () => { pending = {}; draw(); };
       $('#review', b).onclick = () => reviewScores(c, a, sc, pending, 'บันทึกในตาราง', () => { pending = {}; draw(); });
       if ($('#grp', b)) $('#grp', b).onclick = () => groupScore(c, a, draw);
+    };
+    draw();
+  }
+
+  const modeSeg = (m) => `<div class="seg mode-seg" role="group" aria-label="รูปแบบการแสดงคะแนน"><button type="button" data-mode="one" class="${m === 'one' ? 'on' : ''}">${ic('clipboard')}งานเดียว</button><button type="button" data-mode="multi" class="${m === 'multi' ? 'on' : ''}">${ic('viewGrid')}หลายงาน</button></div>`;
+  function bindModeSeg(b, c, dirty) {
+    $$('[data-mode]', b).forEach(x => x.onclick = () => {
+      if (x.classList.contains('on')) return;
+      if (dirty() && !window.confirm('มีคะแนนที่ยังไม่บันทึก ต้องการทิ้งการแก้ไขหรือไม่')) return;
+      localStorage.setItem('spu-sc-scoreview', x.dataset.mode); location.hash = `/course/${c.id}/scores?view=${x.dataset.mode}`;
+    });
+  }
+  function scoresMulti(b, c, as) {
+    const KEY = 'spu-sc-scorecols-' + c.id;
+    let sel; try { sel = JSON.parse(localStorage.getItem(KEY)); } catch (e) { sel = null; }
+    sel = (Array.isArray(sel) ? sel : as.map(a => a.id)).filter(id => as.some(a => a.id === id)); if (!sel.length) sel = as.map(a => a.id);
+    let term = '', filter = 'all', pending = {};
+    const key = (aid, sid) => aid + '|' + sid;
+    const cur = (aid, sid) => { const k = key(aid, sid); return k in pending ? pending[k] : (D().scores[aid] || {})[sid]; };
+    const draw = () => {
+      const cols = as.filter(a => sel.includes(a.id)); const N = D().enroll[c.id].length;
+      let studs = courseStudents(c.id).filter(s => (s.id + s.name).toLowerCase().includes(term));
+      if (filter === 'missing') studs = studs.filter(s => cols.some(a => cur(a.id, s.id) == null));
+      const maxSum = cols.reduce((t, a) => t + (+a.max || 0), 0); const nPend = Object.keys(pending).length;
+      const filled = (a) => courseStudents(c.id).filter(s => cur(a.id, s.id) != null).length;
+      b.innerHTML = `<section class="card"><div class="toolbar">${modeSeg('multi')}<div class="seg"><button data-f="all">ทั้งหมด</button><button data-f="missing">ยังไม่มีคะแนนบางงาน</button></div><label class="search">${ic('search')}<input id="mq" placeholder="ค้นหารหัสหรือชื่อ" value="${esc(term)}"></label><span class="grow"></span><button class="btn btn-ghost btn-sm" id="mExp">${ic('download')}ส่งออก</button></div>
+        <div class="col-pick"><span class="small muted-text">แสดงงาน:</span><button type="button" class="chip ${sel.length === as.length ? 'on' : ''}" data-all>ทุกงาน (${as.length})</button>${as.map(a => `<button type="button" class="chip ${sel.includes(a.id) ? 'on' : ''}" data-col="${a.id}" aria-pressed="${sel.includes(a.id)}">${esc(a.title)}</button>`).join('')}</div>
+        <div class="table-wrap"><table class="tbl multi-tbl"><thead><tr><th class="mt-id">รหัส</th><th class="mt-name">ชื่อ–นามสกุล</th>${cols.map(a => `<th class="num mt-col" title="${esc(a.title)}"><div class="mt-h">${esc(a.title)}</div><div class="mt-sub">เต็ม ${a.max} · มีคะแนน ${filled(a)}/${N}</div></th>`).join('')}<th class="num mt-total">รวม<div class="mt-sub">เต็ม ${maxSum}</div></th></tr></thead>
+        <tbody>${studs.map(s => { const tot = cols.reduce((t, a) => t + (+cur(a.id, s.id) || 0), 0); const miss = cols.filter(a => cur(a.id, s.id) == null).length;
+          return `<tr><td class="mono mt-id">${s.id}</td><td class="mt-name">${esc(s.name)}</td>${cols.map(a => { const v = cur(a.id, s.id); const ch = key(a.id, s.id) in pending; return `<td class="num"><input class="input input-sm score-input mono ${ch ? 'changed' : ''}" data-a="${a.id}" data-s="${s.id}" inputmode="decimal" value="${v ?? ''}" placeholder="–" aria-label="${esc(s.name)} ${esc(a.title)}"></td>`; }).join('')}<td class="num mt-total"><b>${Math.round(tot * 100) / 100}</b>${miss ? `<div class="mt-sub">ขาด ${miss} งาน</div>` : ''}</td></tr>`; }).join('') || `<tr><td colspan="${cols.length + 3}"><div class="empty"><p>ไม่พบนักศึกษา</p></div></td></tr>`}</tbody></table></div>
+        <div class="pager" style="position:sticky;bottom:0;z-index:4;background:var(--surface);border-top:1px solid var(--line-soft);border-radius:0 0 var(--radius) var(--radius)"><span class="info">${nPend ? `<b style="color:var(--warn)">มีคะแนนที่แก้ไขแต่ยังไม่บันทึก ${nPend} รายการ</b>` : 'แก้คะแนนในช่องได้ทุกงาน กด Enter หรือ Tab เพื่อไปช่องถัดไป แล้วกดบันทึก'}</span><span class="grow"></span>${nPend ? '<button class="btn btn-ghost btn-sm" id="mDiscard">ยกเลิกการแก้ไข</button>' : ''}<button class="btn btn-primary btn-sm" id="mSave" ${nPend ? '' : 'disabled'}>${ic('check')}ตรวจสอบและบันทึกคะแนน</button></div></section>`;
+      $$('.seg button[data-f]', b).forEach(x => { x.classList.toggle('on', x.dataset.f === filter); x.onclick = () => { filter = x.dataset.f; draw(); }; });
+      bindModeSeg(b, c, () => Object.keys(pending).length);
+      const keep = () => localStorage.setItem(KEY, JSON.stringify(sel));
+      $('[data-all]', b).onclick = () => { sel = sel.length === as.length ? [as[0].id] : as.map(a => a.id); keep(); draw(); };
+      $$('[data-col]', b).forEach(x => x.onclick = () => { const id = x.dataset.col; if (sel.includes(id)) { if (sel.length === 1) { toast('ต้องเลือกอย่างน้อย 1 งาน', 'err'); return; } sel = sel.filter(v => v !== id); } else sel = as.filter(a => a.id === id || sel.includes(a.id)).map(a => a.id); keep(); draw(); });
+      $('#mq', b).oninput = (e) => { term = e.target.value.toLowerCase(); const pos = e.target.selectionStart; draw(); const i = $('#mq', b); i.focus(); i.setSelectionRange(pos, pos); };
+      const inputs = $$('[data-a]', b); const nc = cols.length;
+      inputs.forEach((inp, idx) => {
+        inp.onchange = () => { const a = as.find(x => x.id === inp.dataset.a), sid = inp.dataset.s, v = inp.value.trim(); let n = null;
+          if (v !== '') { n = Number(v); if (isNaN(n) || n < 0 || n > a.max) { toast(`คะแนน "${a.title}" ต้องอยู่ระหว่าง 0–${a.max}`, 'err'); inp.value = cur(a.id, sid) ?? ''; return; } }
+          const k = key(a.id, sid); if (((D().scores[a.id] || {})[sid] ?? null) === n) delete pending[k]; else pending[k] = n;
+          inp.classList.toggle('changed', k in pending);
+          const info = $('.pager .info', b); const np = Object.keys(pending).length; if (info) info.innerHTML = np ? `<b style="color:var(--warn)">มีคะแนนที่แก้ไขแต่ยังไม่บันทึก ${np} รายการ</b>` : 'แก้คะแนนในช่องได้ทุกงาน';
+          $('#mSave', b).disabled = !np;
+          const tr = inp.closest('tr'); const tot = cols.reduce((t, a2) => t + (+cur(a2.id, sid) || 0), 0); const tb = tr.querySelector('.mt-total b'); if (tb) tb.textContent = Math.round(tot * 100) / 100; };
+        inp.onkeydown = (e) => { let t = null;
+          if (e.key === 'Enter' || e.key === 'ArrowDown') t = inputs[idx + nc]; else if (e.key === 'ArrowUp') t = inputs[idx - nc];
+          else if (e.key === 'ArrowRight' && inp.selectionStart === inp.value.length) t = inputs[idx + 1]; else if (e.key === 'ArrowLeft' && inp.selectionStart === 0) t = inputs[idx - 1];
+          if (t) { e.preventDefault(); t.focus(); t.select(); } };
+      });
+      if ($('#mDiscard', b)) $('#mDiscard', b).onclick = () => { pending = {}; draw(); };
+      $('#mSave', b).onclick = () => {
+        const rows = Object.entries(pending).map(([k, v]) => { const [aid, sid] = k.split('|'); return { a: as.find(x => x.id === aid), sid, old: (D().scores[aid] || {})[sid] ?? null, v }; });
+        const fmt = (x) => x == null ? '<span class="muted-text">ว่าง</span>' : x;
+        modal({ title: 'ตรวจสอบก่อนบันทึกคะแนน', wide: true, body: `<div class="note mb">จะบันทึก ${rows.length} รายการ จาก ${new Set(rows.map(r => r.a.id)).size} งาน ระบบเก็บประวัติการเปลี่ยนแปลงทุกรายการ</div><div class="table-wrap" style="max-height:320px"><table class="tbl"><thead><tr><th>งาน</th><th>รหัส</th><th>ชื่อ–นามสกุล</th><th class="num">เดิม</th><th class="num">ใหม่</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.a.title)}</td><td class="mono">${r.sid}</td><td>${esc(sname(r.sid))}</td><td class="num">${fmt(r.old)}</td><td class="num"><b>${fmt(r.v)}</b></td></tr>`).join('')}</tbody></table></div><div class="field mt"><label for="why">เหตุผล (ไม่บังคับ)</label><input class="input" id="why" placeholder="เช่น ตรวจงานครบแล้ว"></div>`,
+          foot: `<button class="btn btn-ghost" data-close>กลับไปแก้ไข</button><button class="btn btn-primary" id="ok">${ic('check')}ยืนยันบันทึก ${rows.length} รายการ</button>`,
+          onMount: (el, close) => $('#ok', el).onclick = () => { const why = $('#why', el).value.trim();
+            for (const r of rows) { const sc = D().scores[r.a.id] = D().scores[r.a.id] || {}; sc[r.sid] = r.v; logScore(c.id, r.a.id, r.sid, r.old, r.v, 'ตารางคะแนนหลายงาน', why); }
+            save(); close(); toast(`บันทึกคะแนน ${rows.length} รายการแล้ว`); pending = {}; draw(); } });
+      };
+      $('#mExp', b).onclick = () => modal({ title: 'ส่งออกคะแนนหลายงาน', body: `<p>ส่งออกคะแนนของงานที่แสดงอยู่ ${cols.length} งาน (รหัสนักศึกษาเก็บเป็นข้อความ)</p>`, foot: `<button class="btn btn-ghost" data-k="csv">CSV</button><button class="btn btn-primary" data-k="xls">Excel</button>`,
+        onMount: (el, close) => $$('[data-k]', el).forEach(x => x.onclick = () => { const all = courseStudents(c.id);
+          exportRows(`${c.code}-คะแนนหลายงาน`, [['รหัส', 'ชื่อ-นามสกุล', ...cols.map(a => `${a.title} (${a.max})`), `รวม (${maxSum})`], ...all.map(s => [s.id, s.name, ...cols.map(a => cur(a.id, s.id) ?? ''), cols.reduce((t, a) => t + (+cur(a.id, s.id) || 0), 0)])], x.dataset.k); close(); }) });
     };
     draw();
   }
