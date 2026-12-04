@@ -722,3 +722,20 @@ body{line-height:1.6}
 .has-logo .l2-div{display:block}
 .l2-sub{text-transform:none;letter-spacing:.02em;font-size:13px}
 [data-theme="dark"] .l2-mbrand .l2-logo{filter:invert(1) hue-rotate(180deg)}
+
+/* ปรับตามคำวิจารณ์งานออกแบบ */
+.l2-hero h1{margin-top:0}
+.l2-hero h1 span{background:linear-gradient(90deg,#A8CCFF 0%,#E8F1FF 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.l2-hero h1::before{content:"";display:block;width:48px;height:4px;border-radius:4px;margin-bottom:22px;background:#E6007E}
+.l2-qr{transform:rotate(-1deg)}
+.l2-chart{transform:rotate(1deg)}
+.l2-bars span:nth-child(3){background:linear-gradient(180deg,#F0479A,#B3125F)}
+.l2-feat{border-top-color:rgba(255,255,255,.08)}
+.l2-feat svg{background:rgba(255,255,255,.06)}
+.l2-help{justify-content:center;text-align:center;font-size:13px;margin-top:12px}
+.l2-help svg{display:none}
+.l2-or{margin:30px 0 10px}
+.l2-form .proto-note{margin-top:20px;padding:8px 12px;font-size:12.5px;line-height:1.5}
+.l2-lead{margin-bottom:28px}
+.l2-hi{color:#C2186B}
+[data-theme="dark"] .l2-hi{color:#F27DB5}

@@ -241,8 +241,7 @@
       <div class="l2-grid"></div><div class="l2-glow"></div>
       <div class="l2-brand"><img class="l2-logo" src="img/spu-logo-white.png" alt="มหาวิทยาลัยศรีปทุม"><div class="brand-mark l2-fallback">SPU</div><span class="l2-div"></span><div><div class="brand-name">SmartClass</div><div class="brand-sub l2-sub">ระบบห้องเรียนอัจฉริยะ</div></div></div>
       <div class="l2-hero">
-        <div class="l2-kicker"><i></i>ระบบห้องเรียนสำหรับอาจารย์</div>
-        <h1>สอนได้เต็มที่<br><span>ระบบจัดการส่วนที่เหลือ</span></h1>
+                <h1>สอนได้เต็มที่<br><span>ระบบจัดการส่วนที่เหลือ</span></h1>
         <p>เช็กชื่อด้วย QR รับงาน ให้คะแนน และสรุปผลการเรียน รวมไว้ในที่เดียว</p>
       </div>
       <div class="l2-stage">
@@ -262,7 +261,7 @@
         <div class="field"><label for="pin">PIN 6 หลัก</label><div class="l2-input">${ic('lock')}<input class="input pin-input" id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="••••••"><button type="button" class="l2-eye" id="pinEye" aria-label="แสดง PIN" aria-pressed="false">${ic('eye')}</button></div>
           <div class="error-text" id="loginErr" role="alert"></div></div>
         <button class="btn btn-primary btn-lg l2-submit">เข้าสู่ระบบ ${ic('arrowRight')}</button>
-        <p class="l2-help">${ic('info')}<span>เข้าครั้งแรกด้วย PIN ที่ได้รับจากผู้ดูแลระบบ แล้วระบบจะให้ตั้ง PIN ใหม่ ลืม PIN ติดต่อผู้ดูแลระบบ</span></p>
+        <p class="l2-help">${ic('info')}<span>เข้าครั้งแรกระบบจะให้ตั้ง PIN ใหม่ · ลืม PIN ติดต่อผู้ดูแลระบบ</span></p>
         <div class="l2-or"><span>สำหรับนักศึกษา</span></div>
         <p class="l2-student">ไม่ต้องเข้าสู่ระบบ สแกน QR จากอาจารย์เพื่อเช็กชื่อหรือส่งงาน หรือดูคะแนนของตัวเองที่ <a href="#/me">พอร์ทัลนักศึกษา</a></p>
       </form>
