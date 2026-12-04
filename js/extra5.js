@@ -123,7 +123,7 @@
     const root = document.getElementById('root');
     if (document.getElementById('loginForm')) {
       guardLogin();
-      const box = document.querySelector('.login-form .box'); if (box && !box.querySelector('.proto-note')) box.insertAdjacentHTML('beforeend', PROTO_LOCAL);
+      const box = document.querySelector('#loginForm'); if (box && !box.querySelector('.proto-note')) box.insertAdjacentHTML('beforeend', PROTO_LOCAL);
       return;
     }
     if (!document.getElementById('view')) { // หน้าสาธารณะ (นักศึกษา)

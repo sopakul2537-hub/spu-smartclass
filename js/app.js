@@ -234,12 +234,42 @@
 
   /* ---------- Login ---------- */
   function renderLogin() {
-    $('#root').innerHTML = `<div class="login"><section class="login-art"><div class="brand"><div class="brand-mark">SPU</div><div><div class="brand-name" style="color:#fff">SmartClass</div><div class="brand-sub">Sripatum University</div></div></div><h1>ห้องเรียนอัจฉริยะ<br><em>สำหรับการสอนยุคใหม่</em></h1><p>จัดการรายวิชา เช็กชื่อ รับงานผ่าน QR ให้คะแนน และสรุปผลการเรียน ครบในที่เดียว</p><div class="feat"><span>${ic('qr')}ส่งงานผ่าน QR</span><span>${ic('chart')}รายงานเกรดทันที</span><span>${ic('sparkles')}เครื่องมือในชั้นเรียน</span></div></section>
-    <section class="login-form"><form class="box" id="loginForm" novalidate><div class="eyebrow" style="font-size:12px;letter-spacing:.16em;color:var(--blue-500);font-weight:600">STAFF SIGN IN</div><h2>เข้าสู่ระบบบุคลากร</h2><p class="muted-text mb">ใช้รหัสพนักงานและ PIN 6 หลัก</p>
-    <div class="field"><label for="sid">รหัสพนักงาน</label><input class="input" id="sid" autocomplete="username" value="6950175"></div>
-    <div class="field"><label for="pin">PIN 6 หลัก</label><input class="input pin-input" id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="••••••"><div class="help">ใช้ PIN ที่ได้รับจากผู้ดูแลระบบ เข้าครั้งแรกระบบจะให้ตั้ง PIN ใหม่</div><div class="error-text" id="loginErr" role="alert"></div></div>
-    <button class="btn btn-primary btn-lg" style="width:100%">เข้าสู่ระบบ ${ic('arrowRight')}</button>
-    <p class="small muted-text mt" style="text-align:center">นักศึกษาไม่ต้องเข้าสู่ระบบ ใช้ QR จากอาจารย์เพื่อเช็กชื่อหรือส่งงาน</p></form></section></div>`;
+    const hr = new Date().getHours(); const greet = hr < 12 ? 'สวัสดีตอนเช้า' : hr < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น';
+    const qrCells = Array.from({ length: 49 }, (_, i) => { const x = i % 7, y = (i / 7) | 0; const f = (x < 2 && y < 2) || (x > 4 && y < 2) || (x < 2 && y > 4); return `<i class="${f || ((i * 7 + 3) % 5 < 2) ? 'on' : ''}"></i>`; }).join('');
+    $('#root').innerHTML = `<div class="login2">
+    <section class="l2-art" aria-hidden="true">
+      <div class="l2-grid"></div><div class="l2-glow"></div>
+      <div class="l2-brand"><div class="brand-mark">SPU</div><div><div class="brand-name">SmartClass</div><div class="brand-sub">Sripatum University</div></div></div>
+      <div class="l2-hero">
+        <div class="l2-kicker"><i></i>ระบบห้องเรียนสำหรับอาจารย์</div>
+        <h1>สอนได้เต็มที่<br><span>ระบบจัดการส่วนที่เหลือ</span></h1>
+        <p>เช็กชื่อด้วย QR รับงาน ให้คะแนน และสรุปผลการเรียน รวมไว้ในที่เดียว</p>
+      </div>
+      <div class="l2-stage">
+        <div class="l2-card l2-qr"><div class="l2-qrbox">${qrCells}</div><div><div class="l2-t">เช็กชื่อ สัปดาห์ที่ 5</div><div class="l2-s">BUS101 · เปิดรับอีก 12 นาที</div><div class="l2-meter"><i style="width:90%"></i></div><div class="l2-s"><b>38</b> / 42 คน</div></div></div>
+        <div class="l2-card l2-chart"><div class="l2-t">การกระจายเกรด</div><div class="l2-bars">${[38, 62, 88, 70, 46, 24, 12].map((h, i) => `<span style="height:${h}%"><em>${['A', 'B+', 'B', 'C+', 'C', 'D+', 'D'][i]}</em></span>`).join('')}</div></div>
+        <div class="l2-card l2-toast">${ic('checkCircle')}<div><div class="l2-t">ส่งงานแล้ว 39 จาก 42 คน</div><div class="l2-s">ใบงานที่ 1 · ตรวจครบแล้ว 31 งาน</div></div></div>
+      </div>
+      <ul class="l2-feat"><li>${ic('qr')}<span><b>QR ในคาบเรียน</b>เช็กชื่อและรับงานจากมือถือ</span></li><li>${ic('chart')}<span><b>คะแนนและเกรด</b>คำนวณและส่งออกได้ทันที</span></li><li>${ic('sparkles')}<span><b>เครื่องมือในชั้นเรียน</b>โพล วงล้อ เกม และอื่นๆ</span></li></ul>
+    </section>
+    <section class="l2-side">
+      <div class="l2-mbrand"><div class="brand-mark">SPU</div><div><div class="brand-name">SmartClass</div><div class="brand-sub">Sripatum University</div></div></div>
+      <form class="l2-form" id="loginForm" novalidate>
+        <div class="l2-hi">${greet}</div>
+        <h2>เข้าสู่ระบบบุคลากร</h2>
+        <p class="l2-lead">ใช้รหัสพนักงานและ PIN 6 หลักของคุณ</p>
+        <div class="field"><label for="sid">รหัสพนักงาน</label><div class="l2-input">${ic('user')}<input class="input" id="sid" autocomplete="username" inputmode="text" value="6950175" spellcheck="false"></div></div>
+        <div class="field"><label for="pin">PIN 6 หลัก</label><div class="l2-input">${ic('lock')}<input class="input pin-input" id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="••••••"><button type="button" class="l2-eye" id="pinEye" aria-label="แสดง PIN" aria-pressed="false">${ic('eye')}</button></div>
+          <div class="error-text" id="loginErr" role="alert"></div></div>
+        <button class="btn btn-primary btn-lg l2-submit">เข้าสู่ระบบ ${ic('arrowRight')}</button>
+        <p class="l2-help">${ic('info')}<span>เข้าครั้งแรกด้วย PIN ที่ได้รับจากผู้ดูแลระบบ แล้วระบบจะให้ตั้ง PIN ใหม่ ลืม PIN ติดต่อผู้ดูแลระบบ</span></p>
+        <div class="l2-or"><span>สำหรับนักศึกษา</span></div>
+        <p class="l2-student">ไม่ต้องเข้าสู่ระบบ สแกน QR จากอาจารย์เพื่อเช็กชื่อหรือส่งงาน หรือดูคะแนนของตัวเองที่ <a href="#/me">พอร์ทัลนักศึกษา</a></p>
+      </form>
+      <footer class="l2-foot">© มหาวิทยาลัยศรีปทุม · SPU SmartClass</footer>
+    </section></div>`;
+    $('#pinEye').onclick = () => { const i = $('#pin'); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; $('#pinEye').setAttribute('aria-pressed', String(show)); $('#pinEye').setAttribute('aria-label', show ? 'ซ่อน PIN' : 'แสดง PIN'); i.focus(); };
+    setTimeout(() => { const i = $('#pin'); if (i && document.activeElement === document.body) i.focus(); }, 50);
     $('#loginForm').onsubmit = (e) => {
       e.preventDefault();
       const id = $('#sid').value.trim().toUpperCase(); const pin = $('#pin').value.trim();
