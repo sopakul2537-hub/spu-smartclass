@@ -1017,3 +1017,11 @@ table.tbl.multi-tbl th.mt-total{color:var(--ink);font-weight:700}
 .ex-reveal>div{padding:10px 12px;border-radius:10px;border-left:4px solid var(--ok);background:var(--sky-50);font-size:14px;line-height:1.6}
 .ex-reveal>div.bad{border-left-color:var(--bad)}
 @media(max-width:640px){.ex-tabs{grid-template-columns:1fr}.ex-item{flex-wrap:wrap}.ex-item .b{flex-basis:calc(100% - 40px)}}
+
+.ex-calc{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:14px;align-items:end}
+.ex-calc .field{margin-bottom:0}
+.ex-res{background:var(--surface);border:1.5px dashed var(--blue-400);border-radius:12px;padding:10px 14px;min-height:64px;display:flex;flex-direction:column;justify-content:center;gap:2px;line-height:1.5}
+.ex-res .big{font-size:18px;font-weight:700;color:var(--link-2)}
+.ex-eq{margin:10px 0 14px;font-size:14px;font-weight:500;gap:8px}
+input[readonly][data-pt]{background:var(--sky-50);color:var(--muted)}
+@media(max-width:640px){.ex-calc{grid-template-columns:1fr 1fr}.ex-res{grid-column:1/-1}}
