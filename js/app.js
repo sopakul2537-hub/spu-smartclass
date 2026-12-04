@@ -239,7 +239,7 @@
     $('#root').innerHTML = `<div class="login2">
     <section class="l2-art" aria-hidden="true">
       <div class="l2-grid"></div><div class="l2-glow"></div>
-      <div class="l2-brand"><div class="brand-mark">SPU</div><div><div class="brand-name">SmartClass</div><div class="brand-sub">Sripatum University</div></div></div>
+      <div class="l2-brand"><img class="l2-logo" src="img/spu-logo-white.png" alt="มหาวิทยาลัยศรีปทุม"><div class="brand-mark l2-fallback">SPU</div><span class="l2-div"></span><div><div class="brand-name">SmartClass</div><div class="brand-sub l2-sub">ระบบห้องเรียนอัจฉริยะ</div></div></div>
       <div class="l2-hero">
         <div class="l2-kicker"><i></i>ระบบห้องเรียนสำหรับอาจารย์</div>
         <h1>สอนได้เต็มที่<br><span>ระบบจัดการส่วนที่เหลือ</span></h1>
@@ -253,7 +253,7 @@
       <ul class="l2-feat"><li>${ic('qr')}<span><b>QR ในคาบเรียน</b>เช็กชื่อและรับงานจากมือถือ</span></li><li>${ic('chart')}<span><b>คะแนนและเกรด</b>คำนวณและส่งออกได้ทันที</span></li><li>${ic('sparkles')}<span><b>เครื่องมือในชั้นเรียน</b>โพล วงล้อ เกม และอื่นๆ</span></li></ul>
     </section>
     <section class="l2-side">
-      <div class="l2-mbrand"><div class="brand-mark">SPU</div><div><div class="brand-name">SmartClass</div><div class="brand-sub">Sripatum University</div></div></div>
+      <div class="l2-mbrand"><img class="l2-logo" src="img/spu-logo.png" alt="มหาวิทยาลัยศรีปทุม"><div class="brand-mark l2-fallback">SPU</div><span class="l2-div"></span><div><div class="brand-name">SmartClass</div><div class="brand-sub l2-sub">ระบบห้องเรียนอัจฉริยะ</div></div></div>
       <form class="l2-form" id="loginForm" novalidate>
         <div class="l2-hi">${greet}</div>
         <h2>เข้าสู่ระบบบุคลากร</h2>
@@ -268,6 +268,7 @@
       </form>
       <footer class="l2-foot">© มหาวิทยาลัยศรีปทุม · SPU SmartClass</footer>
     </section></div>`;
+    $$('.l2-logo').forEach(img => { const ok = () => img.parentElement.classList.add('has-logo'); if (img.complete && img.naturalWidth) ok(); else img.addEventListener('load', ok); });
     $('#pinEye').onclick = () => { const i = $('#pin'); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; $('#pinEye').setAttribute('aria-pressed', String(show)); $('#pinEye').setAttribute('aria-label', show ? 'ซ่อน PIN' : 'แสดง PIN'); i.focus(); };
     setTimeout(() => { const i = $('#pin'); if (i && document.activeElement === document.body) i.focus(); }, 50);
     $('#loginForm').onsubmit = (e) => {

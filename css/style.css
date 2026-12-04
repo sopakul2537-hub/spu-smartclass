@@ -711,3 +711,14 @@ body{line-height:1.6}
 }
 .l2-mbrand .brand-name{color:var(--ink)}
 .l2-mbrand .brand-sub{color:var(--link)}
+
+/* โลโก้มหาวิทยาลัยบนหน้าเข้าสู่ระบบ */
+.l2-logo{height:56px;width:auto;max-width:220px;object-fit:contain;display:none}
+.l2-mbrand .l2-logo{height:44px}
+.has-logo .l2-logo{display:block}
+.has-logo .l2-fallback{display:none}
+.l2-div{display:none;width:1px;height:36px;background:rgba(255,255,255,.22);margin:0 4px}
+.l2-mbrand .l2-div{background:var(--line)}
+.has-logo .l2-div{display:block}
+.l2-sub{text-transform:none;letter-spacing:.02em;font-size:13px}
+[data-theme="dark"] .l2-mbrand .l2-logo{filter:invert(1) hue-rotate(180deg)}
