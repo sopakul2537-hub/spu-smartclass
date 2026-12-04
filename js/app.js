@@ -65,7 +65,7 @@
   function fmtDate(s, withYear = true) { if (!s) return '–'; const d = new Date(s.length <= 10 ? s + 'T00:00' : s); const ce = window.DB?.prefs?.dateFmt === 'intl'; return d.getDate() + ' ' + TH_M[d.getMonth()] + (withYear ? ' ' + (ce ? d.getFullYear() : String(d.getFullYear() + 543).slice(2)) : ''); }
   function fmtTime(s) { if (!s) return '–'; const d = new Date(s); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ' น.'; }
   function fmtDT(s) { return s ? fmtDate(s) + ' ' + fmtTime(s) : '–'; }
-  function today() { return new Date().toISOString().slice(0, 10); }
+  function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
   function uid(p = 'id') { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function nowLocal() { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); }
 
@@ -124,7 +124,8 @@
     const blob = new Blob([mime.startsWith('text/csv') ? '﻿' + content : content], { type: mime });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
-  function toCSV(rows) { return rows.map(r => r.map(v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\n'); }
+  const safeCell = (v) => typeof v === 'string' && /^[=+\-@\t\r]/.test(v) && !/^-?\d+(\.\d+)?$/.test(v) ? "'" + v : v;
+  function toCSV(rows) { return rows.map(r => r.map(v => { const s = String(safeCell(v) ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\n'); }
   // ส่งออกแบบ Excel (SpreadsheetML) รักษารหัสนักศึกษาเป็นข้อความและภาษาไทย
   function toXLS(rows, sheet = 'Sheet1') {
     const cell = (v) => { const isNum = typeof v === 'number'; return `<Cell><Data ss:Type="${isNum ? 'Number' : 'String'}">${esc(v ?? '')}</Data></Cell>`; };
@@ -175,26 +176,31 @@
   const routes = [];
   function route(pattern, handler, opts = {}) { const keys = []; const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, k) => { keys.push(k); return '([^/]+)'; }) + '$'); routes.push({ re, keys, handler, ...opts }); }
   function go(h) { location.hash = h; }
-  function render() {
+  let lastHash = location.hash;
+  function render(e) {
+    if (e && e.type === 'hashchange' && document.body.dataset.dirty) {
+      if (!window.confirm('มีคะแนนที่แก้ไขแต่ยังไม่บันทึก ต้องการออกจากหน้านี้และทิ้งการแก้ไขหรือไม่')) { history.replaceState(null, '', lastHash || '#/'); return; }
+    }
+    delete document.body.dataset.dirty; lastHash = location.hash;
     const hash = location.hash.slice(1) || '/';
     const [path, qs] = hash.split('?');
-    const query = Object.fromEntries(new URLSearchParams(qs || ''));
+    let query = {}; try { query = Object.fromEntries(new URLSearchParams(qs || '')); } catch (err) {}
     document.querySelectorAll('.modal-bg').forEach(m => m.remove());
     for (const r of routes) {
       const m = path.match(r.re);
       if (m) {
-        const params = Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1])]));
+        const dec = (x) => { try { return decodeURIComponent(x); } catch (err) { return x; } }; const params = Object.fromEntries(r.keys.map((k, i) => [k, dec(m[i + 1])]));
         if (r.public) { document.body.classList.remove('nav-open'); $('#root').innerHTML = ''; r.handler($('#root'), params, query); window.scrollTo(0, 0); return; }
         if (!me()) { renderLogin(); return; }
         shell(r.nav || '', r.crumbs ? r.crumbs(params) : '');
         r.handler($('#view'), params, query);
-        window.scrollTo(0, 0);
+        window.scrollTo(0, 0); const tb = document.querySelector('.tabs'), ta = tb && tb.querySelector('a.active'); if (ta) tb.scrollLeft = ta.offsetLeft - tb.offsetLeft - (tb.clientWidth - ta.offsetWidth) / 2;
         return;
       }
     }
     go('/');
   }
-  window.addEventListener('hashchange', render);
+  window.addEventListener('hashchange', render); window.addEventListener('beforeunload', (e) => { if (document.body.dataset.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
   /* ---------- Shell ---------- */
   const NAV = [

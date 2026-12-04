@@ -43,7 +43,7 @@
       forms: (d.forms || []).map(f => ({ ...f, responses: [], questions: (f.questions || []).map(stripQ) })),
       exams: (d.exams || []).map(x => ({ ...x, attempts: (x.attempts || []).map(t => ({ sid: t.sid })) })),
       qbank: Object.fromEntries(Object.entries(d.qbank || {}).map(([c, qs]) => [c, qs.map(stripQ)])),
-      portfolio: d.portfolio || [],
+      portfolio: (d.portfolio || []).filter(p => p.public && p.consent === 'ครบ').map(({ score, max, link, src, owner, ...p }) => ({ ...p, ownerName: maskName(p.ownerName), collab: (p.collab || []).map(maskName) })),
     };
   }
 
@@ -72,18 +72,23 @@
   if (wsStudent && !isPublicHash()) { sessionStorage.removeItem(WSK); wsStudent = null; }
   let base = null;
 
+  let flushing = false;
+  const readQ = () => { try { return JSON.parse(localStorage.getItem(OUT)) || []; } catch (e) { return []; } };
   async function flushOutbox() {
-    let q = []; try { q = JSON.parse(localStorage.getItem(OUT)) || []; } catch (e) {}
-    const keep = [];
-    for (const it of q) { try { await rpc('send_ops', { p_ws: it.ws, p_ops: it.ops }); } catch (e) { if (!e.status || e.status >= 500 || e.status === 429) keep.push(it); } }
-    if (keep.length) localStorage.setItem(OUT, JSON.stringify(keep)); else localStorage.removeItem(OUT);
-    return keep.length;
+    if (flushing) return readQ().length; flushing = true;
+    const q0 = readQ(); if (q0.some(it => !it.id)) localStorage.setItem(OUT, JSON.stringify(q0.map((it, i) => it.id ? it : { ...it, id: 'old' + i + Date.now().toString(36) })));
+    try {
+      const sent = new Set();
+      for (const it of readQ()) { try { await rpc('send_ops', { p_ws: it.ws, p_ops: it.ops }); sent.add(it.id); } catch (e) { if (e.status && e.status < 500 && e.status !== 429) sent.add(it.id); } }
+      const left = readQ().filter(it => !sent.has(it.id)); // อ่านคิวใหม่ เผื่อมีรายการเพิ่มระหว่างส่ง
+      if (left.length) localStorage.setItem(OUT, JSON.stringify(left)); else localStorage.removeItem(OUT);
+      return left.length;
+    } finally { flushing = false; }
   }
   function studentSave() {
     const ops = diffOps(base, window.DB); base = clone(window.DB); if (!ops.length) return true;
-    rpc('send_ops', { p_ws: wsStudent, p_ops: ops }).then(() => flushOutbox()).catch((e) => {
-      let q = []; try { q = JSON.parse(localStorage.getItem(OUT)) || []; } catch (x) {}
-      q.push({ ws: wsStudent, ops }); localStorage.setItem(OUT, JSON.stringify(q));
+    rpc('send_ops', { p_ws: wsStudent, p_ops: ops }).then(() => flushOutbox()).catch(() => {
+      const q = readQ(); q.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), ws: wsStudent, ops }); localStorage.setItem(OUT, JSON.stringify(q));
       toast('ส่งข้อมูลไม่สำเร็จ ระบบจะลองส่งใหม่อัตโนมัติเมื่อออนไลน์ อย่าเพิ่งล้างข้อมูลเบราว์เซอร์', 'err');
     });
     return true;
@@ -139,19 +144,30 @@
   let applying = false;
 
   // รวมข้อมูลจากกล่องรับ
-  function applyOps(ops) {
-    const d = window.DB; let n = 0;
+  // รวมข้อมูลจากกล่องรับ: ใช้เวลาที่เซิร์ฟเวอร์รับ (created_at) ตัดสินสาย/ช่วงเวลา ไม่เชื่อค่าจากเครื่องนักศึกษา
+  const localDay = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  function applyOps(ops, at) {
+    const d = window.DB; let n = 0; const when = at ? new Date(at) : new Date(); const iso = when.toISOString(); const GRACE = 2 * 60000;
     const enrolled = (cid, sid) => (d.enroll[cid] || []).includes(sid);
     for (const o of ops || []) {
       try {
-        if (o.k === 'r') { const r = d.rounds.find(x => x.id === o.r); if (r && enrolled(r.courseId, o.sid) && !r.records[o.sid]) { r.records[o.sid] = { status: o.v.status === 'late' ? 'late' : 'present', at: String(o.v.at), by: 'self' }; n++; } }
-        else if (o.k === 's') { const a = d.assignments.find(x => x.id === o.aid); if (a && enrolled(a.courseId, o.sid) && /^(https?:\/\/|#file:)/.test(o.v.link || '')) { d.subs[o.aid] = d.subs[o.aid] || {}; d.subs[o.aid][o.sid] = { link: String(o.v.link).slice(0, 500), at: String(o.v.at), late: !!o.v.late, by: o.v.by, ...(o.v.group ? { group: String(o.v.group) } : {}) }; n++; } }
-        else if (o.k === 'a') { const a = d.activities.find(x => x.id === o.a); const id = String(o.v.id || ''); if (a && /^\d{6,12}$/.test(id) && !a.regs.some(x => x.id === id)) { const full = (a.roster || []).find(x => x.id === id) || d.students.find(s => s.id === id); a.regs.push({ id, name: full ? full.name : String(o.v.name || '').slice(0, 120), at: String(o.v.at), by: 'self' }); n++; } }
-        else if (o.k === 'f') { const f = d.forms.find(x => x.id === o.f); if (f && f.open !== false) { f.responses = f.responses || []; f.responses.push({ at: String(o.v.at), answers: o.v.answers }); n++; } }
+        if (!o || typeof o !== 'object' || typeof o.v !== 'object' || !o.v) continue;
+        if (o.k === 'r') { const r = d.rounds.find(x => x.id === o.r); if (!r || !enrolled(r.courseId, o.sid) || r.records[o.sid]) continue;
+          if ((r.open && when < new Date(r.open) - GRACE) || (r.close && when > +new Date(r.close) + GRACE)) continue;
+          const mins = r.open ? (when - new Date(r.open)) / 60000 : 0; r.records[o.sid] = { status: mins > 15 ? 'late' : 'present', at: iso, by: 'self' }; n++; }
+        else if (o.k === 's') { const a = d.assignments.find(x => x.id === o.aid); if (!a || !enrolled(a.courseId, o.sid) || !/^(https?:\/\/|#file:)/.test(o.v.link || '')) continue;
+          d.subs[o.aid] = d.subs[o.aid] || {}; if (d.subs[o.aid][o.sid] && !a.allowResubmit) continue;
+          d.subs[o.aid][o.sid] = { link: String(o.v.link).slice(0, 500), at: iso, late: !!a.due && localDay(when) > a.due, by: String(o.v.by || o.sid).slice(0, 20), ...(o.v.group ? { group: String(o.v.group).slice(0, 80) } : {}) }; n++; }
+        else if (o.k === 'a') { const a = d.activities.find(x => x.id === o.a); const id = String(o.v.id || ''); if (!a || !/^\d{6,12}$/.test(id) || a.regs.some(x => x.id === id)) continue;
+          if ((a.start && when < new Date(a.start) - GRACE) || (a.end && when > +new Date(a.end) + GRACE)) continue;
+          const inRoster = (a.roster || []).find(x => x.id === id); if (a.source === 'import' && !inRoster) continue;
+          const full = inRoster || d.students.find(s => s.id === id); a.regs.push({ id, name: full ? full.name : String(o.v.name || '').slice(0, 120), at: iso, by: 'self' }); n++; }
+        else if (o.k === 'f') { const f = d.forms.find(x => x.id === o.f); const ans = o.v.answers; if (!f || f.open === false || !ans || typeof ans !== 'object' || Array.isArray(ans)) continue;
+          f.responses = f.responses || []; if (f.responses.length >= 2000) continue; f.responses.push({ at: iso, answers: ans }); n++; }
         else if (o.k === 'x') { const x = d.exams.find(e => e.id === o.x); if (x && enrolled(x.courseId, o.v.sid) && !x.attempts.some(t => t.sid === o.v.sid)) {
-          const qs = (d.qbank[x.courseId] || []); const ga = SC.gradeAnswer || (() => 0);
-          const raw = (x.qids || []).reduce((s, id) => { const q = qs.find(q => q.id === id); return s + (q ? ga(q, (o.v.answers || {})[id]) : 0); }, 0);
-          x.attempts.push({ sid: o.v.sid, start: o.v.start, at: o.v.at, answers: o.v.answers || {}, raw, flags: Array.isArray(o.v.flags) ? o.v.flags.slice(0, 10) : [], confirmed: false }); n++; } }
+          const qs = (d.qbank[x.courseId] || []); const ga = SC.gradeAnswer || (() => 0); const ans = (o.v.answers && typeof o.v.answers === 'object') ? o.v.answers : {};
+          const raw = (x.qids || []).reduce((s, id) => { const q = qs.find(q => q.id === id); return s + (q ? ga(q, ans[id]) : 0); }, 0);
+          x.attempts.push({ sid: o.v.sid, start: o.v.start, at: iso, answers: ans, raw, flags: Array.isArray(o.v.flags) ? o.v.flags.slice(0, 10) : [], confirmed: false }); n++; } }
       } catch (e) { console.warn('skip op', o, e); }
     }
     return n;
@@ -161,12 +177,12 @@
     const c = getC(); if (!c || !c.ws || wsStudent || pulling || c.expired) return 0; pulling = true;
     try {
       const t = await token();
-      const rows = await req(`/rest/v1/inbox?ws=eq.${c.ws}&order=id.asc&limit=500`, { token: t });
+      const rows = await req(`/rest/v1/inbox?ws=eq.${c.ws}&select=id,ops,created_at&order=id.asc&limit=500`, { token: t });
       if (!rows || !rows.length) return 0;
-      let n = 0; for (const r of rows) n += applyOps(r.ops);
+      let n = 0; for (const r of rows) n += applyOps(r.ops, r.created_at);
       applying = true; window.saveDB(); applying = false; await push();
       await req(`/rest/v1/inbox?ws=eq.${c.ws}&id=lte.${rows[rows.length - 1].id}`, { method: 'DELETE', token: t, prefer: 'return=minimal' });
-      if (n) { toast(`รับข้อมูลจากนักศึกษาใหม่ ${n} รายการ`); if (sessionStorage.getItem(SESS) && !document.querySelector('.modal-bg, .force-pin') && !/^#\/(settings|tools)/.test(location.hash)) SC.render(); }
+      if (n) { toast(`รับข้อมูลจากนักศึกษาใหม่ ${n} รายการ`); if (sessionStorage.getItem(SESS) && !document.body.dataset.dirty && !document.querySelector('.modal-bg, .force-pin') && !/^#\/(settings|tools)/.test(location.hash)) SC.render(); }
       return n;
     } catch (e) { if (!quiet) toast('ดึงข้อมูลจากคลาวด์ไม่สำเร็จ: ' + e.message, 'err'); setStatus('err', e.message); return 0; }
     finally { pulling = false; applying = false; }

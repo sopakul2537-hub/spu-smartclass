@@ -115,7 +115,7 @@
   function enhancePublic() {
     const h = location.hash.slice(1); const m = h.match(/^\/s\/([^/?]+)(?:\/([^/?]+))?/); if (!m || $('#portalLink')) return;
     const card = $('.public-card'); if (!card) return;
-    card.insertAdjacentHTML('afterend', `<a id="portalLink" class="btn btn-ghost mt" href="#/me">${ic('user')}ดูงานและคะแนนทั้งหมดในพอร์ทัลนักศึกษา</a>`);
+    if (!document.documentElement.classList.contains('cloud-student')) card.insertAdjacentHTML('afterend', `<a id="portalLink" class="btn btn-ghost mt" href="#/me">${ic('user')}ดูงานและคะแนนทั้งหมดในพอร์ทัลนักศึกษา</a>`);
     if (m[2]) { const a = D().assignments.find(x => x.id === m[2]); if (a?.files?.length) $('.public-card .head').insertAdjacentHTML('beforeend', `<p style="margin-top:8px">${ic('file')} มีไฟล์แนบ ${a.files.length} รายการ · ดูได้ในพอร์ทัลนักศึกษา</p>`); }
   }
 

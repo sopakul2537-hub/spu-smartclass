@@ -962,3 +962,23 @@ table.tbl.multi-tbl th.mt-total{color:var(--ink);font-weight:700}
 .pf-sc svg{width:13px;height:13px;color:var(--ok)}
 .pf-sc b{color:var(--ink);font-size:14px}
 .pf-tbl th.ctr,.pf-tbl td.ctr{text-align:center;white-space:nowrap}.pf-tbl td:nth-child(2){min-width:150px}
+
+/* ---- design review fixes ---- */
+.tabs{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);padding-right:28px}
+.help{font-size:12.5px;color:var(--muted);line-height:1.5}
+.badge{white-space:nowrap}
+.form-actions{flex-wrap:nowrap!important}
+.form-actions .icon-btn{flex:none;margin-left:auto}
+.icon-btn[data-del]{border:1px solid var(--line);border-radius:10px;width:34px;height:34px}
+[data-theme="dark"] select.input,[data-theme="dark"] .input{color:var(--ink)}
+.pf-sync.off .flex{flex-direction:column;align-items:stretch;gap:8px}
+.pf-sync.off select{width:100%}
+.pf-sync.off{flex-direction:column}
+@media(max-width:860px){
+  .topbar .crumbs{flex:1 1 0;min-width:0;overflow:hidden}
+  .topbar .crumbs .top-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .topbar .theme-btn{order:4}
+  .card-head{flex-wrap:wrap}
+  .card-head .btn{flex:1 1 calc(50% - 8px);justify-content:center}
+}
+@media(max-width:640px){.card>.toolbar>.btn{flex:1 1 calc(50% - 10px);justify-content:center}.card>.toolbar>.grow{display:none}}
