@@ -31,10 +31,10 @@
   }
   function backupCard() {
     const last = +localStorage.getItem(LAST) || 0; let size = 0; try { size = (localStorage.getItem('spu-smartclass-v1') || '').length * 2; } catch (e) {}
-    return `<section class="card mt" id="backupCard"><div class="card-head">${ic('download')}<h3>สำรองและกู้คืนข้อมูล</h3></div>
+    return `<section class="card mt" id="backupCard"><div class="card-head">${ic('download')}<h3>สำรองและกู้คืนข้อมูล</h3></div><div class="card-pad set-body">
       <p class="small muted-text">ข้อมูลทั้งหมดเก็บอยู่ในเบราว์เซอร์นี้เท่านั้น ถ้าล้างประวัติเบราว์เซอร์หรือเปลี่ยนเครื่อง ข้อมูลจะหายได้ ควรสำรองเป็นไฟล์อย่างน้อยสัปดาห์ละครั้ง</p>
-      <p class="small mt-s">สำรองล่าสุด: <b>${last ? new Date(last).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) : 'ยังไม่เคยสำรอง'}</b> · ขนาดข้อมูลประมาณ ${(size / 1048576).toFixed(2)} MB จากที่เบราว์เซอร์ให้ราว 5 MB</p>
-      <div class="row mt" style="gap:8px;flex-wrap:wrap"><button class="btn btn-primary" id="bkDo">${ic('download')} สำรองข้อมูล (.json)</button><button class="btn btn-ghost" id="bkRestore">${ic('upload')} กู้คืนจากไฟล์</button></div></section>`;
+      <p class="small set-meta">สำรองล่าสุด: <b>${last ? new Date(last).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) : 'ยังไม่เคยสำรอง'}</b> · ขนาดข้อมูลประมาณ ${(size / 1048576).toFixed(2)} MB จากที่เบราว์เซอร์ให้ราว 5 MB</p>
+      <div class="set-actions"><button class="btn btn-primary" id="bkDo">${ic('download')} สำรองข้อมูล (.json)</button><button class="btn btn-ghost" id="bkRestore">${ic('upload')} กู้คืนจากไฟล์</button></div></div></section>`;
   }
 
   /* ---------- บังคับตั้ง PIN ใหม่เมื่อยังใช้ PIN เริ่มต้น ---------- */

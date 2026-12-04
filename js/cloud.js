@@ -213,18 +213,18 @@
   }
   function cardHTML() {
     const c = getC();
-    if (!c || c.expired) return `<section class="card mt" id="cloudCard"><div class="card-head">${ic('upload')}<h3>ระบบคลาวด์ (ให้นักศึกษาใช้จากมือถือได้)</h3></div>
+    if (!c || c.expired) return `<section class="card mt" id="cloudCard"><div class="card-head">${ic('upload')}<h3>ระบบคลาวด์ (ให้นักศึกษาใช้จากมือถือได้)</h3></div><div class="card-pad set-body">
       <p class="small muted-text">เข้าสู่ระบบคลาวด์เพื่อเก็บข้อมูลบนเซิร์ฟเวอร์ ใช้ได้หลายเครื่อง และให้การเช็กชื่อ ส่งงาน ลงทะเบียน แบบฟอร์ม และข้อสอบจากมือถือนักศึกษาส่งถึงอาจารย์</p>
-      <div class="row-2 mt"><div class="field"><label for="ceml">อีเมล</label><input class="input" id="ceml" type="email" autocomplete="username" value="${esc(c ? c.email : '')}"></div>
+      <div class="row-2 set-fields"><div class="field"><label for="ceml">อีเมล</label><input class="input" id="ceml" type="email" autocomplete="username" value="${esc(c ? c.email : '')}"></div>
       <div class="field"><label for="cpw">รหัสผ่านคลาวด์ (อย่างน้อย 8 ตัว)</label><input class="input" id="cpw" type="password" autocomplete="current-password"></div></div>
       <div class="error-text" id="cErr" role="alert"></div>
-      <div class="row mt"><button class="btn btn-primary" id="cIn">เข้าสู่ระบบคลาวด์</button><button class="btn btn-ghost" id="cUp">สมัครบัญชีคลาวด์ใหม่</button></div></section>`;
-    return `<section class="card mt" id="cloudCard"><div class="card-head">${ic('upload')}<h3>ระบบคลาวด์</h3></div>
+      <div class="set-actions"><button class="btn btn-primary" id="cIn">เข้าสู่ระบบคลาวด์</button><button class="btn btn-ghost" id="cUp">สมัครบัญชีคลาวด์ใหม่</button></div></div></section>`;
+    return `<section class="card mt" id="cloudCard"><div class="card-head">${ic('upload')}<h3>ระบบคลาวด์</h3></div><div class="card-pad set-body">
       <p class="small">เข้าสู่ระบบเป็น <b>${esc(c.email)}</b> · <span id="cloudStatus">${statusHTML()}</span></p>
       ${c.ws ? `<p class="small muted-text mt-s">QR และลิงก์สำหรับนักศึกษาที่สร้างจากเบราว์เซอร์นี้จะส่งข้อมูลถึงอาจารย์ผ่านคลาวด์ ระบบดึงข้อมูลใหม่ทุก 15 วินาที</p>
-        <div class="row mt"><button class="btn btn-primary" id="cSync">ซิงก์ตอนนี้</button><button class="btn btn-ghost" id="cPull">ดึงข้อมูลจากคลาวด์ทับในเครื่อง</button><button class="btn btn-ghost" id="cOut">ออกจากระบบคลาวด์</button></div>`
+        <div class="set-actions"><button class="btn btn-primary" id="cSync">ซิงก์ตอนนี้</button><button class="btn btn-ghost" id="cPull">ดึงข้อมูลจากคลาวด์ทับในเครื่อง</button><button class="btn btn-ghost" id="cOut">ออกจากระบบคลาวด์</button></div>`
       : `<div class="note warn mt">ยังไม่มีข้อมูลบนคลาวด์ กดปุ่มด้านล่างเพื่ออัปโหลดข้อมูลทั้งหมดในเบราว์เซอร์นี้ขึ้นคลาวด์ (ข้อมูลอ่านได้เฉพาะบัญชีนี้)</div>
-        <div class="row mt"><button class="btn btn-primary" id="cInit">อัปโหลดข้อมูลขึ้นคลาวด์</button><button class="btn btn-ghost" id="cOut">ออกจากระบบคลาวด์</button></div>`}</section>`;
+        <div class="set-actions"><button class="btn btn-primary" id="cInit">อัปโหลดข้อมูลขึ้นคลาวด์</button><button class="btn btn-ghost" id="cOut">ออกจากระบบคลาวด์</button></div>`}</div></section>`;
   }
   function bindCard() {
     const $ = (s) => document.querySelector(s); const err = (m) => { const e = $('#cErr'); if (e) e.textContent = m; };

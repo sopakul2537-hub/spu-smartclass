@@ -911,3 +911,18 @@ table.tbl.multi-tbl th.mt-total{color:var(--ink);font-weight:700}
 @media (max-width:640px){.gd-insights{grid-template-columns:1fr}.gd-chart{height:200px;min-height:0}.gd-bars,.gd-labels{gap:2%}.gd-labels b{font-size:13px}.gd-labels span{font-size:10.5px}}
 .gd-card .card-head h3{white-space:nowrap}
 .gd-chart{flex:1 0 250px}@media (max-width:640px){.gd-chart{flex:0 0 200px;height:200px}.gd-insights>div{padding:8px 12px}}
+
+/* settings cards: consistent body spacing */
+.set-body{display:flex;flex-direction:column;gap:14px}
+.set-body>p{margin:0;line-height:1.65}
+.set-body .set-fields{display:grid;grid-template-columns:repeat(2,minmax(0,360px));gap:16px;margin:0}
+.set-body .set-fields .field{margin:0}
+.set-body .error-text:empty{display:none}
+.set-body .set-meta{background:var(--sky-50);border:1px solid var(--line-soft);border-radius:10px;padding:10px 14px;align-self:flex-start}
+.set-actions{display:flex;gap:10px;flex-wrap:wrap;padding-top:14px;border-top:1px solid var(--line-soft)}
+.set-actions .btn{display:inline-flex;align-items:center;gap:8px}
+.set-body .note{margin:0}
+@media (max-width:640px){.set-body .set-fields{grid-template-columns:1fr}.set-actions .btn{flex:1 1 auto;justify-content:center}}
+#cloudCard>.card-head,#backupCard>.card-head{border-bottom:0;padding:22px 22px 0}
+#cloudCard>.card-head>svg,#backupCard>.card-head>svg{display:none}
+#cloudCard>.set-body,#backupCard>.set-body{padding-top:12px}
