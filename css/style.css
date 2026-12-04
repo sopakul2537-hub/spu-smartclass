@@ -580,3 +580,4 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}
 @media(max-height:760px){.nav a{min-height:30px;margin:1px 0}.nav-label{padding:8px 12px 2px}}
 @media(max-height:640px){.nav a{min-height:26px}}
 .nav a{max-height:60px}
+.nav a{max-height:44px}.nav-label{padding-top:12px}
