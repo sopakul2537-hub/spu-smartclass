@@ -543,3 +543,12 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}
 
 .miss-row{display:flex;align-items:center;gap:10px;padding:10px 20px;background:var(--warn-bg);color:var(--warn-ink);border-bottom:1px solid var(--warn-line);font-size:13.5px;text-decoration:none}
 .miss-row:hover{text-decoration:none;filter:brightness(.98)}.miss-row .svg{width:18px;height:18px;color:var(--warn)}
+
+/* หัวข้อหน้าที่แถบด้านบน */
+.crumbs .trail{display:flex;gap:8px;align-items:center;white-space:nowrap}
+.crumbs .sep{color:var(--faint)}
+.crumbs .top-title{font-size:18px;font-weight:600;color:var(--ink);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
+.page-head .back-title{align-items:center}.page-head .back-title p{margin:0}
+.page-head .back-title .back-btn{margin-top:0}
+@media(max-width:620px){.crumbs .trail{display:none}.crumbs .trail+.sep{display:none}.crumbs .top-title{font-size:16px}}
+.crumbs .top-back{width:34px;height:34px;margin-right:4px;flex:none}

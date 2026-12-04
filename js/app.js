@@ -212,16 +212,24 @@
       $('#gsearch').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.value.trim()) go('/search?q=' + encodeURIComponent(e.target.value.trim())); });
     }
     $('#nav').innerHTML = NAV.map(([label, items]) => `<div class="nav-label">${label}</div>` + items.map(([h, i, t]) => `<a href="#${h}" class="${active === h ? 'active' : ''}">${ic(i)}<span>${t}</span></a>`).join('')).join('');
-    // แสดงเฉพาะเส้นทางระดับบน ไม่ซ้ำกับหัวข้อหน้าที่อยู่ด้านล่าง
+    // หัวข้อหน้าอยู่ที่แถบด้านบนจุดเดียว: เส้นทางระดับบน / ชื่อหน้า
+    const last = ((crumbs || '').match(/<b>([\s\S]*?)<\/b>\s*$/) || [])[1];
     const trail = (crumbs || '').replace(/<b>[\s\S]*?<\/b>\s*$/, '').replace(/(\s*(<span>\s*\/\s*<\/span>|\/))+\s*$/, '').trim();
-    $('#crumbs').innerHTML = trail;
+    $('#crumbs').dataset.trail = trail; setTitle(last || 'หน้าหลัก');
     $('#view').innerHTML = '';
     document.body.classList.remove('nav-open');
   }
 
+  function setTitle(title, back = '') {
+    const cr = document.getElementById('crumbs'); if (!cr) return; const trail = cr.dataset.trail || '';
+    cr.innerHTML = (back ? `<a class="back-btn top-back" href="#${back}" aria-label="ย้อนกลับ">${ic('arrowLeft')}</a>` : '') + (trail ? `<span class="trail">${trail}</span><span class="sep">/</span>` : '') + `<h1 class="top-title">${title}</h1>`;
+    document.title = String(title).replace(/<[^>]+>/g, '') + ' · SPU SmartClass';
+  }
   function pageHead({ eyebrow = '', title, sub = '', actions = '', back = '' }) {
     if (/^[A-Za-z][A-Za-z\s-]*$/.test(eyebrow)) eyebrow = ''; // ป้ายภาษาอังกฤษที่ซ้ำกับหัวข้อ
-    return `<div class="page-head"><div>${eyebrow ? `<div class="eyebrow">${eyebrow}</div>` : ''}<div class="back-title">${back ? `<a class="back-btn" href="#${back}" aria-label="ย้อนกลับ">${ic('arrowLeft')}</a>` : ''}<h1>${title}</h1></div>${sub ? `<p>${sub}</p>` : ''}</div>${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
+    setTitle(title, back);
+    if (!eyebrow && !sub && !actions) return '';
+    return `<div class="page-head"><div>${eyebrow ? `<div class="eyebrow">${eyebrow}</div>` : ''}${sub ? `<p>${sub}</p>` : ''}</div>${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
   }
 
   /* ---------- Login ---------- */
@@ -333,6 +341,6 @@
 
   /* expose */
   window.SC = { ic, $, $$, esc, fmtDate, fmtTime, fmtDT, today, uid, nowLocal, toast, modal, confirmBox, qrSVG, qrModal, baseURL, download, toCSV, toXLS, exportRows, parseCSV,
-    D, student, course, sname, courseStudents, courseAssign, activeAssign, hashPin, todoItems, groupOf, gradeOf, courseResult, me, route, go, render, pageHead, bindCards, TH_M, TH_MF, save: () => window.saveDB() };
+    D, student, course, sname, courseStudents, courseAssign, activeAssign, hashPin, todoItems, groupOf, gradeOf, courseResult, me, route, go, render, pageHead, bindCards, setTitle, TH_M, TH_MF, save: () => window.saveDB() };
   document.addEventListener('DOMContentLoaded', render);
 })();
