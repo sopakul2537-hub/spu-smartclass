@@ -235,7 +235,7 @@
           else { Object.assign(n, fields); toast('บันทึกแล้ว'); }
           save(); close(); done(); }; } });
   }
-  window.SC.annForm = annForm;
+  window.SC.annForm = annForm; window.SC.gradeAnswer = gradeAnswer;
 
   /* =====================================================================
      3) ตารางสอนและปฏิทิน

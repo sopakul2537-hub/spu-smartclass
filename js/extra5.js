@@ -96,7 +96,9 @@
   }
 
   /* ---------- ป้ายเว็บต้นแบบ ---------- */
-  const PROTO = `<div class="proto-note" role="note">${ic('info')}<span><b>เว็บต้นแบบ</b> ข้อมูลเก็บอยู่ในเบราว์เซอร์ของเครื่องนี้เท่านั้น ยังไม่ส่งถึงเครื่องอื่น · <a href="#/privacy">นโยบายความเป็นส่วนตัว</a></span></div>`;
+  const PROTO_LOCAL = `<div class="proto-note" role="note">${ic('info')}<span><b>เว็บต้นแบบ</b> ข้อมูลเก็บอยู่ในเบราว์เซอร์ของเครื่องนี้เท่านั้น ยังไม่ส่งถึงเครื่องอื่น · <a href="#/privacy">นโยบายความเป็นส่วนตัว</a></span></div>`;
+  const PROTO_CLOUD = `<div class="proto-note cloud" role="note">${ic('info')}<span>ข้อมูลที่ส่งจากหน้านี้จะถึงอาจารย์ผ่านระบบคลาวด์ ระบบแสดงชื่อแบบย่อเพื่อความเป็นส่วนตัว · <a href="#/privacy">นโยบายความเป็นส่วนตัว</a></span></div>`;
+  const PROTOf = () => document.documentElement.classList.contains('cloud-student') ? PROTO_CLOUD : PROTO_LOCAL;
 
   /* ---------- เตือนให้สำรองข้อมูลทุกสัปดาห์ ---------- */
   function nag() {
@@ -121,11 +123,11 @@
     const root = document.getElementById('root');
     if (document.getElementById('loginForm')) {
       guardLogin();
-      const box = document.querySelector('.login-form .box'); if (box && !box.querySelector('.proto-note')) box.insertAdjacentHTML('beforeend', PROTO);
+      const box = document.querySelector('.login-form .box'); if (box && !box.querySelector('.proto-note')) box.insertAdjacentHTML('beforeend', PROTO_LOCAL);
       return;
     }
     if (!document.getElementById('view')) { // หน้าสาธารณะ (นักศึกษา)
-      if (root.firstElementChild && !root.querySelector('.proto-note') && !/^#\/(privacy|wall|exam-clock)/.test(location.hash)) root.insertAdjacentHTML('afterbegin', `<div class="proto-wrap">${PROTO}</div>`);
+      if (root.firstElementChild && !root.querySelector('.proto-note') && !/^#\/(privacy|wall|exam-clock)/.test(location.hash)) root.insertAdjacentHTML('afterbegin', `<div class="proto-wrap">${PROTOf()}</div>`);
       return;
     }
     if (!sessionStorage.getItem(ACT)) touch();

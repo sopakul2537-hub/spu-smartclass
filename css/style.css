@@ -613,3 +613,9 @@ body{line-height:1.6}
   .score-tbl th:nth-child(4),.score-tbl td:nth-child(4){white-space:normal;max-width:110px}
   .score-tbl td:nth-child(4) .badge{white-space:normal;line-height:1.35}
 }
+
+/* คลาวด์: ระหว่างโหลดข้อมูลสำหรับนักศึกษา */
+.cloud-loading #root{visibility:hidden}
+.cloud-loading body::after{content:"กำลังโหลดข้อมูลรายวิชา…";position:fixed;inset:0;display:grid;place-items:center;color:var(--muted);font-size:15px}
+.cloud-student .success .timer-face,.cloud-student .success .timer-face+p{display:none}
+.proto-note.cloud{background:var(--sky-50);color:var(--ink-2);border-color:var(--line)}

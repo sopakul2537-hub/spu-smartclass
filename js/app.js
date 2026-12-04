@@ -102,7 +102,7 @@
   }
   function baseURL() { return location.href.split('#')[0]; }
   function qrModal(title, ctx, hash) {
-    const url = baseURL() + hash;
+    const url = baseURL() + (window.SC.wsHash ? window.SC.wsHash(hash) : hash);
     modal({ title: 'QR Code', body: `<div class="qr-card"><div class="small muted-text">${esc(ctx)}</div><h3>${esc(title)}</h3><div class="qr mt-s">${qrSVG(url)}</div><div class="ctx">ให้นักศึกษาสแกนเพื่อเข้าหน้านี้</div><div class="link-box"><input class="input input-sm" readonly value="${esc(url)}"><button class="btn btn-soft btn-sm" data-copy>${ic('copy')}คัดลอก</button></div></div>`,
       foot: `<a class="btn btn-ghost" href="${esc(hash)}" target="_blank">${ic('eye')}เปิดหน้าตัวอย่าง</a><button class="btn btn-ghost" data-png>${ic('download')}ดาวน์โหลดการ์ด PNG</button><button class="btn btn-primary" data-close>เสร็จสิ้น</button>`,
       onMount: (el) => { el.querySelector('[data-copy]').onclick = () => { navigator.clipboard?.writeText(url); toast('คัดลอกลิงก์แล้ว'); };

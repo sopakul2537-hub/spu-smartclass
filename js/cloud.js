@@ -1,0 +1,267 @@
+/* เชื่อมต่อ Supabase: อาจารย์ซิงก์ข้อมูลขึ้นคลาวด์ นักศึกษาเปิด QR จากมือถือแล้วข้อมูลส่งถึงอาจารย์
+   - อาจารย์: เข้าสู่ระบบคลาวด์ด้วยอีเมลที่หน้าตั้งค่า ข้อมูลทั้งหมดซิงก์ขึ้นตาราง workspaces (อ่านได้เฉพาะเจ้าของ)
+   - นักศึกษา: ลิงก์/QR มี ?w=<รหัสพื้นที่งาน> หน้าเว็บโหลดข้อมูลสาธารณะ (ตัดข้อมูลส่วนตัวแล้ว) และส่งผลเข้ากล่องรับ (inbox)
+   - อาจารย์ดึงกล่องรับมารวมในข้อมูลทุก 15 วินาที */
+(function () {
+  const URL_ = 'https://asoouosxftmpezxmxkba.supabase.co';
+  const KEY = 'sb_publishable_AKJsZnlD0Ap2JIMKJkkDuA_w97HwzHU';
+  const CK = 'spu-sc-cloud', WSK = 'spu-sc-ws', OUT = 'spu-sc-outbox', SESS = 'spu-sc-session';
+  const SC = window.SC; const { esc, ic, toast, D } = SC;
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const getC = () => { try { return JSON.parse(localStorage.getItem(CK)) || null; } catch (e) { return null; } };
+  const setC = (c) => c ? localStorage.setItem(CK, JSON.stringify(c)) : localStorage.removeItem(CK);
+
+  /* ---------- REST ---------- */
+  async function req(path, { method = 'GET', body, token, prefer } = {}) {
+    const h = { apikey: KEY, 'Content-Type': 'application/json' };
+    if (token) h.Authorization = 'Bearer ' + token;
+    if (prefer) h.Prefer = prefer;
+    const r = await fetch(URL_ + path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
+    const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { j = t; }
+    if (!r.ok) { const m = (j && (j.msg || j.message || j.error_description || j.error)) || ('HTTP ' + r.status); const e = new Error(m); e.status = r.status; throw e; }
+    return j;
+  }
+  const rpc = (fn, args, token) => req('/rest/v1/rpc/' + fn, { method: 'POST', body: args, token });
+
+  /* ---------- ข้อมูลสาธารณะ: ตัดข้อมูลส่วนตัว ---------- */
+  function maskName(n) {
+    const p = String(n || '').trim().split(/\s+/); if (p.length < 2) return p[0] || '';
+    const ln = p[p.length - 1]; const k = /^[เแโใไ]/.test(ln) ? 2 : 1; return p[0] + ' ' + ln.slice(0, k) + '.';
+  }
+  const stripQ = (q) => { const o = { ...q }; delete o.answer; delete o.answers; delete o.correct; delete o.key; return o; };
+  function makePub(d) {
+    const keepDays = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
+    return {
+      version: d.version, pub: true,
+      staff: [], scores: {}, notes: {}, followups: {}, audit: [], events: [], studentPins: {}, plan: {}, announcements: {}, materials: {},
+      students: d.students.map(s => ({ id: s.id, name: maskName(s.name) })),
+      courses: d.courses, enroll: d.enroll, groups: d.groups,
+      assignments: d.assignments.filter(a => !a.archived),
+      subs: Object.fromEntries(Object.entries(d.subs || {}).map(([aid, m]) => [aid, Object.fromEntries(Object.entries(m).map(([sid, v]) => [sid, { at: v.at, late: v.late, group: v.group }]))])),
+      rounds: (d.rounds || []).filter(r => (r.close || r.date || '') >= keepDays).map(r => ({ ...r, records: Object.fromEntries(Object.entries(r.records || {}).map(([sid, v]) => [sid, { status: v.status, at: v.at }])) })),
+      activities: (d.activities || []).map(a => ({ ...a, regs: (a.regs || []).map(x => ({ id: x.id, name: maskName(x.name), at: x.at })), roster: (a.roster || []).map(x => ({ id: x.id, name: maskName(x.name) })) })),
+      forms: (d.forms || []).map(f => ({ ...f, responses: [], questions: (f.questions || []).map(stripQ) })),
+      exams: (d.exams || []).map(x => ({ ...x, attempts: (x.attempts || []).map(t => ({ sid: t.sid })) })),
+      qbank: Object.fromEntries(Object.entries(d.qbank || {}).map(([c, qs]) => [c, qs.map(stripQ)])),
+      portfolio: d.portfolio || [],
+    };
+  }
+
+  /* ---------- สิ่งที่นักศึกษาส่ง: เทียบข้อมูลก่อน/หลัง ---------- */
+  function collect(d) {
+    const m = new Map();
+    for (const r of d.rounds || []) for (const [sid, v] of Object.entries(r.records || {})) m.set(`r|${r.id}|${sid}`, { k: 'r', r: r.id, sid, v });
+    for (const [aid, mm] of Object.entries(d.subs || {})) for (const [sid, v] of Object.entries(mm || {})) m.set(`s|${aid}|${sid}`, { k: 's', aid, sid, v });
+    for (const a of d.activities || []) for (const x of a.regs || []) m.set(`a|${a.id}|${x.id}`, { k: 'a', a: a.id, v: x });
+    for (const f of d.forms || []) (f.responses || []).forEach((x, i) => m.set(`f|${f.id}|${i}`, { k: 'f', f: f.id, v: x }));
+    for (const x of d.exams || []) for (const t of x.attempts || []) m.set(`x|${x.id}|${t.sid}`, { k: 'x', x: x.id, v: t });
+    return m;
+  }
+  function diffOps(base, cur) {
+    const a = collect(base), b = collect(cur), ops = [];
+    for (const [k, v] of b) { const o = a.get(k); if (!o || JSON.stringify(o) !== JSON.stringify(v)) ops.push(v); }
+    return ops;
+  }
+
+  /* ---------- โหมดนักศึกษา ---------- */
+  const hq = () => new URLSearchParams((location.hash.split('?')[1]) || '');
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  let wsStudent = hq().get('w') || sessionStorage.getItem(WSK);
+  if (wsStudent && !UUID.test(wsStudent)) wsStudent = null;
+  const isPublicHash = (h) => /^#\/(s|checkin|act|f|x|gallery|privacy)(\/|\?|$)/.test(h || location.hash);
+  if (wsStudent && !isPublicHash()) { sessionStorage.removeItem(WSK); wsStudent = null; }
+  let base = null;
+
+  async function flushOutbox() {
+    let q = []; try { q = JSON.parse(localStorage.getItem(OUT)) || []; } catch (e) {}
+    const keep = [];
+    for (const it of q) { try { await rpc('send_ops', { p_ws: it.ws, p_ops: it.ops }); } catch (e) { if (!e.status || e.status >= 500 || e.status === 429) keep.push(it); } }
+    if (keep.length) localStorage.setItem(OUT, JSON.stringify(keep)); else localStorage.removeItem(OUT);
+    return keep.length;
+  }
+  function studentSave() {
+    const ops = diffOps(base, window.DB); base = clone(window.DB); if (!ops.length) return true;
+    rpc('send_ops', { p_ws: wsStudent, p_ops: ops }).then(() => flushOutbox()).catch((e) => {
+      let q = []; try { q = JSON.parse(localStorage.getItem(OUT)) || []; } catch (x) {}
+      q.push({ ws: wsStudent, ops }); localStorage.setItem(OUT, JSON.stringify(q));
+      toast('ส่งข้อมูลไม่สำเร็จ ระบบจะลองส่งใหม่อัตโนมัติเมื่อออนไลน์ อย่าเพิ่งล้างข้อมูลเบราว์เซอร์', 'err');
+    });
+    return true;
+  }
+  if (wsStudent) {
+    document.documentElement.classList.add('cloud-loading', 'cloud-student');
+    sessionStorage.setItem(WSK, wsStudent);
+    rpc('get_pub', { p_ws: wsStudent }).then((pub) => {
+      if (!pub) throw new Error('ไม่พบข้อมูลรายวิชา');
+      window.DB = pub; base = clone(pub); window.saveDB = studentSave;
+    }).catch((e) => {
+      window.DB = makePub(window.DB); window.DB.courses = []; window.DB.rounds = []; window.DB.activities = []; window.DB.forms = []; window.DB.exams = []; window.DB.assignments = [];
+      window.saveDB = () => true; console.warn(e);
+      setTimeout(() => toast('เชื่อมต่อระบบไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองสแกน QR ใหม่', 'err'), 300);
+    }).finally(() => {
+      const go = () => { document.documentElement.classList.remove('cloud-loading'); SC.render(); };
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+    });
+    window.addEventListener('online', flushOutbox); setTimeout(flushOutbox, 3000);
+    window.addEventListener('hashchange', () => { if (!isPublicHash()) { sessionStorage.removeItem(WSK); location.reload(); } });
+  }
+
+  /* ---------- โหมดอาจารย์ ---------- */
+  async function token() {
+    const c = getC(); if (!c) return null;
+    if (c.exp - 60 > Date.now() / 1000) return c.at;
+    try {
+      const j = await req('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: c.rt } });
+      Object.assign(c, { at: j.access_token, rt: j.refresh_token, exp: j.expires_at || (Date.now() / 1000 + j.expires_in) }); setC(c); return c.at;
+    } catch (e) { if (e.status === 400 || e.status === 401) { c.expired = true; setC(c); } throw e; }
+  }
+  const sessionFrom = (j, email) => ({ at: j.access_token, rt: j.refresh_token, exp: j.expires_at || (Date.now() / 1000 + j.expires_in), uid: j.user && j.user.id, email });
+
+  let pushT = null, pushing = false, status = 'idle', lastErr = '';
+  const setStatus = (s, e = '') => { status = s; lastErr = e; const el = document.getElementById('cloudStatus'); if (el) el.innerHTML = statusHTML(); };
+  async function push() {
+    const c = getC(); if (!c || !c.ws || wsStudent) return;
+    if (pushing) { schedulePush(); return; } pushing = true; setStatus('sync');
+    try {
+      const at = new Date().toISOString();
+      await req('/rest/v1/workspaces?id=eq.' + c.ws, { method: 'PATCH', token: await token(), prefer: 'return=minimal', body: { data: window.DB, pub: makePub(window.DB), updated_at: at } });
+      const n = getC(); if (n) { n.syncedAt = at; n.dirty = false; setC(n); } setStatus('ok');
+    } catch (e) { setStatus('err', e.message); }
+    finally { pushing = false; }
+  }
+  function schedulePush() { clearTimeout(pushT); pushT = setTimeout(push, 1500); }
+
+  // ห่อการบันทึกในเครื่อง: บันทึกแล้วซิงก์ขึ้นคลาวด์
+  if (!wsStudent) {
+    const localSave = window.saveDB;
+    window.saveDB = function () { const ok = localSave(); const c = getC(); if (c && c.ws && !applying) { c.dirty = true; setC(c); schedulePush(); } return ok; };
+  }
+  let applying = false;
+
+  // รวมข้อมูลจากกล่องรับ
+  function applyOps(ops) {
+    const d = window.DB; let n = 0;
+    const enrolled = (cid, sid) => (d.enroll[cid] || []).includes(sid);
+    for (const o of ops || []) {
+      try {
+        if (o.k === 'r') { const r = d.rounds.find(x => x.id === o.r); if (r && enrolled(r.courseId, o.sid) && !r.records[o.sid]) { r.records[o.sid] = { status: o.v.status === 'late' ? 'late' : 'present', at: String(o.v.at), by: 'self' }; n++; } }
+        else if (o.k === 's') { const a = d.assignments.find(x => x.id === o.aid); if (a && enrolled(a.courseId, o.sid) && /^(https?:\/\/|#file:)/.test(o.v.link || '')) { d.subs[o.aid] = d.subs[o.aid] || {}; d.subs[o.aid][o.sid] = { link: String(o.v.link).slice(0, 500), at: String(o.v.at), late: !!o.v.late, by: o.v.by, ...(o.v.group ? { group: String(o.v.group) } : {}) }; n++; } }
+        else if (o.k === 'a') { const a = d.activities.find(x => x.id === o.a); const id = String(o.v.id || ''); if (a && /^\d{6,12}$/.test(id) && !a.regs.some(x => x.id === id)) { const full = (a.roster || []).find(x => x.id === id) || d.students.find(s => s.id === id); a.regs.push({ id, name: full ? full.name : String(o.v.name || '').slice(0, 120), at: String(o.v.at), by: 'self' }); n++; } }
+        else if (o.k === 'f') { const f = d.forms.find(x => x.id === o.f); if (f && f.open !== false) { f.responses = f.responses || []; f.responses.push({ at: String(o.v.at), answers: o.v.answers }); n++; } }
+        else if (o.k === 'x') { const x = d.exams.find(e => e.id === o.x); if (x && enrolled(x.courseId, o.v.sid) && !x.attempts.some(t => t.sid === o.v.sid)) {
+          const qs = (d.qbank[x.courseId] || []); const ga = SC.gradeAnswer || (() => 0);
+          const raw = (x.qids || []).reduce((s, id) => { const q = qs.find(q => q.id === id); return s + (q ? ga(q, (o.v.answers || {})[id]) : 0); }, 0);
+          x.attempts.push({ sid: o.v.sid, start: o.v.start, at: o.v.at, answers: o.v.answers || {}, raw, flags: Array.isArray(o.v.flags) ? o.v.flags.slice(0, 10) : [], confirmed: false }); n++; } }
+      } catch (e) { console.warn('skip op', o, e); }
+    }
+    return n;
+  }
+  let pulling = false;
+  async function pullInbox(quiet = true) {
+    const c = getC(); if (!c || !c.ws || wsStudent || pulling || c.expired) return 0; pulling = true;
+    try {
+      const t = await token();
+      const rows = await req(`/rest/v1/inbox?ws=eq.${c.ws}&order=id.asc&limit=500`, { token: t });
+      if (!rows || !rows.length) return 0;
+      let n = 0; for (const r of rows) n += applyOps(r.ops);
+      applying = true; window.saveDB(); applying = false; await push();
+      await req(`/rest/v1/inbox?ws=eq.${c.ws}&id=lte.${rows[rows.length - 1].id}`, { method: 'DELETE', token: t, prefer: 'return=minimal' });
+      if (n) { toast(`รับข้อมูลจากนักศึกษาใหม่ ${n} รายการ`); if (sessionStorage.getItem(SESS) && !document.querySelector('.modal-bg, .force-pin') && !/^#\/(settings|tools)/.test(location.hash)) SC.render(); }
+      return n;
+    } catch (e) { if (!quiet) toast('ดึงข้อมูลจากคลาวด์ไม่สำเร็จ: ' + e.message, 'err'); setStatus('err', e.message); return 0; }
+    finally { pulling = false; applying = false; }
+  }
+
+  async function loadWorkspace(c) {
+    const rows = await req('/rest/v1/workspaces?select=id,updated_at&order=updated_at.desc&limit=1', { token: await token() });
+    return rows && rows[0];
+  }
+  async function pullWorkspace(c) {
+    const rows = await req(`/rest/v1/workspaces?select=data,updated_at&id=eq.${c.ws}`, { token: await token() });
+    if (!rows || !rows[0]) throw new Error('ไม่พบข้อมูลบนคลาวด์');
+    window.DB = rows[0].data; applying = true; window.saveDB(); applying = false;
+    c.syncedAt = rows[0].updated_at; c.dirty = false; setC(c);
+    const u = JSON.parse(sessionStorage.getItem(SESS) || 'null'); const nu = u && window.DB.staff.find(s => s.id === u.id);
+    if (nu) sessionStorage.setItem(SESS, JSON.stringify(nu)); else sessionStorage.removeItem(SESS);
+  }
+  // เริ่มต้น: ถ้ามีข้อมูลใหม่กว่าบนคลาวด์ (จากอีกเครื่อง) ให้ดึงลงมา
+  async function startup() {
+    const c = getC(); if (!c || !c.ws || wsStudent || c.expired) return;
+    try {
+      const w = await loadWorkspace(c); if (!w) return;
+      if (c.dirty) await push();
+      else if (!c.syncedAt || w.updated_at > c.syncedAt) { await pullWorkspace(c); SC.render(); }
+      await pullInbox(); setStatus('ok');
+    } catch (e) { setStatus('err', e.message); }
+  }
+  if (!wsStudent) {
+    document.addEventListener('DOMContentLoaded', () => setTimeout(startup, 300));
+    setInterval(() => { if (!document.hidden) pullInbox(); }, 15000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) pullInbox(); });
+  }
+
+  // ลิงก์และ QR สำหรับนักศึกษาแนบรหัสพื้นที่งาน
+  SC.wsHash = (hash) => { const c = getC(); if (!c || !c.ws || !/^#\/(s|checkin|act|f|x|gallery)\b/.test(hash)) return hash; return hash + (hash.includes('?') ? '&' : '?') + 'w=' + c.ws; };
+
+  /* ---------- การ์ดตั้งค่า ---------- */
+  function statusHTML() {
+    const c = getC(); if (!c) return '';
+    if (c.expired) return `<span class="badge b-warn">ต้องเข้าสู่ระบบคลาวด์ใหม่</span>`;
+    if (!c.ws) return `<span class="badge b-warn">ยังไม่ได้อัปโหลดข้อมูล</span>`;
+    const t = c.syncedAt ? new Date(c.syncedAt).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) : '–';
+    return status === 'sync' ? `<span class="badge">กำลังซิงก์…</span>` : status === 'err' ? `<span class="badge b-bad">ซิงก์ไม่สำเร็จ</span> <span class="small muted-text">${esc(lastErr)}</span>` : `<span class="badge b-ok">ซิงก์แล้ว</span> <span class="small muted-text">ล่าสุด ${t}</span>`;
+  }
+  function cardHTML() {
+    const c = getC();
+    if (!c || c.expired) return `<section class="card mt" id="cloudCard"><div class="card-head">${ic('upload')}<h3>ระบบคลาวด์ (ให้นักศึกษาใช้จากมือถือได้)</h3></div>
+      <p class="small muted-text">เข้าสู่ระบบคลาวด์เพื่อเก็บข้อมูลบนเซิร์ฟเวอร์ ใช้ได้หลายเครื่อง และให้การเช็กชื่อ ส่งงาน ลงทะเบียน แบบฟอร์ม และข้อสอบจากมือถือนักศึกษาส่งถึงอาจารย์</p>
+      <div class="row-2 mt"><div class="field"><label for="ceml">อีเมล</label><input class="input" id="ceml" type="email" autocomplete="username" value="${esc(c ? c.email : '')}"></div>
+      <div class="field"><label for="cpw">รหัสผ่านคลาวด์ (อย่างน้อย 8 ตัว)</label><input class="input" id="cpw" type="password" autocomplete="current-password"></div></div>
+      <div class="error-text" id="cErr" role="alert"></div>
+      <div class="row mt"><button class="btn btn-primary" id="cIn">เข้าสู่ระบบคลาวด์</button><button class="btn btn-ghost" id="cUp">สมัครบัญชีคลาวด์ใหม่</button></div></section>`;
+    return `<section class="card mt" id="cloudCard"><div class="card-head">${ic('upload')}<h3>ระบบคลาวด์</h3></div>
+      <p class="small">เข้าสู่ระบบเป็น <b>${esc(c.email)}</b> · <span id="cloudStatus">${statusHTML()}</span></p>
+      ${c.ws ? `<p class="small muted-text mt-s">QR และลิงก์สำหรับนักศึกษาที่สร้างจากเบราว์เซอร์นี้จะส่งข้อมูลถึงอาจารย์ผ่านคลาวด์ ระบบดึงข้อมูลใหม่ทุก 15 วินาที</p>
+        <div class="row mt"><button class="btn btn-primary" id="cSync">ซิงก์ตอนนี้</button><button class="btn btn-ghost" id="cPull">ดึงข้อมูลจากคลาวด์ทับในเครื่อง</button><button class="btn btn-ghost" id="cOut">ออกจากระบบคลาวด์</button></div>`
+      : `<div class="note warn mt">ยังไม่มีข้อมูลบนคลาวด์ กดปุ่มด้านล่างเพื่ออัปโหลดข้อมูลทั้งหมดในเบราว์เซอร์นี้ขึ้นคลาวด์ (ข้อมูลอ่านได้เฉพาะบัญชีนี้)</div>
+        <div class="row mt"><button class="btn btn-primary" id="cInit">อัปโหลดข้อมูลขึ้นคลาวด์</button><button class="btn btn-ghost" id="cOut">ออกจากระบบคลาวด์</button></div>`}</section>`;
+  }
+  function bindCard() {
+    const $ = (s) => document.querySelector(s); const err = (m) => { const e = $('#cErr'); if (e) e.textContent = m; };
+    const redraw = () => { const old = $('#cloudCard'); if (old) { old.outerHTML = cardHTML(); bindCard(); } };
+    const creds = () => { const email = $('#ceml').value.trim(), pw = $('#cpw').value; if (!/^\S+@\S+\.\S+$/.test(email)) { err('กรุณากรอกอีเมลให้ถูกต้อง'); return null; } if (pw.length < 8) { err('รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร'); return null; } return { email, pw }; };
+    const after = async (c) => {
+      const w = await loadWorkspace(c);
+      if (w) { c.ws = w.id; setC(c);
+        if (await SC.confirmBox('พบข้อมูลบนคลาวด์', 'บัญชีนี้มีข้อมูลบนคลาวด์อยู่แล้ว ต้องการ <b>ดึงข้อมูลจากคลาวด์มาแทนข้อมูลในเบราว์เซอร์นี้</b> ไหม (ถ้าเลือกยกเลิก ข้อมูลในเบราว์เซอร์นี้จะถูกอัปโหลดทับข้อมูลบนคลาวด์)', 'ดึงจากคลาวด์', false)) { await pullWorkspace(c); toast('ดึงข้อมูลจากคลาวด์แล้ว'); SC.render(); return; }
+        await push(); toast('อัปโหลดข้อมูลในเบราว์เซอร์นี้ขึ้นคลาวด์แล้ว');
+      } else toast('เข้าสู่ระบบคลาวด์แล้ว');
+      redraw();
+    };
+    if ($('#cIn')) $('#cIn').onclick = async () => { const k = creds(); if (!k) return; err('');
+      try { const j = await req('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: k.email, password: k.pw } }); const c = sessionFrom(j, k.email); setC(c); await after(c); }
+      catch (e) { err(/Email not confirmed/i.test(e.message) ? 'ยังไม่ได้ยืนยันอีเมล กรุณากดลิงก์ยืนยันในอีเมลก่อน' : /Invalid login/i.test(e.message) ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' : 'เข้าสู่ระบบไม่สำเร็จ: ' + e.message); } };
+    if ($('#cUp')) $('#cUp').onclick = async () => { const k = creds(); if (!k) return; err('');
+      try { const j = await req('/auth/v1/signup', { method: 'POST', body: { email: k.email, password: k.pw } });
+        if (j && j.access_token) { const c = sessionFrom(j, k.email); setC(c); await after(c); }
+        else err('สมัครแล้ว กรุณาเปิดอีเมลแล้วกดลิงก์ยืนยัน จากนั้นกลับมากด "เข้าสู่ระบบคลาวด์"'); }
+      catch (e) { err('สมัครไม่สำเร็จ: ' + e.message); } };
+    if ($('#cInit')) $('#cInit').onclick = async () => { const c = getC();
+      try { const at = new Date().toISOString(); const rows = await req('/rest/v1/workspaces', { method: 'POST', token: await token(), prefer: 'return=representation', body: { data: window.DB, pub: makePub(window.DB), updated_at: at } });
+        c.ws = rows[0].id; c.syncedAt = at; c.dirty = false; setC(c); status = 'ok'; toast('อัปโหลดข้อมูลขึ้นคลาวด์แล้ว'); redraw(); }
+      catch (e) { toast('อัปโหลดไม่สำเร็จ: ' + e.message, 'err'); } };
+    if ($('#cSync')) $('#cSync').onclick = async () => { await push(); const n = await pullInbox(false); if (status === 'ok') toast(n ? `ซิงก์แล้ว รับข้อมูลใหม่ ${n} รายการ` : 'ซิงก์แล้ว'); };
+    if ($('#cPull')) $('#cPull').onclick = async () => { if (!await SC.confirmBox('ดึงข้อมูลจากคลาวด์', 'ข้อมูลในเบราว์เซอร์นี้จะถูกแทนที่ด้วยข้อมูลบนคลาวด์ แนะนำให้สำรองข้อมูลก่อน', 'ดึงข้อมูล')) return;
+      try { await pullWorkspace(getC()); toast('ดึงข้อมูลจากคลาวด์แล้ว'); document.getElementById('root').innerHTML = ''; SC.render(); } catch (e) { toast('ดึงข้อมูลไม่สำเร็จ: ' + e.message, 'err'); } };
+    if ($('#cOut')) $('#cOut').onclick = async () => { if (!await SC.confirmBox('ออกจากระบบคลาวด์', 'ข้อมูลในเบราว์เซอร์นี้ยังอยู่ แต่จะไม่ซิงก์ และ QR ใหม่จะใช้ได้เฉพาะเครื่องนี้', 'ออกจากระบบ')) return;
+      const c = getC(); if (c) req('/auth/v1/logout', { method: 'POST', token: c.at }).catch(() => {}); setC(null); redraw(); };
+  }
+  function injectCard() {
+    if (wsStudent || !/^#\/settings$/.test(location.hash.split('?')[0]) || document.getElementById('cloudCard')) return;
+    const anchor = document.getElementById('backupCard'); if (!anchor) return;
+    anchor.insertAdjacentHTML('beforebegin', cardHTML()); bindCard();
+  }
+  document.addEventListener('DOMContentLoaded', () => { new MutationObserver(() => Promise.resolve().then(injectCard)).observe(document.getElementById('root'), { childList: true, subtree: true }); });
+
+  SC.cloud = { makePub, diffOps, applyOps, push, pullInbox, getC };
+})();
