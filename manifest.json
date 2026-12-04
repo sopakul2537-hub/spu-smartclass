@@ -1,0 +1,12 @@
+{
+  "name": "SPU SmartClass",
+  "short_name": "SmartClass",
+  "description": "ระบบห้องเรียนอัจฉริยะสำหรับอาจารย์ มหาวิทยาลัยศรีปทุม",
+  "lang": "th",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F4F8FD",
+  "theme_color": "#0B1F3A",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

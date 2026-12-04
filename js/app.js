@@ -71,8 +71,8 @@
 
   function toast(msg, type = 'ok') {
     let box = $('.toasts'); if (!box) { box = document.createElement('div'); box.className = 'toasts'; document.body.appendChild(box); }
-    const t = document.createElement('div'); t.className = 'toast ' + type; t.innerHTML = ic(type === 'ok' ? 'checkCircle' : 'info') + '<span>' + esc(msg) + '</span>';
-    box.appendChild(t); setTimeout(() => t.remove(), 3200);
+    const t = document.createElement('div'); t.className = 'toast ' + type; t.setAttribute('role', type === 'err' ? 'alert' : 'status'); t.innerHTML = ic(type === 'ok' ? 'checkCircle' : 'info') + '<span>' + esc(msg) + '</span>';
+    box.appendChild(t); setTimeout(() => t.remove(), type === 'err' ? 6000 : 3200);
   }
 
   function modal({ title, body, foot, wide = false, onMount }) {
@@ -120,7 +120,7 @@
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(qrSVG(url, 740));
   }
 
-  function download(name, content, mime = 'text/csv;charset=utf-8') {
+  function download(name, content, mime = 'text/csv;charset=utf-8') { name = String(name).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-');
     const blob = new Blob([mime.startsWith('text/csv') ? '﻿' + content : content], { type: mime });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
@@ -237,7 +237,7 @@
     $('#root').innerHTML = `<div class="login"><section class="login-art"><div class="brand"><div class="brand-mark">SPU</div><div><div class="brand-name" style="color:#fff">SmartClass</div><div class="brand-sub">Sripatum University</div></div></div><h1>ห้องเรียนอัจฉริยะ<br><em>สำหรับการสอนยุคใหม่</em></h1><p>จัดการรายวิชา เช็กชื่อ รับงานผ่าน QR ให้คะแนน และสรุปผลการเรียน ครบในที่เดียว</p><div class="feat"><span>${ic('qr')}ส่งงานผ่าน QR</span><span>${ic('chart')}รายงานเกรดทันที</span><span>${ic('sparkles')}เครื่องมือในชั้นเรียน</span></div></section>
     <section class="login-form"><form class="box" id="loginForm" novalidate><div class="eyebrow" style="font-size:12px;letter-spacing:.16em;color:var(--blue-500);font-weight:600">STAFF SIGN IN</div><h2>เข้าสู่ระบบบุคลากร</h2><p class="muted-text mb">ใช้รหัสพนักงานและ PIN 6 หลัก</p>
     <div class="field"><label for="sid">รหัสพนักงาน</label><input class="input" id="sid" autocomplete="username" value="6950175"></div>
-    <div class="field"><label for="pin">PIN 6 หลัก</label><input class="input pin-input" id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="••••••"><div class="help">ต้นแบบ: 6950175 (อาจารย์) หรือ A0001 (ผู้ดูแลระบบ จัดการข้อมูลอาจารย์ได้) · PIN 123456</div><div class="error-text" id="loginErr" role="alert"></div></div>
+    <div class="field"><label for="pin">PIN 6 หลัก</label><input class="input pin-input" id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="••••••"><div class="help">ใช้ PIN ที่ได้รับจากผู้ดูแลระบบ เข้าครั้งแรกระบบจะให้ตั้ง PIN ใหม่</div><div class="error-text" id="loginErr" role="alert"></div></div>
     <button class="btn btn-primary btn-lg" style="width:100%">เข้าสู่ระบบ ${ic('arrowRight')}</button>
     <p class="small muted-text mt" style="text-align:center">นักศึกษาไม่ต้องเข้าสู่ระบบ ใช้ QR จากอาจารย์เพื่อเช็กชื่อหรือส่งงาน</p></form></section></div>`;
     $('#loginForm').onsubmit = (e) => {
@@ -271,12 +271,12 @@
     for (const c of D().courses) { const unpub = D().materials[c.id].filter(m => !m.published).length; if (unpub) out.push({ prio: 3, title: 'สื่อที่ยังไม่เผยแพร่', sub: `${c.code} · ${unpub} รายการ`, href: `#/course/${c.id}/materials`, badge: `<span class="badge b-grey">ร่าง ${unpub}</span>` }); }
     return out.sort((a, b) => a.prio - b.prio);
   }
-  const BANDS = ['linear-gradient(135deg,#2563C9,#12305A)', 'linear-gradient(135deg,#3B7DD8,#1B3F75)', 'linear-gradient(135deg,#1E4FA8,#071630)'];
+  const BANDS = ['linear-gradient(135deg,#2563C9,#12305A)', 'linear-gradient(135deg,#0E7C86,#0B3D4A)', 'linear-gradient(135deg,#5B4BC4,#241B5C)', 'linear-gradient(135deg,#B4532A,#5A2412)', 'linear-gradient(135deg,#2F7D4F,#123826)', 'linear-gradient(135deg,#8A3B7A,#3A1534)'];
   function courseCard(c) {
     const n = D().enroll[c.id].length; const as = courseAssign(c.id);
     const filled = as.reduce((s, a) => s + Object.values(D().scores[a.id] || {}).filter(v => v != null).length, 0);
     const pct = Math.round(filled / (as.length * n || 1) * 100);
-    return `<article class="card course-card" tabindex="0" data-href="#/course/${c.id}"><div class="course-band" style="background:${BANDS[c.color % 3]}"><span class="sec">กลุ่ม ${esc(c.section)} · ${esc(c.term)}</span><span class="code">${esc(c.code)}</span></div><div class="course-body"><div class="flex" style="justify-content:space-between;align-items:flex-start;gap:8px"><h3>${esc(c.name)}</h3>${(c.status || 'เปิดสอน') === 'เปิดสอน' ? '' : `<span class="badge ${c.status === 'ร่าง' ? 'b-warn' : 'b-grey'}" style="flex:none">${esc(c.status)}</span>`}</div><div class="course-meta"><span>${ic('users')}${n} คน</span><span>${ic('clipboard')}${as.length} งาน</span><span>${ic('layers')}${esc(c.mode)}</span></div><div><div class="flex small muted-text" style="justify-content:space-between"><span>ความครบของคะแนน</span><b style="color:var(--ink)">${pct}%</b></div><div class="progress mt-s" style="margin-top:6px"><i style="width:${pct}%"></i></div></div></div></article>`;
+    return `<article class="card course-card" tabindex="0" data-href="#/course/${c.id}"><div class="course-band" style="background:${BANDS[(c.color || 0) % BANDS.length]}"><span class="sec">กลุ่ม ${esc(c.section)} · ${esc(c.term)}</span><span class="code">${esc(c.code)}</span></div><div class="course-body"><div class="flex" style="justify-content:space-between;align-items:flex-start;gap:8px"><h3>${esc(c.name)}</h3>${(c.status || 'เปิดสอน') === 'เปิดสอน' ? '' : `<span class="badge ${c.status === 'ร่าง' ? 'b-warn' : 'b-grey'}" style="flex:none">${esc(c.status)}</span>`}</div><div class="course-meta"><span>${ic('users')}${n} คน</span><span>${ic('clipboard')}${as.length} งาน</span><span>${ic('layers')}${esc(c.mode)}</span></div><div><div class="flex small muted-text" style="justify-content:space-between"><span>ความครบของคะแนน</span><b style="color:var(--ink)">${pct}%</b></div><div class="progress mt-s" style="margin-top:6px"><i style="width:${pct}%"></i></div></div></div></article>`;
   }
   function bindCards(root) { $$('[data-href]', root).forEach(el => { el.onclick = () => location.hash = el.dataset.href.slice(1); el.onkeydown = (e) => { if (e.key === 'Enter') el.click(); }; }); }
 

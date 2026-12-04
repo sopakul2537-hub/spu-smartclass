@@ -172,7 +172,14 @@
       (db.portfolio || []).forEach(p => { if (p.owner === 'T1001') p.owner = '6950175'; });
       try { const ss = JSON.parse(sessionStorage.getItem('spu-sc-session')); if (ss && ss.id === 'T1001') sessionStorage.setItem('spu-sc-session', JSON.stringify(t)); } catch (e) {} } }
   window.DB = db;
-  window.saveDB = function () { try { localStorage.setItem(KEY, JSON.stringify(window.DB)); } catch (e) { console.warn(e); } };
+  let warned = 0;
+  window.saveDB = function () {
+    try { localStorage.setItem(KEY, JSON.stringify(window.DB)); return true; } catch (e) {
+      console.warn(e);
+      if (Date.now() - warned > 8000 && window.SC && window.SC.toast) { warned = Date.now(); window.SC.toast('บันทึกข้อมูลไม่สำเร็จ พื้นที่เก็บข้อมูลของเบราว์เซอร์อาจเต็ม กรุณาสำรองข้อมูลที่หน้าตั้งค่า แล้วลบไฟล์แนบหรือข้อมูลที่ไม่ใช้', 'err'); }
+      return false;
+    }
+  };
   window.resetDB = function () { localStorage.removeItem(KEY); location.reload(); };
   window.saveDB();
 })();
