@@ -1494,3 +1494,4 @@ table.tbl.multi-tbl th.mt-grade{color:var(--ink);font-weight:700}
 .setup-steps{margin:8px 0 8px 18px;line-height:1.7}.tiny-code{font-size:11.5px;white-space:pre;height:120px}
 .tbl.tidy.even th:not(.tc-act):not(.tc-tiny):not(.tc-field),.tbl.tidy.even td:not(.tc-act):not(.tc-tiny):not(.tc-field){width:auto}
 .each-list{display:flex;flex-direction:column;gap:6px;margin-top:8px;max-height:280px;overflow:auto}.each-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px;align-items:center;font-size:13.5px}
+.drive-frame{width:100%;height:260px;border:1px solid var(--line);border-radius:10px;background:#fff}

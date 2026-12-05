@@ -57,6 +57,40 @@
     doc.destroy && doc.destroy();
     return { slides, meta };
   }
+  /* สไลด์ที่เป็นภาพทั้งหน้า (เช่น ส่งออกจาก Canva) ไม่มีข้อความให้อ่าน: อ่านหัวข้อจากภาพหน้าแรกด้วย OCR (Tesseract ทำงานในเครื่อง ไม่ส่งไฟล์ออกไปไหน) */
+  let ocrWorker = null;
+  const V = 'js/vendor/tesseract/';
+  const loadScript = (src) => new Promise((res, rej) => { if (window.Tesseract) return res(); const sc = document.createElement('script'); sc.src = src; sc.onload = res; sc.onerror = () => rej(new Error('load ' + src)); document.head.appendChild(sc); });
+  async function getOcr() {
+    if (ocrWorker) return ocrWorker;
+    await loadScript(new URL(V + 'tesseract.min.js', location.href).href);
+    const simd = WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]));
+    ocrWorker = window.Tesseract.createWorker(['tha', 'eng'], 1, {
+      workerPath: new URL(V + 'worker.min.js', location.href).href, workerBlobURL: false,
+      corePath: new URL(V + (simd ? 'tesseract-core-simd-lstm.wasm.js' : 'tesseract-core-lstm.wasm.js'), location.href).href,
+      langPath: new URL(V + 'lang', location.href).href, gzip: false,
+    });
+    return ocrWorker;
+  }
+  async function ocrTitle(bytes) {
+    const lib = await loadPdf(); const doc = await lib.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
+    try {
+      const page = await doc.getPage(1); const vp0 = page.getViewport({ scale: 1 }); const vp = page.getViewport({ scale: Math.min(3, 1800 / vp0.width) });
+      const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+      await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+      const w = await getOcr(); const { data } = await w.recognize(cv, {}, { blocks: true, text: false });
+      const lines = [];
+      (data.blocks || []).forEach(b => (b.paragraphs || []).forEach(pg => (pg.lines || []).forEach(l => {
+        const t = tidy(String(l.text || '').replace(/\s+/g, ' ').replace(/(?<=[฀-๿]) (?=[฀-๿])/g, ''));
+        const letters = (t.match(/[A-Za-zก-ฮ]/g) || []).length;
+        if (l.confidence >= 55 && letters >= 4 && letters / t.length > 0.6) lines.push({ t, h: l.bbox.y1 - l.bbox.y0, y: l.bbox.y0 });
+      })));
+      if (!lines.length) return '';
+      const maxH = Math.max(...lines.map(l => l.h)); const big = lines.filter(l => l.h >= maxH * 0.75).sort((a, b) => a.y - b.y);
+      let title = big[0].t; for (let i = 1; i < big.length && title.length < 70; i++) if (big[i].y - big[i - 1].y < maxH * 2.2) title += ' ' + big[i].t; else break;
+      return title.slice(0, 120);
+    } finally { doc.destroy && doc.destroy(); }
+  }
   function pdfTitle(bytes) {
     const s = new TextDecoder('latin1').decode(bytes.subarray(0, Math.min(bytes.length, 400000))) + new TextDecoder('latin1').decode(bytes.subarray(Math.max(0, bytes.length - 200000)));
     let m = s.match(/\/Title\s*<([0-9A-Fa-f\s]+)>/); if (m) { const h = m[1].replace(/\s/g, ''); if (/^feff/i.test(h)) { let o = ''; for (let i = 4; i + 3 < h.length; i += 4) o += String.fromCharCode(parseInt(h.substr(i, 4), 16)); return tidy(o); } }
@@ -76,7 +110,7 @@
     let slides = [], meta = '';
     try {
       if (ext === 'pptx' || ext === 'ppsx') ({ slides, meta } = await readPptx(bytes));
-      else if (ext === 'pdf') { try { ({ slides, meta } = await readPdf(bytes)); } catch (e) { console.warn(e); meta = pdfTitle(bytes); } }
+      else if (ext === 'pdf') { try { ({ slides, meta } = await readPdf(bytes.slice())); } catch (e) { console.warn(e); meta = pdfTitle(bytes); } }
     } catch (e) { out.note = 'อ่านเนื้อหาไฟล์ไม่ได้ ใช้ชื่อไฟล์แทน'; }
     out.slides = slides.length;
     // สัปดาห์: ชื่อไฟล์ > หน้าแรก > ชื่อเอกสาร
@@ -89,7 +123,11 @@
     if (slides[0]) cands.push(slides[0].title, slides[0].sub, ...slides[0].body.slice(0, 2));
     if (slides[1]) cands.push(slides[1].title);
     cands.push(meta, fileBase);
-    for (const c0 of cands) { const t = cleanTopic(c0); if (t && t.length >= 3 && t.length <= 160 && !isCourse(t) && !/^\d+$/.test(t) && !/^(อ\.|ดร\.|ผศ\.|รศ\.|ศ\.|อาจารย์)/.test(t)) { out.topic = t; break; } }
+    const okT = (t) => t && t.length >= 3 && t.length <= 160 && !isCourse(t) && !/^\d+$/.test(t) && !/^(อ\.|ดร\.|ผศ\.|รศ\.|ศ\.|อาจารย์)/.test(t);
+    for (const c0 of cands.slice(0, -1)) { const t = cleanTopic(c0); if (okT(t)) { out.topic = t; break; } }
+    // ไม่มีข้อความในสไลด์ (เป็นภาพ) → อ่านจากภาพหน้าแรก
+    if (!out.topic && ext === 'pdf' && bytes.length && !slides.some(x => x.title)) { try { const t = cleanTopic(await ocrTitle(bytes)); if (okT(t)) { out.topic = t; out.note = 'หัวข้ออ่านจากภาพสไลด์หน้าแรก ควรตรวจทานตัวสะกด'; } } catch (e) { console.warn('ocr', e); } }
+    if (!out.topic) { const t = cleanTopic(fileBase); if (okT(t)) out.topic = t; }
     // กิจกรรม: สไลด์ที่มีคำว่ากิจกรรม ใบงาน แบบฝึกหัด ฯลฯ
     const acts = []; slides.forEach(x => { if (ACT_RE.test(x.title) && !acts.includes(x.title)) acts.push(cleanTopic(x.title)); });
     out.activity = acts.filter(Boolean).slice(0, 3).join(', ').slice(0, 200);
