@@ -147,23 +147,50 @@
 
   /* ---------- Timer ---------- */
   route('/tools/timer', (v) => {
-    let total = 300, left = 300, t = null, sound = localStorage.getItem('spu-sc-timer-sound') !== '0';
-    const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    let mode = 'down', total = 300, left = 300, up = 0, t = null, laps = [], sound = localStorage.getItem('spu-sc-timer-sound') !== '0';
+    const fmt = (s) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : String(m).padStart(2, '0')) + ':' + String(x).padStart(2, '0'); };
     const beep = () => { if (!sound) return; try { const a = new (window.AudioContext || window.webkitAudioContext)(); [0, .35, .7].forEach(d => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(.25, a.currentTime + d); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + d + .3); o.start(a.currentTime + d); o.stop(a.currentTime + d + .3); }); } catch (e) { } };
-    v.innerHTML = back('/tools', 'นาฬิกาจับเวลา', '', `<button class="btn btn-ghost" data-fs>${ic('screen')}เต็มจอ</button>`) + `<section class="card tm-card" id="tc"><div class="tm-presets">${[1, 2, 3, 5, 10, 15, 30].map(m => `<button class="btn btn-soft btn-sm" data-m="${m}">${m} นาที</button>`).join('')}<span class="tm-custom"><input class="input input-sm mono" id="cm" type="number" min="0" max="180" value="5" aria-label="นาที"><span>:</span><input class="input input-sm mono" id="cs" type="number" min="0" max="59" value="0" aria-label="วินาที"><button class="btn btn-ghost btn-sm" id="cset">ตั้งเวลา</button></span></div>
-      <div class="timer-face" id="face" aria-live="off">05:00</div><div class="tm-label" id="tml">พร้อมเริ่ม</div><div class="progress tm-prog"><i id="bar" style="width:100%"></i></div>
-      <div class="tm-btns"><button class="btn btn-primary btn-lg" id="ss">${ic('timer')}เริ่ม</button><button class="btn btn-ghost btn-lg" id="add1">+1 นาที</button><button class="btn btn-ghost btn-lg" id="rs">รีเซ็ต</button><label class="sv-switch"><input type="checkbox" id="snd" ${sound ? 'checked' : ''}><i></i>เสียงเตือนเมื่อหมดเวลา</label></div></section>`;
-    const draw = () => { $('#face').textContent = fmt(left); $('#bar').style.width = (total ? left / total * 100 : 0) + '%'; const c = $('#tc'); c.classList.toggle('warn', left > 0 && left <= 10); c.classList.toggle('done', left <= 0); };
+    const R = 140, C = 2 * Math.PI * R;
+    v.innerHTML = back('/tools', 'นาฬิกาจับเวลา', '', `<button class="btn btn-ghost" data-fs>${ic('screen')}เต็มจอ</button>`) + `<div class="wh-layout tm-layout"><section class="card wh-stage tm-stage" id="tc">
+        <div class="seg tm-mode"><button type="button" data-mode="down" class="on">นับถอยหลัง</button><button type="button" data-mode="up">จับเวลาเดินหน้า</button></div>
+        <input class="tm-title" id="tmT" placeholder="พิมพ์ชื่อกิจกรรม เช่น ทำแบบฝึกหัดบทที่ 3" maxlength="80" aria-label="ชื่อกิจกรรม">
+        <div class="tm-ring"><svg viewBox="0 0 320 320" aria-hidden="true"><circle cx="160" cy="160" r="${R}" class="tm-track"/><circle cx="160" cy="160" r="${R}" class="tm-arc" id="arc" stroke-dasharray="${C}" stroke-dashoffset="0"/></svg>
+          <div class="tm-in"><div class="timer-face" id="face" aria-live="off">05:00</div><div class="tm-label" id="tml">พร้อมเริ่ม</div><div class="tm-end small muted-text" id="tmEnd"></div></div></div>
+        <div class="wh-actions"><button class="btn btn-primary btn-lg tm-main" id="ss">${ic('timer')}เริ่ม</button><button class="btn btn-ghost btn-lg" id="add1">+1 นาที</button><button class="btn btn-ghost btn-lg" id="lap">จดเวลา</button><button class="btn btn-ghost btn-lg" id="rs">รีเซ็ต</button></div>
+        <p class="small muted-text tm-keys">คีย์ลัด: <kbd>Space</kbd> เริ่ม/หยุด · <kbd>R</kbd> รีเซ็ต · <kbd>L</kbd> จดเวลา · <kbd>F</kbd> เต็มจอ</p></section>
+      <div class="wh-side"><section class="card wh-panel" id="setP"><div class="wh-ph"><h3>${ic('timer')}ตั้งเวลา</h3></div>
+        <div class="tm-presets">${[1, 2, 3, 5, 10, 15, 20, 30].map(m => `<button class="btn btn-soft btn-sm" data-m="${m}">${m} นาที</button>`).join('')}</div>
+        <div class="field mt"><label>กำหนดเอง (นาที : วินาที)</label><div class="tm-custom"><input class="input mono" id="cm" type="number" min="0" max="600" value="5" aria-label="นาที"><span>:</span><input class="input mono" id="cs" type="number" min="0" max="59" value="0" aria-label="วินาที"><button class="btn btn-primary" id="cset">ตั้งเวลา</button></div></div>
+        <div class="tm-opts"><label class="sv-switch"><input type="checkbox" id="snd" ${sound ? 'checked' : ''}><i></i>เสียงเตือนเมื่อหมดเวลา</label></div></section>
+      <section class="card wh-panel wh-picked"><div class="wh-ph"><h3>${ic('clock')}บันทึกเวลา</h3><span class="badge b-grey" id="lapN">0</span></div><ol class="wh-plist" id="laps"></ol><div class="res-bar">${resBtns('lp')}</div></section></div></div>
+      <div class="tm-over" id="over" hidden><div><div class="tm-over-t">หมดเวลา!</div><div class="tm-over-s" id="overS"></div><button class="btn btn-lg" id="overX">ปิด</button></div></div>`;
+    const elapsed = () => mode === 'down' ? total - left : up;
+    const draw = () => { const c = $('#tc'); const sec = mode === 'down' ? left : up; $('#face').textContent = fmt(sec);
+      const frac = mode === 'down' ? (total ? left / total : 0) : (up % 60) / 60; $('#arc').style.strokeDashoffset = String(C * (1 - frac));
+      c.classList.toggle('warn', mode === 'down' && left > 10 && left <= Math.max(30, total * .2)); c.classList.toggle('crit', mode === 'down' && left > 0 && left <= 10); c.classList.toggle('done', mode === 'down' && left <= 0);
+      $('#face').classList.toggle('long', sec >= 3600);
+      $('#tmEnd').textContent = t && mode === 'down' ? 'สิ้นสุดเวลา ' + new Date(Date.now() + left * 1000).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.' : '';
+      $('#lapN').textContent = laps.length; $('#laps').innerHTML = laps.map((l, k) => `<li><span class="n">${k + 1}</span><span class="t mono">${fmt(l.at)}</span><span class="tm">+${fmt(l.d)}</span></li>`).join('') || `<li class="wh-empty">กด "จดเวลา" เพื่อบันทึกเวลาระหว่างทำกิจกรรม</li>`;
+      $('#lpCopy').disabled = $('#lpXp').disabled = !laps.length; $('#add1').hidden = mode === 'up'; };
     const label = (x) => { $('#tml').textContent = x; };
-    const stop = (why) => { clearInterval(t); t = null; $('#ss').innerHTML = `${ic('timer')}${left > 0 && left < total ? 'ทำต่อ' : 'เริ่ม'}`; if (why) label(why); };
-    const set = (sec) => { stop(); total = left = Math.max(1, sec); draw(); label('พร้อมเริ่ม'); };
+    const stop = (why) => { clearInterval(t); t = null; $('#ss').innerHTML = `${ic('timer')}${elapsed() > 0 && !(mode === 'down' && left <= 0) ? 'ทำต่อ' : 'เริ่ม'}`; $('#tc').classList.remove('run'); if (why) label(why); draw(); };
+    const set = (sec) => { mode = 'down'; $$('[data-mode]').forEach(x => x.classList.toggle('on', x.dataset.mode === 'down')); $('#setP').classList.remove('dim'); stop(); total = left = Math.max(1, sec); laps = []; $('#over').hidden = true; draw(); label('พร้อมเริ่ม'); };
     $$('[data-m]').forEach(b => b.onclick = () => set(+b.dataset.m * 60));
     $('#cset').onclick = () => set((+$('#cm').value || 0) * 60 + Math.min(59, +$('#cs').value || 0));
-    $('#add1').onclick = () => { left += 60; total = Math.max(total, left); draw(); };
+    $$('[data-mode]').forEach(b => b.onclick = () => { if (b.dataset.mode === mode) return; stop(); mode = b.dataset.mode; $$('[data-mode]').forEach(x => x.classList.toggle('on', x === b)); up = 0; left = total; laps = []; $('#setP').classList.toggle('dim', mode === 'up'); draw(); label(mode === 'up' ? 'จับเวลาเดินหน้า พร้อมเริ่ม' : 'พร้อมเริ่ม'); stop(); });
+    $('#add1').onclick = () => { left += 60; total = Math.max(total, left); $('#over').hidden = true; draw(); };
     $('#snd').onchange = (e) => { sound = e.target.checked; localStorage.setItem('spu-sc-timer-sound', sound ? '1' : '0'); };
-    $('#ss').onclick = () => { if (t) return stop('หยุดชั่วคราว'); if (left <= 0) left = total; $('#ss').innerHTML = 'หยุด'; label('กำลังจับเวลา'); draw();
-      t = setInterval(() => { if (!document.body.contains($('#face'))) return clearInterval(t); left--; draw(); if (left <= 0) { stop('หมดเวลา!'); beep(); toast('หมดเวลา!'); } }, 1000); };
-    $('#rs').onclick = () => { stop(); left = total; draw(); label('พร้อมเริ่ม'); };
+    $('#lap').onclick = () => { const at = elapsed(); if (at <= 0) return toast('เริ่มจับเวลาก่อนจึงจดเวลาได้', 'err'); laps.push({ at, d: at - (laps.length ? laps[laps.length - 1].at : 0), clock: stamp() }); draw(); };
+    $('#ss').onclick = () => { if (t) return stop('หยุดชั่วคราว'); if (mode === 'down' && left <= 0) left = total; $('#over').hidden = true; $('#ss').innerHTML = `${ic('timer')}หยุด`; $('#tc').classList.add('run'); label(mode === 'down' ? 'กำลังนับถอยหลัง' : 'กำลังจับเวลา');
+      t = setInterval(() => { if (!document.body.contains($('#face'))) return clearInterval(t); if (mode === 'up') { up++; draw(); return; } left--; draw();
+        if (left <= 0) { stop('หมดเวลา!'); beep(); $('#overS').textContent = $('#tmT').value.trim() || ('ครบ ' + fmt(total)); $('#over').hidden = false; } }, 1000); draw(); };
+    $('#rs').onclick = () => { stop(); left = total; up = 0; laps = []; $('#over').hidden = true; draw(); label('พร้อมเริ่ม'); };
+    $('#overX').onclick = () => { $('#over').hidden = true; };
+    $('#lpCopy').onclick = () => copyText(($('#tmT').value.trim() || 'บันทึกเวลา') + '\n' + laps.map((l, k) => `${k + 1}. ${fmt(l.at)} (+${fmt(l.d)})`).join('\n'));
+    $('#lpXp').onclick = () => exportRows(`บันทึกเวลา-${fileDay()}`, [['ครั้งที่', 'เวลาที่ผ่านไป', 'ห่างจากครั้งก่อน', 'เวลาที่จด', 'กิจกรรม'], ...laps.map((l, k) => [k + 1, fmt(l.at), fmt(l.d), l.clock, $('#tmT').value.trim()])]);
+    const key = (e) => { if (!document.body.contains($('#face'))) return document.removeEventListener('keydown', key); if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+      const k = e.key.toLowerCase(); if (k === ' ') { e.preventDefault(); $('#ss').click(); } else if (k === 'r') $('#rs').click(); else if (k === 'l') $('#lap').click(); else if (k === 'f') document.querySelector('[data-fs]')?.click(); };
+    document.addEventListener('keydown', key);
     draw();
   }, { nav: '/tools', crumbs: cr('นาฬิกาจับเวลา') });
 

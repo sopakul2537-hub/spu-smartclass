@@ -180,16 +180,36 @@
   const cr = (t) => () => `<a href="#/tools">กิจกรรมในชั้นเรียน</a> / <b>${t}</b>`;
 
   route('/tools/examclock', (v) => {
-    const pad = (n) => String(n).padStart(2, '0'); const now = new Date(); const st = `${pad(now.getHours())}:${pad(now.getMinutes())}`; const en = new Date(now.getTime() + 90 * 60000);
-    v.innerHTML = pageHead({ title: 'นาฬิกาจับเวลาสอบ', sub: 'แสดงเวลาปัจจุบัน เวลาที่เหลือ และเวลาส่งงานแบบเต็มจอ', back: '/tools', actions: `<button class="btn btn-primary" id="fs">เต็มจอ</button>` }) +
-      `<section class="card card-pad mb"><div class="grid g4" style="gap:14px;align-items:end"><div class="field" style="margin:0"><label>ชื่อการสอบ</label><input class="input" id="tt" value="สอบกลางภาค BUS101"></div><div class="field" style="margin:0"><label>เริ่ม</label><input class="input" type="time" id="s" value="${st}"></div><div class="field" style="margin:0"><label>สิ้นสุด / ส่งกระดาษ</label><input class="input" type="time" id="e" value="${pad(en.getHours())}:${pad(en.getMinutes())}"></div><div class="field" style="margin:0"><label>แจ้งเตือนก่อนหมดเวลา (นาที)</label><input class="input" type="number" id="w" value="15" min="1"></div></div></section>
-      <section class="exam-clock" id="ec"><div class="ec-title" id="ecT"></div><div class="ec-now" id="ecN">--:--:--</div><div class="ec-grid"><div><span>เริ่ม</span><b id="ecS"></b></div><div><span>เหลือเวลา</span><b id="ecL"></b></div><div><span>สิ้นสุด</span><b id="ecE"></b></div></div><div class="progress ec-bar"><i id="ecB"></i></div><div class="ec-msg" id="ecM"></div></section>`;
-    const tick = () => { if (!document.body.contains($('#ec'))) return clearInterval(tm); const d = new Date(); const ds = d.toISOString().slice(0, 10); const S = new Date(`${ds}T${$('#s').value || '00:00'}`), E = new Date(`${ds}T${$('#e').value || '00:00'}`); const warn = (+$('#w').value || 15) * 60000;
-      $('#ecT').textContent = $('#tt').value; $('#ecN').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; $('#ecS').textContent = $('#s').value + ' น.'; $('#ecE').textContent = $('#e').value + ' น.';
-      const left = E - d, total = Math.max(1, E - S); const L = Math.max(0, left); $('#ecL').textContent = d < S ? 'ยังไม่เริ่ม' : `${pad(Math.floor(L / 3600000))}:${pad(Math.floor(L / 60000) % 60)}:${pad(Math.floor(L / 1000) % 60)}`;
-      $('#ecB').style.width = Math.min(100, Math.max(0, (d - S) / total * 100)) + '%'; const ec = $('#ec'); ec.classList.toggle('warn', left > 0 && left <= warn); ec.classList.toggle('over', left <= 0);
-      $('#ecM').textContent = d < S ? 'รอเริ่มสอบ' : left <= 0 ? 'หมดเวลา กรุณาวางปากกาและส่งกระดาษคำตอบ' : left <= warn ? `เหลือเวลาไม่ถึง ${Math.ceil(left / 60000)} นาที กรุณาตรวจทานคำตอบ` : 'ห้ามใช้อุปกรณ์สื่อสารระหว่างสอบ'; };
-    const tm = setInterval(tick, 1000); tick(); ['tt', 's', 'e', 'w'].forEach(id => $('#' + id).oninput = tick);
+    const pad = (n) => String(n).padStart(2, '0'); const now = new Date(); const KEY = 'spu-sc-examclock';
+    const THEMES = [['navy', 'กรมท่า', '#0B1F3A', '#1E4FA8'], ['night', 'ดำ', '#0A0A0F', '#1F2937'], ['green', 'เขียว', '#052E1C', '#0F7A4A'], ['purple', 'ม่วง', '#2A0B4A', '#6D28D9'], ['maroon', 'เลือดหมู', '#3B0A14', '#8E1B33'], ['light', 'สว่าง', '#F8FAFC', '#E2E8F0']];
+    let cfg = {}; try { cfg = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { }
+    const en = new Date(now.getTime() + 90 * 60000);
+    const c0 = { tt: cfg.tt || 'สอบกลางภาค BUS101', room: cfg.room || '', s: `${pad(now.getHours())}:${pad(now.getMinutes())}`, e: `${pad(en.getHours())}:${pad(en.getMinutes())}`, w: cfg.w || 15, note: cfg.note ?? 'ห้ามใช้อุปกรณ์สื่อสารระหว่างสอบ', theme: cfg.theme || 'navy' };
+    v.innerHTML = pageHead({ title: 'นาฬิกาจับเวลาสอบ', sub: 'แสดงเวลาปัจจุบัน เวลาที่เหลือ และเวลาส่งงานแบบเต็มจอ', back: '/tools', actions: `<button class="btn btn-ghost" id="fs">${ic('screen')}เต็มจอ</button>` }) +
+      `<section class="card ec-set"><div class="ec-fields">
+        <div class="field"><label>ชื่อการสอบ</label><input class="input" id="tt" value="${esc(c0.tt)}"></div>
+        <div class="field"><label>ห้องสอบ (ถ้ามี)</label><input class="input" id="room" value="${esc(c0.room)}" placeholder="เช่น อาคาร 11 ห้อง 1105"></div>
+        <div class="field"><label>เริ่ม</label><input class="input" type="time" id="s" value="${c0.s}"></div>
+        <div class="field"><label>สิ้นสุด / ส่งกระดาษ</label><div class="ec-endrow"><input class="input" type="time" id="e" value="${c0.e}"><button class="btn btn-ghost btn-sm" id="ext" title="ขยายเวลาสอบ 5 นาที">+5 นาที</button></div></div>
+        <div class="field"><label>เตือนก่อนหมดเวลา (นาที)</label><input class="input" type="number" id="w" value="${c0.w}" min="1"></div>
+        <div class="field ec-note"><label>ข้อความแจ้งระหว่างสอบ</label><input class="input" id="note" value="${esc(c0.note)}" placeholder="เช่น ห้ามใช้อุปกรณ์สื่อสารระหว่างสอบ"></div></div>
+        <div class="ec-themes"><span class="small muted-text">โทนสี</span>${THEMES.map(([k, n, a, b]) => `<button type="button" class="ec-sw ${k === c0.theme ? 'on' : ''}" data-th="${k}" title="${n}" aria-label="โทนสี${n}" style="background:linear-gradient(135deg,${a},${b})"></button>`).join('')}<span class="grow"></span><span class="small muted-text">ช่วงเตือนจะเปลี่ยนเป็นสีส้ม และเมื่อหมดเวลาจะเป็นสีแดงโดยอัตโนมัติ</span></div></section>
+      <section class="exam-clock" id="ec" data-theme="${c0.theme}"><div class="ec-title" id="ecT"></div><div class="ec-room" id="ecR"></div><div class="ec-now" id="ecN">--:--:--</div><div class="ec-grid"><div><span>เริ่ม</span><b id="ecS"></b></div><div class="ec-left"><span>เหลือเวลา</span><b id="ecL"></b></div><div><span>สิ้นสุด</span><b id="ecE"></b></div></div><div class="ec-barwrap"><div class="progress ec-bar"><i id="ecB"></i></div><div class="ec-pct" id="ecP"></div></div><div class="ec-msg" id="ecM"></div></section>`;
+    const keep = () => localStorage.setItem(KEY, JSON.stringify({ tt: $('#tt').value, room: $('#room').value, w: +$('#w').value || 15, note: $('#note').value, theme: $('#ec').dataset.theme }));
+    /* ใช้วันที่ตามเวลาท้องถิ่น (เดิมใช้วันที่ UTC ทำให้หลังเที่ยงคืนแสดง "หมดเวลา" ทันที) และรองรับการสอบข้ามเที่ยงคืน */
+    const at = (base, hm) => { const [h, m] = (hm || '00:00').split(':').map(Number); const x = new Date(base); x.setHours(h, m, 0, 0); return x; };
+    const span = (d) => { const S = at(d, $('#s').value); let E = at(d, $('#e').value); if (E <= S) E = new Date(E.getTime() + 86400000);
+      if (d < S && E - 86400000 > d) return [new Date(S.getTime() - 86400000), new Date(E.getTime() - 86400000)]; return [S, E]; };
+    const hms = (L) => `${pad(Math.floor(L / 3600000))}:${pad(Math.floor(L / 60000) % 60)}:${pad(Math.floor(L / 1000) % 60)}`;
+    const tick = () => { if (!document.body.contains($('#ec'))) return clearInterval(tm); const d = new Date(); const [S, E] = span(d); const warn = (+$('#w').value || 15) * 60000;
+      $('#ecT').textContent = $('#tt').value; $('#ecR').textContent = $('#room').value; $('#ecN').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; $('#ecS').textContent = $('#s').value + ' น.'; $('#ecE').textContent = $('#e').value + ' น.';
+      const left = E - d, total = Math.max(1, E - S); const L = Math.max(0, left); $('#ecL').textContent = d < S ? 'ยังไม่เริ่ม' : hms(L);
+      const pct = Math.min(100, Math.max(0, (d - S) / total * 100)); $('#ecB').style.width = pct + '%'; $('#ecP').textContent = d < S ? `เริ่มสอบในอีก ${hms(S - d)}` : left > 0 ? `ผ่านไปแล้ว ${Math.floor((d - S) / 60000)} นาที (${Math.round(pct)}%)` : 'สิ้นสุดเวลาสอบ';
+      const ec = $('#ec'); ec.classList.toggle('warn', d >= S && left > 0 && left <= warn); ec.classList.toggle('over', left <= 0);
+      $('#ecM').textContent = d < S ? 'รอเริ่มสอบ' : left <= 0 ? 'หมดเวลา กรุณาวางปากกาและส่งกระดาษคำตอบ' : left <= warn ? `เหลือเวลาไม่ถึง ${Math.ceil(left / 60000)} นาที กรุณาตรวจทานคำตอบ` : $('#note').value; };
+    const tm = setInterval(tick, 1000); tick(); ['tt', 'room', 's', 'e', 'w', 'note'].forEach(id => $('#' + id).oninput = () => { tick(); keep(); });
+    $$('[data-th]').forEach(b => b.onclick = () => { $$('[data-th]').forEach(x => x.classList.toggle('on', x === b)); $('#ec').dataset.theme = b.dataset.th; keep(); });
+    $('#ext').onclick = () => { const [h, m] = ($('#e').value || '00:00').split(':').map(Number); const t = (h * 60 + m + 5) % 1440; $('#e').value = `${pad(Math.floor(t / 60))}:${pad(t % 60)}`; tick(); toast('ขยายเวลาสอบ 5 นาทีแล้ว'); };
     $('#fs').onclick = () => $('#ec').requestFullscreen?.();
   }, { nav: '/tools', crumbs: cr('นาฬิกาจับเวลาสอบ') });
 })();
