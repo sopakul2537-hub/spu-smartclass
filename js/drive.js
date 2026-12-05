@@ -46,9 +46,10 @@ function doGet(e) {
     const mats = () => SC.D().materials[c.id] = SC.D().materials[c.id] || [];
     const only = opts.only ? new Set(opts.only) : null;
     let rows = []; // {name, url, path, target: matId | 'new' | ''}
+    if (opts.folder) { c.driveFolder = opts.folder; SC.save(); }
     const p = prefs();
-    const body = `<div class="seg" role="tablist" id="dmode"><button data-m="auto" class="on">ดึงจากโฟลเดอร์ Drive อัตโนมัติ</button><button data-m="paste">วางลิงก์ไฟล์เอง</button></div>
-      <div id="dAuto" class="mt">
+    const body = `<div class="seg" role="tablist" id="dmode"><button data-m="paste">คัดลอกจาก Drive มาวาง (ไม่ต้องตั้งค่า)</button><button data-m="auto">ดึงอัตโนมัติจากโฟลเดอร์ (ตั้งค่าครั้งเดียว)</button></div>
+      <div id="dAuto" class="mt" hidden>
         <div class="field"><label>ลิงก์โฟลเดอร์รายวิชาใน Google Drive</label><div class="flex"><input class="input" id="dFolder" placeholder="https://drive.google.com/drive/folders/..." value="${esc(opts.folder || c.driveFolder || '')}"><button class="btn btn-primary" id="dFetch">${ic('download')}ดึงรายชื่อไฟล์</button></div></div>
         <label class="tgl small"><input type="checkbox" id="dShare"> ตั้งค่าไฟล์ในโฟลเดอร์ให้ "ทุกคนที่มีลิงก์ดูได้" ด้วย (ให้นักศึกษาเปิดได้)</label>
         <details class="mt" id="dSetup" ${p.driveScript ? '' : 'open'}><summary><b>${p.driveScript ? 'ตั้งค่าการเชื่อม Google Drive (ทำแล้ว)' : 'ตั้งค่าครั้งแรก (ทำครั้งเดียว ประมาณ 3 นาที)'}</b></summary>
@@ -61,10 +62,14 @@ function doGet(e) {
           <p class="small muted-text">สคริปต์ทำงานในบัญชีของอาจารย์เอง และมีรหัสลับเฉพาะ คนที่ไม่มีรหัสจะเรียกดูไม่ได้ ระบบนี้เก็บเฉพาะลิงก์ ไม่ได้เก็บตัวไฟล์</p>
         </details>
       </div>
-      <div id="dPaste" class="mt" hidden>
-        <p class="small muted-text">วางลิงก์ไฟล์บรรทัดละหนึ่งไฟล์ จะใส่ชื่อไฟล์ไว้หน้าลิงก์ก็ได้ เช่น <span class="mono">บทที่ 1.pdf  https://drive.google.com/file/d/...</span> ถ้าไม่มีชื่อ ระบบจะเรียงให้สื่อที่ยังไม่มีลิงก์ตามลำดับสัปดาห์ แล้วปรับเองได้ในตาราง</p>
-        <textarea class="input" id="dText" rows="5" placeholder="บทที่ 1.pdf https://drive.google.com/file/d/..."></textarea>
+      <div id="dPaste" class="mt">
+        <ol class="small setup-steps"><li>เปิดโฟลเดอร์รายวิชาใน Google Drive ${c.driveFolder ? `(<a href="${esc(c.driveFolder)}" target="_blank" rel="noopener">เปิดโฟลเดอร์</a>)` : ''}</li>
+        <li>กด <b>Ctrl+A</b> เพื่อเลือกไฟล์ทั้งหมด (หรือกด Ctrl ค้างแล้วคลิกเลือกเฉพาะไฟล์ที่ต้องการ) แล้วกด <b>Ctrl+C</b></li>
+        <li>กลับมาคลิกในกล่องด้านล่าง แล้วกด <b>Ctrl+V</b> ระบบจะอ่านชื่อไฟล์และลิงก์ แล้วจับคู่กับสื่อให้เอง</li></ol>
+        <p class="small muted-text">วางลิงก์เองก็ได้ บรรทัดละไฟล์ ใส่ชื่อไฟล์ไว้หน้าลิงก์ เช่น <span class="mono">บทที่ 1.pdf https://drive.google.com/file/d/...</span> ถ้ามีแต่ลิงก์ ระบบจะเรียงให้สื่อที่ยังไม่มีลิงก์ตามลำดับสัปดาห์ แล้วปรับเองได้ในตาราง</p>
+        <textarea class="input" id="dText" rows="5" placeholder="คลิกที่นี่แล้วกด Ctrl+V"></textarea>
         <button class="btn btn-soft btn-sm mt" id="dParse">อ่านลิงก์</button>
+        <details class="mt" id="dEachBox"><summary><b>หรือวางลิงก์ทีละไฟล์</b> <span class="small muted-text">(ใน Drive คลิกขวาที่ไฟล์ › แชร์ › คัดลอกลิงก์ แล้ววางในช่องของสื่อนั้น)</span></summary><div id="dEach" class="each-list"></div></details>
       </div>
       <p class="small" id="dMsg" role="status"></p>
       <div id="dRes"></div>`;
@@ -75,10 +80,14 @@ function doGet(e) {
         $$('#dmode button', el).forEach(bt => bt.onclick = () => { $$('#dmode button', el).forEach(x => x.classList.toggle('on', x === bt)); $('#dAuto', el).hidden = bt.dataset.m !== 'auto'; $('#dPaste', el).hidden = bt.dataset.m !== 'paste'; });
         $('#dCopy', el).onclick = async () => { try { await navigator.clipboard.writeText($('#dCode', el).value); toast('คัดลอกโค้ดแล้ว'); } catch (e) { $('#dCode', el).select(); } };
         const ordered = () => mats().map((m, i) => [m, i]).sort((x, y) => ((+x[0].week || 999) - (+y[0].week || 999)) || x[1] - y[1]).map(x => x[0]);
+        const eachN = () => $$('[data-lk]', el).filter(x => /^https?:\/\//i.test(x.value.trim())).length;
+        const syncOk = () => { const n = rows.filter(r => r.on && r.target).length + eachN(); $('#dOk', el).disabled = !n; $('#dOk', el).textContent = n ? `บันทึกลิงก์ ${n} รายการ` : 'บันทึกลิงก์'; };
+        $('#dEach', el).innerHTML = ordered().filter(m => !only || only.has(m.id)).map(m => `<label class="each-row"><span>${m.week ? `<b>สัปดาห์ ${m.week}</b> · ` : ''}${esc(m.title)}</span><input class="input input-sm" data-lk="${m.id}" placeholder="${/^https?:/i.test(m.url || '') ? 'มีลิงก์แล้ว วางใหม่เพื่อเปลี่ยน' : 'วางลิงก์ Drive ของไฟล์นี้'}"></label>`).join('') || '<p class="small muted-text">ยังไม่มีรายการสื่อ</p>';
+        $$('[data-lk]', el).forEach((x, i, all) => x.addEventListener('input', () => { syncOk(); if (/^https?:\/\/\S+$/i.test(x.value.trim()) && all[i + 1]) all[i + 1].focus(); }));
         const draw = () => {
           const list = ordered(); const n = rows.filter(r => r.on && r.target).length;
           $('#dRes', el).innerHTML = rows.length ? `<div class="imp-table"><table class="tbl"><thead><tr><th class="chk"><input type="checkbox" id="dAll" ${rows.every(r => r.on) ? 'checked' : ''} aria-label="เลือกทั้งหมด"></th><th>ไฟล์ใน Drive</th><th>ใส่ลิงก์ให้สื่อ</th></tr></thead><tbody>${rows.map((r, i) => `<tr class="${r.on ? '' : 'muted-row'}"><td class="chk"><input type="checkbox" data-on="${i}" ${r.on ? 'checked' : ''} aria-label="เลือก"></td><td class="wrap">${esc(r.path || '')}<b>${esc(r.name)}</b></td><td><select class="input input-sm" data-tg="${i}"><option value="">— ไม่ใช้ —</option><option value="new" ${r.target === 'new' ? 'selected' : ''}>+ เพิ่มเป็นสื่อใหม่</option>${list.map(m => `<option value="${m.id}" ${r.target === m.id ? 'selected' : ''}>${m.week ? 'สัปดาห์ ' + m.week + ' · ' : ''}${esc(m.title)}${/^https?:/i.test(m.url || '') ? ' (มีลิงก์แล้ว)' : ''}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div><p class="small mt">เลือกไว้ <b>${n}</b> ไฟล์</p>` : '';
-          $('#dOk', el).disabled = !n; $('#dOk', el).textContent = n ? `บันทึกลิงก์ ${n} ไฟล์` : 'บันทึกลิงก์';
+          syncOk();
           const all = $('#dAll', el); if (all) all.onchange = () => { rows.forEach(r => r.on = all.checked); draw(); };
           $$('[data-on]', el).forEach(x => x.onchange = () => { rows[+x.dataset.on].on = x.checked; draw(); });
           $$('[data-tg]', el).forEach(x => x.onchange = () => { const r = rows[+x.dataset.tg]; r.target = x.value; if (x.value) r.on = true; draw(); });
@@ -108,10 +117,20 @@ function doGet(e) {
           } catch (e) { msg('ดึงรายชื่อไฟล์ไม่สำเร็จ: ' + e.message + ' (ตรวจว่า URL เว็บแอปถูกต้อง ตั้งสิทธิ์เป็น "ทุกคน" และวางโค้ดที่มีรหัสล่าสุด)', true); }
           $('#dFetch', el).disabled = false;
         };
+        // วางจาก Google Drive: คลิปบอร์ดแบบ HTML มีลิงก์พร้อมชื่อไฟล์
+        $('#dText', el).addEventListener('paste', (e) => {
+          const html = e.clipboardData && e.clipboardData.getData('text/html'); if (!html) return;
+          const doc = new DOMParser().parseFromString(html, 'text/html'); const seen = new Set(); const lines = [];
+          doc.querySelectorAll('a[href]').forEach(a => { const u = a.getAttribute('href'); if (!/^https?:\/\//i.test(u) || seen.has(u)) return; seen.add(u); const t = a.textContent.replace(/\s+/g, ' ').trim(); lines.push((t && t !== u && !/^https?:/i.test(t) ? t + '\t' : '') + u); });
+          if (!lines.length) return;
+          e.preventDefault(); const ta = $('#dText', el); ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + lines.join('\n'); $('#dParse', el).click();
+        });
+        $('#dText', el).addEventListener('input', () => { if (/https?:\/\//.test($('#dText', el).value)) { clearTimeout(el._pt); el._pt = setTimeout(() => $('#dParse', el).click(), 400); } });
         $('#dParse', el).onclick = () => {
           const files = []; $('#dText', el).value.split(/\n/).forEach(line => { const m = line.match(/https?:\/\/\S+/); if (!m) return; const name = line.replace(m[0], '').replace(/[\t|,;:]+/g, ' ').trim(); files.push({ name: name || 'ลิงก์ที่ ' + (files.length + 1), noName: !name, url: m[0], path: '' }); });
           if (!files.length) { msg('ไม่พบลิงก์ในข้อความที่วาง', true); return; }
-          setRows(files); msg(`อ่านได้ ${files.length} ลิงก์ ตรวจดูแล้วกดบันทึก`);
+          const named = files.filter(f => !f.noName); if (named.length) { const m = new Map((c.driveFiles || []).map(f => [norm(f.name), f])); named.forEach(f => m.set(norm(f.name), { name: f.name, url: f.url })); c.driveFiles = [...m.values()]; SC.save(); }
+          setRows(files); msg(`อ่านได้ ${files.length} ลิงก์ จับคู่กับสื่อได้ ${rows.filter(r => r.on).length} รายการ ตรวจดูแล้วกดบันทึก`);
         };
         $('#dOk', el).onclick = () => {
           let n = 0, add = 0;
@@ -119,10 +138,11 @@ function doGet(e) {
             if (r.target === 'new') { mats().push({ id: SC.uid('m'), title: r.name, cat: CAT(r.name), url: r.url, published: false, week: weekOfName(c, r.name), fromDrive: true }); add++; return; }
             const m = mats().find(x => x.id === r.target); if (m) { m.url = r.url; n++; }
           });
+          $$('[data-lk]', el).forEach(x => { const u = x.value.trim(); if (!/^https?:\/\//i.test(u)) return; const m = mats().find(z => z.id === x.dataset.lk); if (m) { m.url = u; n++; } });
           SC.save(); close(); toast(`บันทึกลิงก์ Drive ${n + add} รายการแล้ว${add ? ` (เพิ่มสื่อใหม่ ${add})` : ''}`); done && done();
         };
-        if (opts.only && !p.driveScript) { $$('#dmode button', el)[1].click(); }
-        else if (opts.autoFetch && p.driveScript && folderId($('#dFolder', el).value)) $('#dFetch', el).click();
+        $$('#dmode button', el)[p.driveScript ? 1 : 0].click();
+        if (opts.autoFetch && p.driveScript && folderId($('#dFolder', el).value)) $('#dFetch', el).click();
       } });
   };
 })();
