@@ -131,6 +131,28 @@
     put: (k, blob) => tx('readwrite', st => st.put(blob, k)),
     get: (k) => tx('readonly', st => st.get(k)).catch(() => null),
     del: (k) => tx('readwrite', st => st.delete(k)),
+    keys: () => tx('readonly', st => st.getAllKeys()).then(k => new Set(k || [])).catch(() => new Set()),
+  };
+  const baseOf = (n) => String(n).split('/').pop();
+  SC.matHasFile = (cid, m, keys) => /^https?:\/\//i.test(m.url || '') || keys.has('mat:' + m.id) || (m.fileKey && keys.has(m.fileKey)) || keys.has(cid + '|' + m.title);
+  /* แนบไฟล์หลายไฟล์ (หรือ .zip) ให้สื่อที่มีชื่อไฟล์ตรงกัน */
+  SC.attachMaterialFiles = async function (c, fileList) {
+    const mats = SC.D().materials[c.id] || []; const entries = [];
+    for (const f of fileList) {
+      if (/\.zip$/i.test(f.name)) { const z = await SC.unzip(new Uint8Array(await f.arrayBuffer())); for (const k of Object.keys(z.files)) { if (k.endsWith('/') || /(^|\/)(__MACOSX|\.)/.test(k)) continue; entries.push({ name: baseOf(k), get: async () => new Blob([await z.readBytes(k)], { type: SC.mimeOf(k) }) }); } }
+      else entries.push({ name: f.name, get: async () => f });
+    }
+    const norm = (s) => String(s).normalize('NFC').trim().toLowerCase();
+    let ok = 0; const miss = [];
+    for (const e of entries) {
+      const n = norm(e.name), stem = n.replace(/\.[^.]+$/, '');
+      const hit = mats.filter(m => norm(m.title) === n || (m.fileKey && norm(baseOf(m.fileKey.split('|').slice(1).join('|'))) === n) || norm(m.fileName || '') === n || norm(m.title) === stem);
+      if (!hit.length) { miss.push(e.name); continue; }
+      const blob = await e.get();
+      for (const m of hit) { await SC.fileStore.put('mat:' + m.id, blob); m.fileName = e.name; }
+      ok++;
+    }
+    SC.save(); return { ok, miss };
   };
   const MIME = { pdf: 'application/pdf', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', ppsx: 'application/vnd.openxmlformats-officedocument.presentationml.slideshow', ppt: 'application/vnd.ms-powerpoint', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', mp4: 'video/mp4', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg' };
   SC.mimeOf = (name) => MIME[(String(name).split('.').pop() || '').toLowerCase()] || 'application/octet-stream';
