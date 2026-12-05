@@ -28,7 +28,8 @@
     return out;
   }
   function parseText(text) {
-    const out = []; String(text).split(/\n/).forEach(line => { const m = line.match(/https?:\/\/\S+/); if (!m || !isFileLink(m[0])) return; out.push({ name: line.replace(m[0], '').replace(/[\t|,;:]+/g, ' ').trim(), url: m[0] }); });
+    const out = []; let prev = '';
+    String(text).split(/\r?\n/).forEach(line => { const m = line.match(/https?:\/\/\S+/); if (!m) { if (line.trim()) prev = line.trim(); return; } if (!isFileLink(m[0])) { prev = ''; return; } const own = line.replace(m[0], '').replace(/[\t|,;:()]+/g, ' ').trim(); out.push({ name: own || prev, url: m[0] }); prev = ''; });
     return out;
   }
 
@@ -40,9 +41,7 @@
     let rows = [];
     const body = `<div class="drive-steps">
         <div class="field"><label><b>1.</b> วางลิงก์โฟลเดอร์รายวิชาใน Google Drive</label><input class="input" id="dFolder" placeholder="https://drive.google.com/drive/folders/..." value="${esc(c.driveFolder || '')}"></div>
-        <div id="dFrameBox" hidden><p class="small"><b>2.</b> คลิกในรายชื่อไฟล์ด้านล่าง กด <b>Ctrl+A</b> แล้วกด <b>Ctrl+C</b> <a href="#" id="dNewTab" target="_blank" rel="noopener" class="small">(หรือเปิดรายชื่อในแท็บใหม่)</a></p>
-          <iframe id="dFrame" class="drive-frame" title="รายชื่อไฟล์ในโฟลเดอร์"></iframe>
-          <p class="small muted-text">ถ้ารายชื่อไม่ขึ้น ให้ตั้งค่าแชร์โฟลเดอร์เป็น "ทุกคนที่มีลิงก์" หรือกดเปิดในแท็บใหม่</p></div>
+        <div id="dFrameBox" hidden><p class="small"><b>2.</b> <a href="#" id="dNewTab" target="_blank" rel="noopener"><b>เปิดโฟลเดอร์ใน Google Drive</b></a> (ต้องเข้าสู่ระบบบัญชี Google) คลิกไฟล์แรก แล้วกด <b>Ctrl+A</b> เพื่อเลือกไฟล์ทั้งหมด จากนั้นกด <b>Ctrl+C</b> แล้วกลับมาที่หน้านี้</p></div>
         <div class="field mt"><label><b id="dStep3">2.</b> คลิกในกล่องนี้แล้วกด <b>Ctrl+V</b></label><textarea class="input" id="dText" rows="3" placeholder="คลิกที่นี่แล้วกด Ctrl+V"></textarea></div>
       </div>
       <p class="small" id="dMsg" role="status"></p>
@@ -59,9 +58,9 @@
         $$('[data-lk]', el).forEach((x, i, all) => x.addEventListener('input', () => { syncOk(); if (/^https?:\/\/\S+$/i.test(x.value.trim()) && all[i + 1]) all[i + 1].focus(); }));
         // โฟลเดอร์ → แสดงรายชื่อไฟล์
         const showFolder = () => { const v = $('#dFolder', el).value.trim(); const id = folderId(v); $('#dFrameBox', el).hidden = !id; $('#dStep3', el).textContent = id ? '3.' : '2.';
-          if (!id) return; const src = `https://drive.google.com/embeddedfolderview?id=${encodeURIComponent(id)}#list`; if ($('#dFrame', el).getAttribute('src') !== src) $('#dFrame', el).setAttribute('src', src); $('#dNewTab', el).href = src;
+          if (!id) return; $('#dNewTab', el).href = `https://drive.google.com/drive/folders/${encodeURIComponent(id)}`;
           if (c.driveFolder !== v) { c.driveFolder = v; SC.save(); }
-          if (!rows.length) msg('ต่อไป: คลิกในรายชื่อไฟล์ด้านบน กด Ctrl+A แล้ว Ctrl+C แล้วกลับมากด Ctrl+V ในกล่องข้อ 3'); };
+          if (!rows.length) msg('ต่อไป: เปิดโฟลเดอร์ใน Drive เลือกไฟล์ทั้งหมด (Ctrl+A) กด Ctrl+C แล้วกลับมากด Ctrl+V ในกล่องข้อ 3'); };
         $('#dFolder', el).addEventListener('input', () => { showFolder(); const v = $('#dFolder', el).value.trim(); if (v && !folderId(v)) msg(isFileLink(v) ? 'นี่เป็นลิงก์ของไฟล์ ไม่ใช่โฟลเดอร์ ให้วางในกล่องด้านล่าง หรือในช่องของสื่อนั้นแทน' : 'ลิงก์โฟลเดอร์ต้องขึ้นต้นด้วย https://drive.google.com/drive/folders/', true); else msg(''); });
         const draw = () => {
           const list = ordered();
@@ -84,8 +83,8 @@
         const handle = (html, text) => {
           let files = html ? parseHtml(html) : []; if (!files.length) files = parseText(text);
           if (files.length) { useFiles(files); return; }
-          if (folderId(text)) { $('#dFolder', el).value = text.trim(); showFolder(); $('#dText', el).value = ''; msg('นี่เป็นลิงก์โฟลเดอร์ ระบบใส่ไว้ในข้อ 1 ให้แล้ว ต่อไปคลิกในรายชื่อไฟล์ กด Ctrl+A แล้ว Ctrl+C แล้วกลับมาวางในกล่องนี้'); return; }
-          msg('ไม่พบลิงก์ไฟล์ในสิ่งที่วาง ให้คัดลอกจากรายชื่อไฟล์ (Ctrl+A แล้ว Ctrl+C)', true);
+          if (folderId(text)) { $('#dFolder', el).value = text.trim(); showFolder(); $('#dText', el).value = ''; msg('นี่เป็นลิงก์โฟลเดอร์ ระบบใส่ไว้ในข้อ 1 ให้แล้ว ต่อไปกด "เปิดโฟลเดอร์ใน Google Drive" เลือกไฟล์ทั้งหมด (Ctrl+A) กด Ctrl+C แล้วกลับมาวางในกล่องนี้'); return; }
+          msg('ไม่พบลิงก์ไฟล์ในสิ่งที่วาง ให้เลือกไฟล์ในหน้า Google Drive (Ctrl+A) แล้วกด Ctrl+C ก่อนกลับมาวาง', true);
         };
         const ta = $('#dText', el);
         ta.addEventListener('paste', (e) => { const cd = e.clipboardData; if (!cd) return; e.preventDefault(); const html = cd.getData('text/html'), text = cd.getData('text/plain'); ta.value = text.slice(0, 4000); handle(html, text); });
