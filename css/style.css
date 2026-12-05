@@ -1402,3 +1402,5 @@ table.tbl.multi-tbl th.mt-grade{color:var(--ink);font-weight:700}
   .card.stat:has(.stat-top) .icon-chip .svg{width:28px;height:28px}
   .card.stat:has(.stat-top) .meter{margin:2px 0 4px}
 }
+/* การ์ดสรุป v5: ตัวเลขอยู่กึ่งกลางพื้นที่ว่างระหว่างขอบซ้ายกับไอคอน */
+@media (min-width:641px){.card.stat:has(.stat-top) .value{justify-self:center;text-align:center}}
