@@ -1214,3 +1214,57 @@ input[readonly][data-pt]{background:var(--sky-50);color:var(--muted)}
 .btn.danger-ghost{color:var(--bad)}
 .btn.danger-ghost:hover{background:var(--bad-bg);border-color:var(--bad)}
 @media (max-width:640px){.tbl.tidy td.tc-text{white-space:normal;min-width:140px}}
+
+/* ---------- มือถือ: ตารางเป็นการ์ด ---------- */
+.m-search-btn{display:none}
+@media (max-width:960px){
+  .m-search-btn{display:inline-grid;border:1px solid var(--line);width:38px;height:38px;border-radius:10px}
+  .topbar{position:sticky}
+  body.ms-open .topbar .search{display:flex;position:absolute;left:12px;right:12px;top:calc(100% + 6px);width:auto;z-index:40;background:var(--surface);box-shadow:var(--shadow-lg);padding:10px 14px}
+}
+@media (max-width:640px){
+  .crumbs,.crumbs *{white-space:normal!important}
+  .crumbs .trail,.crumbs .sep{display:none!important}
+  .crumbs .top-title{font-size:15px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .table-wrap:has(.tbl.tidy),.table-wrap:has(.score-tbl){overflow:visible}
+  .tbl.tidy,.tbl.score-tbl{display:block;width:100%!important;min-width:0!important;table-layout:auto}
+  .tbl.tidy thead,.tbl.score-tbl thead,.tbl.score-tbl colgroup{display:none}
+  .tbl.tidy tbody,.tbl.score-tbl tbody{display:flex;flex-direction:column;gap:10px;padding:12px}
+  .tbl.tidy tr,.tbl.score-tbl tr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--surface);box-shadow:0 1px 2px rgba(11,31,58,.04)}
+  .tbl.tidy tr:hover td{background:none}
+  .tbl.tidy td,.tbl.score-tbl td{display:block;border:0!important;padding:0!important;width:auto!important;min-width:0!important;max-width:none!important;white-space:normal!important;text-align:left!important;background:none!important;position:static!important}
+  .tbl.tidy td.tc-text:first-of-type,.tbl.tidy td.tc-text{flex:1 1 100%;font-weight:500}
+  .tbl.tidy td.tc-text~td.tc-text{font-weight:400;color:var(--muted);font-size:13.5px}
+  .tbl.tidy td.tc-short,.tbl.tidy td.tc-text2{flex:0 1 auto;font-size:13.5px}
+  .tbl.tidy td.tc-short[data-label]:not([data-label=""])::before,.tbl.tidy td.tc-text2[data-label]:not([data-label=""])::before{content:attr(data-label) " ";color:var(--faint);font-size:12px;margin-right:4px}
+  .tbl.tidy td.tc-short:empty,.tbl.tidy td.tc-tiny{display:none}
+  .tbl.tidy td.tc-act{flex:1 1 100%;display:flex!important;justify-content:flex-end;gap:4px;border-top:1px solid var(--line-soft)!important;padding-top:8px!important;margin-top:4px}
+  .tbl.tidy td.tc-act>.flex,.tbl.tidy td.tc-act>div{justify-content:flex-end}
+  .tbl.tidy td.tc-field{flex:1 1 100%}
+  .tbl.tidy td.tc-field::before{content:attr(data-label);display:block;color:var(--faint);font-size:12px;margin-bottom:2px}
+  .tbl.tidy tr>td[colspan],.tbl.score-tbl tr>td[colspan]{flex:1 1 100%;text-align:center!important}
+  /* ตารางกรอกคะแนน */
+  .tbl.score-tbl td:nth-child(1){order:1;font-size:12.5px;color:var(--faint)}
+  .tbl.score-tbl td:nth-child(2){order:2;flex:1 1 60%;font-weight:600}
+  .tbl.score-tbl td:nth-child(3){order:3;font-size:12.5px;color:var(--muted)}
+  .tbl.score-tbl td:nth-child(4){order:4}
+  .tbl.score-tbl td:nth-child(5){order:5;font-size:13px}
+  .tbl.score-tbl td:nth-child(6){order:6;flex:0 0 110px;margin-left:auto}
+  .tbl.score-tbl td:nth-child(7){order:7;flex:1 1 100%}
+  .tbl.score-tbl td:nth-child(6)::before,.tbl.score-tbl td:nth-child(7)::before{content:attr(data-label);display:block;color:var(--faint);font-size:11.5px;margin-bottom:2px}
+  .tbl.score-tbl td input{width:100%}
+  .tbl.score-tbl tr.grp-row{background:var(--sky-50)}
+}
+
+/* มือถือ: หัวข้อหน้าได้พื้นที่มากขึ้น + แถบบันทึกคะแนนกระชับ */
+@media (max-width:640px){
+  .topbar{gap:6px;padding:0 10px}
+  .topbar .spacer{display:none}
+  .topbar .crumbs{flex:1 1 0;min-width:0}
+  .topbar .top-actions:empty{display:none}
+  .topbar .m-search-btn,.topbar .theme-btn,.topbar .menu-btn{flex:0 0 auto;width:36px;height:36px}
+  .card>.pager[style*="sticky"]{flex-wrap:wrap;gap:8px;padding:10px 12px;box-shadow:0 -4px 12px rgba(11,31,58,.08)}
+  .card>.pager[style*="sticky"] .info{flex:1 1 100%;font-size:12px;margin:0}
+  .card>.pager[style*="sticky"] .grow{display:none}
+  .card>.pager[style*="sticky"] .btn{flex:1 1 0}
+}

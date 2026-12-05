@@ -310,10 +310,12 @@
   function shell(active, crumbs) {
     const u = me();
     if (!$('#view')) {
-      $('#root').innerHTML = `<div class="app"><aside class="sidebar" id="sidebar"><div class="brand"><div class="brand-mark">SPU</div><div><div class="brand-name">SmartClass</div><div class="brand-sub">Sripatum University</div></div></div><nav class="nav" id="nav" aria-label="เมนูหลัก"></nav><div class="sidebar-foot"><div class="avatar">${esc(u.name.replace('อ.', '').trim()[0])}</div><div><div class="who">${esc(u.name)}</div><div class="role">${u.role === 'admin' ? 'ผู้ดูแลระบบ' : 'อาจารย์'} · ${esc(u.id)}</div></div><button id="logout" title="ออกจากระบบ" aria-label="ออกจากระบบ">${ic('logout')}</button></div></aside><div class="overlay" id="overlay"></div><div class="main"><header class="topbar"><button class="menu-btn" id="menuBtn" aria-label="เปิดเมนู">${ic('menu')}</button><div class="crumbs" id="crumbs"></div><div class="spacer"></div><div class="top-actions" id="topActions"></div><label class="search">${ic('search')}<input id="gsearch" placeholder="ค้นหารายวิชาหรือนักศึกษา" aria-label="ค้นหา"></label><button class="theme-btn" id="themeBtn" title="สลับโหมดมืด/สว่าง" aria-label="สลับโหมดมืด/สว่าง"></button></header><main class="content" id="view"></main></div></div>`;
+      $('#root').innerHTML = `<div class="app"><aside class="sidebar" id="sidebar"><div class="brand"><div class="brand-mark">SPU</div><div><div class="brand-name">SmartClass</div><div class="brand-sub">Sripatum University</div></div></div><nav class="nav" id="nav" aria-label="เมนูหลัก"></nav><div class="sidebar-foot"><div class="avatar">${esc(u.name.replace('อ.', '').trim()[0])}</div><div><div class="who">${esc(u.name)}</div><div class="role">${u.role === 'admin' ? 'ผู้ดูแลระบบ' : 'อาจารย์'} · ${esc(u.id)}</div></div><button id="logout" title="ออกจากระบบ" aria-label="ออกจากระบบ">${ic('logout')}</button></div></aside><div class="overlay" id="overlay"></div><div class="main"><header class="topbar"><button class="menu-btn" id="menuBtn" aria-label="เปิดเมนู">${ic('menu')}</button><div class="crumbs" id="crumbs"></div><div class="spacer"></div><div class="top-actions" id="topActions"></div><button class="icon-btn m-search-btn" id="mSearch" aria-label="ค้นหา" title="ค้นหา">${ic('search')}</button><label class="search">${ic('search')}<input id="gsearch" placeholder="ค้นหารายวิชาหรือนักศึกษา" aria-label="ค้นหา"></label><button class="theme-btn" id="themeBtn" title="สลับโหมดมืด/สว่าง" aria-label="สลับโหมดมืด/สว่าง"></button></header><main class="content" id="view"></main></div></div>`;
       $('#logout').onclick = () => { sessionStorage.removeItem(SESS); location.hash = '/'; render(); };
       $('#menuBtn').onclick = () => document.body.classList.toggle('nav-open');
       $('#overlay').onclick = () => document.body.classList.remove('nav-open');
+      $('#mSearch').onclick = () => { document.body.classList.toggle('ms-open'); if (document.body.classList.contains('ms-open')) setTimeout(() => $('#gsearch').focus(), 30); };
+      $('#gsearch').addEventListener('blur', () => setTimeout(() => document.body.classList.remove('ms-open'), 150));
       $('#gsearch').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.value.trim()) go('/search?q=' + encodeURIComponent(e.target.value.trim())); });
     }
     $('#nav').innerHTML = NAV.map(([label, items]) => `<div class="nav-label">${label}</div>` + items.map(([h, i, t]) => `<a href="#${h}" class="${active === h ? 'active' : ''}">${ic(i)}<span>${t}</span></a>`).join('')).join('');
@@ -497,7 +499,10 @@
   // คอลัมน์สั้น (ตัวเลข วันที่ ป้ายสถานะ ประเภท ปุ่มจัดการ) กว้างพอดีเนื้อหาและจัดกึ่งกลาง
   const TIDY_SKIP = '.score-tbl,.multi-tbl,.no-tidy';
   function tidyTable(t) {
-    if (t.matches(TIDY_SKIP)) return; const head = t.tHead?.rows[0]; const body = t.tBodies[0]; if (!head || !body) return;
+    const head = t.tHead?.rows[0]; const body = t.tBodies[0]; if (!head || !body) return;
+    // ป้ายชื่อคอลัมน์ในแต่ละช่อง ใช้ตอนแสดงเป็นการ์ดบนมือถือ
+    const lbl = [...head.cells].map(th => th.textContent.replace(/[▲▼↑↓⇅]/g, '').trim()); [...body.rows].forEach(r => { if (r.cells.length === lbl.length) [...r.cells].forEach((c, i) => { if (c.dataset.label !== lbl[i]) c.dataset.label = lbl[i]; }); });
+    if (t.matches(TIDY_SKIP)) return;
     const ths = [...head.cells]; if (ths.some(th => th.colSpan > 1)) return;
     const rows = [...body.rows].filter(r => r.cells.length === ths.length); if (!rows.length) return;
     const sig = ths.length + ':' + rows.length + ':' + body.textContent.length; if (t.dataset.tidy === sig) return; t.dataset.tidy = sig;
