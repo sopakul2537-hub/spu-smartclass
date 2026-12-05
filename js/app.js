@@ -205,7 +205,7 @@
   /* ---------- Shell ---------- */
   const NAV = [
     ['หลัก', [['/', 'home', 'หน้าหลัก'], ['/courses', 'book', 'รายวิชาของฉัน'], ['/schedule', 'calendar', 'ตารางสอนและปฏิทิน'], ['/todo', 'tasks', 'งานที่ต้องดำเนินการ'], ['/communications', 'megaphone', 'ประกาศและการสื่อสาร'], ['/followups', 'user', 'นักศึกษาที่ต้องติดตาม'], ['/reports', 'chart', 'รายงานและสถิติ']]],
-    ['พื้นที่เสริมการสอน', [['/tools', 'sparkles', 'เครื่องมือการสอน'], ['/activities', 'ticket', 'ลงทะเบียนกิจกรรม'], ['/forms', 'form', 'แบบสำรวจและแบบทดสอบ'], ['/portfolio', 'briefcase', 'แฟ้มสะสมผลงาน']]],
+    ['พื้นที่เสริมการสอน', [['/tools', 'sparkles', 'กิจกรรมในชั้นเรียน'], ['/activities', 'ticket', 'ลงทะเบียนกิจกรรม'], ['/forms', 'form', 'แบบสำรวจและแบบทดสอบ'], ['/portfolio', 'briefcase', 'แฟ้มสะสมผลงาน']]],
     ['ระบบ', [['/settings', 'settings', 'ตั้งค่า']]],
   ];
   function shell(active, crumbs) {
