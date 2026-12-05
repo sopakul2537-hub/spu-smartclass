@@ -1,3 +1,5 @@
+/* ฬ ในฟอนต์ IBM Plex Sans Thai ซ้อนกับสระบน (นาฬิกา ดูเป็น นาผิกา) จึงใช้ Anuphan เฉพาะ ฬ และสระ/วรรณยุกต์ที่อยู่ในพยางค์เดียวกัน */
+@font-face{font-family:"SC Lochula";src:url(../fonts/anuphan-thai.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0E2C,U+0E31,U+0E34-0E3A,U+0E47-0E4E}
 /* SPU SmartClass — ธีมฟ้า-น้ำเงิน เรียบหรู */
 :root{
   --navy-900:#071630;
@@ -29,7 +31,7 @@
   --ink:var(--navy-800);--ink-2:var(--navy-700);--link:var(--blue-500);--link-2:var(--blue-600);
   --surface-2:#FAFCFF;--topbar:rgba(255,255,255,.85);--warn-line:#F0DDB8;--warn-ink:#7A5212;--grey-bg:#EEF2F7;--sky-200:#D3E5FA;--hero:#DCEAFB;
   color-scheme:light;
-  font-family:"IBM Plex Sans Thai","Noto Sans Thai","Leelawadee UI","Tahoma",system-ui,sans-serif;
+  font-family:"SC Lochula","IBM Plex Sans Thai","Noto Sans Thai","Leelawadee UI","Tahoma",system-ui,sans-serif;
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
@@ -1730,3 +1732,56 @@ table.tbl.multi-tbl th.mt-grade{color:var(--ink);font-weight:700}
 .xr-q .sv-choices{margin-top:0}
 /* วิเคราะห์รายข้อ */
 .xa-bar{min-width:150px}.xa-bar .flex{gap:8px;align-items:center}.xa-bar .progress{flex:1;height:8px}
+
+/* ===== กิจกรรมในชั้นเรียน: หน้ารวม ===== */
+.tool-hero{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:20px 24px;border-radius:16px;margin-bottom:22px;background:linear-gradient(120deg,#12305A,#2563C9);color:#fff}
+.tool-hero h2{margin:0 0 4px;font-size:19px;color:#fff}.tool-hero p{margin:0;opacity:.85;font-size:14px}
+.tool-hero>div:first-child{flex:1 1 260px}
+.tool-jump{display:flex;gap:8px;flex-wrap:wrap}
+.tool-jump a{padding:7px 14px;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;text-decoration:none;font-size:13.5px;border:1px solid rgba(255,255,255,.25)}
+.tool-jump a:hover{background:rgba(255,255,255,.26)}
+.tool-group{margin-bottom:26px;scroll-margin-top:80px}
+.tool-group-h{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--line-soft)}
+.tool-group-h h3{margin:0;font-size:16px}.tool-group-h p{margin:0}
+.tool-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.tool-tile{display:flex;align-items:center;gap:14px;padding:14px 16px;background:var(--card,#fff);border:1px solid var(--line);border-radius:14px;text-decoration:none;color:inherit;transition:transform .15s,box-shadow .15s,border-color .15s}
+.tool-tile:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(18,48,90,.10);border-color:var(--blue-400)}
+.tool-tile .ic{flex:none;width:46px;height:46px;border-radius:12px;display:grid;place-items:center;color:#fff}
+.tool-tile .ic svg{width:22px;height:22px}
+.tool-tile .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.tool-tile .tx b{font-size:15px}.tool-tile .tx small{color:var(--muted);font-size:12.5px;line-height:1.4}
+.tool-tile .go{color:var(--muted);opacity:0;transition:opacity .15s}.tool-tile .go svg{width:18px;height:18px}
+.tool-tile:hover .go{opacity:1;color:var(--blue-600)}
+#ltp:not(:empty){margin:-8px 0 26px}
+
+/* เต็มจอ */
+#view:fullscreen{background:var(--bg,#F5F7FB);padding:28px 36px;overflow:auto}
+#view:fullscreen .page-head .back,#view:fullscreen .crumbs{display:none}
+
+/* นาฬิกาจับเวลา */
+.tm-card{text-align:center;padding:22px}
+.tm-presets{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center}
+.tm-custom{display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding-left:12px;border-left:1px solid var(--line)}
+.tm-custom .input{width:64px;text-align:center}
+.tm-card .timer-face{font-size:clamp(72px,14vw,180px);font-weight:500;padding:14px 0 0;transition:color .2s}
+.tm-label{font-size:15px;color:var(--muted);margin-bottom:14px;min-height:22px}
+.tm-prog{height:10px;max-width:680px;margin:0 auto 20px}
+.tm-btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center}
+.tm-card.warn .timer-face{color:#EA580C}
+.tm-card.done .timer-face{color:#E11D48;animation:tmflash 1s ease-in-out 3}
+.tm-card.done .tm-label{color:#E11D48;font-weight:600}
+@keyframes tmflash{50%{opacity:.25}}
+#view:fullscreen .tm-card .timer-face{font-size:min(24vw,40vh)}
+
+/* กระดานคะแนนทีม */
+.sb-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.sb-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.sb-card{background:var(--card,#fff);border:1px solid var(--line);border-top:6px solid var(--c);border-radius:16px;padding:16px;text-align:center;transition:box-shadow .2s}
+.sb-card.lead{box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 30%,transparent),0 10px 24px rgba(18,48,90,.10)}
+.sb-top{display:flex;align-items:center;gap:6px;justify-content:center}
+.sb-crown{color:#F59E0B;display:inline-flex}.sb-crown svg{width:20px;height:20px}
+.sb-name{border:1px dashed transparent;background:none;font:inherit;font-weight:600;font-size:17px;text-align:center;color:var(--c);width:100%;padding:4px 6px;border-radius:8px}
+.sb-name:hover,.sb-name:focus{border-color:var(--line);outline:none;background:var(--line-soft)}
+.sb-score{font-size:clamp(56px,7vw,96px);font-weight:600;line-height:1.1;margin:6px 0 12px;font-variant-numeric:tabular-nums}
+.sb-btns{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.sb-btns .btn{min-width:0;padding-left:4px;padding-right:4px;justify-content:center}
+@media(max-width:640px){.tm-custom{margin-left:0;border-left:0;padding-left:0}.tool-hero{padding:16px}}
