@@ -33,6 +33,14 @@
     return out;
   }
 
+  /* สร้างแผนการสอนจากสื่อที่มีอยู่แล้ว (สัปดาห์ละรายการ เรียงตามชื่อ) แล้วผูกสื่อเข้ากับสัปดาห์ */
+  SC.planFromMaterials = function (c) {
+    const plan = (SC.D().plan[c.id] = SC.D().plan[c.id] || []); const ms = (SC.D().materials[c.id] || []).filter(m => !m.planKey).sort((a, b) => String(a.title).localeCompare(String(b.title), 'th', { numeric: true }));
+    let last = Math.max(0, ...plan.map(p => +p.week || 0));
+    const wkDate = (w) => { if (!c.start) return SC.today(); const d = new Date(c.start + 'T00:00:00'); d.setDate(d.getDate() + 7 * (w - 1)); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    ms.forEach(m => { last++; const name = String(m.title).trim(); const pw = { id: SC.uid('w'), week: last, date: wkDate(last), topic: name.replace(/\.[a-z0-9]{2,5}$/i, '').replace(/_+/g, ' ').trim(), activity: '', media: (m.cat === 'สไลด์' ? 'สไลด์: ' : '') + name, status: 'วางแผน' }; plan.push(pw); Object.assign(m, { planKey: pw.id + '|' + name, fromPlan: true, week: last }); });
+    SC.save(); return ms.length;
+  };
   /* opts.only: id ของสื่อที่เลือกไว้ · opts.folder: ลิงก์โฟลเดอร์ที่วางมา */
   SC.driveLinks = function (c, opts = {}, done) {
     const mats = () => SC.D().materials[c.id] = SC.D().materials[c.id] || [];
@@ -73,7 +81,10 @@
         const useFiles = (files) => {
           const ms = mats().filter(m => !only || only.has(m.id)); const used = new Set();
           const toPlan = opts.fromPlan || !(SC.D().plan[c.id] || []).length;
-          rows = files.map(f => { const m = f.name ? matchOf(ms.filter(x => !used.has(x.id)), f.name) : null; if (m) used.add(m.id); return { ...f, target: m ? m.id : (f.name && !only ? (toPlan ? 'plan' : 'new') : ''), on: !!m || (!!f.name && !only && toPlan) }; });
+          rows = files.map(f => { const m = f.name ? matchOf(ms.filter(x => !used.has(x.id)), f.name) : null; if (m) used.add(m.id);
+            // สื่อที่มีอยู่แล้วแต่ยังไม่อยู่ในแผนการสอน → สร้างสัปดาห์ให้ แล้วผูกสื่อเดิมเข้ากับสัปดาห์นั้น (ไม่สร้างซ้ำ)
+            if (m && toPlan && !m.planKey && !only) return { ...f, target: 'plan', existing: m.id, on: true };
+            return { ...f, target: m ? m.id : (f.name && !only ? (toPlan ? 'plan' : 'new') : ''), on: !!m || (!!f.name && !only && toPlan) }; });
           rows.sort((a, b) => (a.target === 'plan') - (b.target === 'plan') || String(a.name).localeCompare(String(b.name), 'th', { numeric: true }));
           const named = files.filter(f => f.name); if (named.length) { const mp = new Map((c.driveFiles || []).map(f => [norm(f.name), f])); named.forEach(f => mp.set(norm(f.name), { name: f.name, url: f.url })); c.driveFiles = [...mp.values()]; SC.save(); }
           const hit = rows.filter(r => r.on && r.target !== 'plan').length, np = rows.filter(r => r.on && r.target === 'plan').length;
@@ -95,7 +106,8 @@
           const wkDate = (w) => { if (!c.start) return SC.today(); const d = new Date(c.start + 'T00:00:00'); d.setDate(d.getDate() + 7 * (w - 1)); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
           rows.filter(r => r.on && r.target === 'plan').sort((a, b) => String(a.name).localeCompare(String(b.name), 'th', { numeric: true })).forEach(r => {
             last++; wk++; const topic = String(r.name).replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[_]+/g, ' ').trim();
-            plan.push({ id: SC.uid('w'), week: last, date: wkDate(last), topic, activity: '', media: 'สไลด์: ' + r.name, status: 'วางแผน' });
+            const pw = { id: SC.uid('w'), week: last, date: wkDate(last), topic, activity: '', media: 'สไลด์: ' + r.name, status: 'วางแผน' }; plan.push(pw);
+            const ex = r.existing && mats().find(x => x.id === r.existing); if (ex) Object.assign(ex, { planKey: pw.id + '|' + r.name, fromPlan: true, week: last, url: r.url || ex.url, fileKey: ex.fileKey || c.id + '|' + r.name });
           });
           if (wk && SC.syncPlanMaterials) SC.syncPlanMaterials(c);
           rows.filter(r => r.on && r.target && r.target !== 'plan').forEach(r => {
