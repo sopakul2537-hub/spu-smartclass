@@ -1394,3 +1394,11 @@ table.tbl.multi-tbl th.mt-grade{color:var(--ink);font-weight:700}
   .card.stat:has(.stat-top){grid-template-areas:"top top ic" "val val ic" "bar bar ic" "hint hint hint";align-content:start}
   .card.stat:has(.stat-top) .meter{margin:6px 0 2px}
 }
+/* การ์ดสรุป v4: ตัวเลขอยู่กึ่งกลางแนวตั้ง ตรงกับไอคอน */
+@media (min-width:641px){
+  .card.stat:has(.stat-top){grid-template-areas:"top top ." "val val ic" "bar bar ." "hint hint hint";grid-template-rows:auto 1fr auto auto;align-content:stretch}
+  .card.stat:has(.stat-top) .value{align-self:center;margin:0}
+  .card.stat:has(.stat-top) .icon-chip{width:52px;height:52px;border-radius:14px;margin:2px 0}
+  .card.stat:has(.stat-top) .icon-chip .svg{width:28px;height:28px}
+  .card.stat:has(.stat-top) .meter{margin:2px 0 4px}
+}
