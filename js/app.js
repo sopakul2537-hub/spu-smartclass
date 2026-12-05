@@ -501,7 +501,7 @@
   function tidyTable(t) {
     const head = t.tHead?.rows[0]; const body = t.tBodies[0]; if (!head || !body) return;
     // ป้ายชื่อคอลัมน์ในแต่ละช่อง ใช้ตอนแสดงเป็นการ์ดบนมือถือ
-    const lbl = [...head.cells].map(th => th.textContent.replace(/[▲▼↑↓⇅]/g, '').trim()); [...body.rows].forEach(r => { if (r.cells.length === lbl.length) [...r.cells].forEach((c, i) => { if (c.dataset.label !== lbl[i]) c.dataset.label = lbl[i]; }); });
+    const lbl = [...head.cells].map(th => th.dataset.label ?? th.textContent.replace(/[▲▼↑↓⇅]/g, '').trim()); [...body.rows].forEach(r => { if (r.cells.length === lbl.length) [...r.cells].forEach((c, i) => { if (c.dataset.label !== lbl[i]) c.dataset.label = lbl[i]; }); });
     if (t.matches(TIDY_SKIP)) return;
     const ths = [...head.cells]; if (ths.some(th => th.colSpan > 1)) return;
     const rows = [...body.rows].filter(r => r.cells.length === ths.length); if (!rows.length) return;
