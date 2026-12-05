@@ -33,7 +33,9 @@
     const keepDays = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
     return {
       version: d.version, pub: true,
-      staff: [], scores: {}, notes: {}, followups: {}, audit: [], events: [], studentPins: {}, plan: {}, announcements: {}, materials: {},
+      staff: [], scores: {}, notes: {}, followups: {}, audit: [], events: [], studentPins: {}, plan: {}, materials: {},
+      // ประกาศที่เผยแพร่แล้ว (รวมไฟล์แนบ) ให้นักศึกษาเห็นในพอร์ทัลจากมือถือตัวเอง
+      announcements: Object.fromEntries(Object.entries(d.announcements || {}).map(([cid, ns]) => [cid, (ns || []).filter(n => n.published).slice(0, 10)])),
       students: d.students.map(s => ({ id: s.id, name: maskName(s.name) })),
       courses: d.courses, enroll: d.enroll, groups: d.groups,
       assignments: d.assignments.filter(a => !a.archived),
