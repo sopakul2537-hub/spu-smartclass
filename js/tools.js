@@ -10,45 +10,15 @@
     const live = [['wordcloud', 'cloud', 'Word Cloud', 'รวมคำตอบสั้นเป็นภาพกลุ่มคำ'], ['poll', 'poll', 'Live Poll', 'โหวตตัวเลือกและดูผลทันที'], ['board', 'wall', 'Brainstorm Board', 'ระดมความคิดด้วยโน้ต'], ['livewall', 'megaphone', 'แชตสด (Live Wall)', 'ข้อความขึ้นจอสด พร้อมซ่อนข้อความ'], ['examclock', 'clock', 'นาฬิกาจับเวลาสอบ', 'เวลาปัจจุบันและเวลาที่เหลือแบบเต็มจอ']];
     const games = [['wheel', 'shuffle', 'วงล้อสุ่ม', 'สุ่มชื่อหรือหัวข้อ ไม่ซ้ำได้'], ['box', 'gift', 'กล่องสุ่ม', 'จับฉลากทีละรายการ'], ['groups', 'users', 'สุ่มกลุ่ม', 'แบ่งกลุ่มสมดุลจากรายชื่อ'], ['scoreboard', 'trophy', 'กระดานคะแนนทีม', 'นับคะแนนแข่งขันในห้อง'], ['timer', 'timer', 'นาฬิกากิจกรรม', 'จับเวลาถอยหลังแบบเต็มจอ'], ['sanook', 'trophy', 'SPU SANOOK', 'เกมตอบคำถามแข่งเป็นทีมบนจอใหญ่'], ['flags', 'globe', 'ทายธงชาติ', 'ดูธงแล้วเลือกชื่อประเทศให้ถูก'], ['words', 'bulb', 'เกมภาษา', 'เรียงตัวอักษรเป็นคำศัพท์ภาษาอังกฤษ']];
     const tile = ([k, i, t, s], n) => `<a class="card mini-tool" href="#/tools/${k}" style="text-decoration:none;color:inherit"><div class="ic" style="background:${ACC[n % ACC.length]}">${ic(i)}</div><div><h3 style="font-size:15px">${t}</h3><p class="small muted-text">${s}</p></div></a>`;
-    v.innerHTML = pageHead({ title: 'กิจกรรมในชั้นเรียน', sub: 'กิจกรรมสด เครื่องมือสุ่ม และเกมสำหรับใช้ในห้องเรียน' }) + `<h3 class="mb">กิจกรรมสด</h3><div class="grid g3 mb">${live.map(tile).join('')}</div><h3 class="mb mt">เครื่องมือสุ่มและเกม</h3><div class="grid g3">${games.map((x, i) => tile(x, i + 3)).join('')}</div>`;
+    v.innerHTML = pageHead({ title: 'กิจกรรมในชั้นเรียน', sub: 'กิจกรรมสด เครื่องมือสุ่ม และเกมสำหรับใช้ในห้องเรียน' }) + `<div id="ltp"></div><h3 class="mb">เริ่มกิจกรรมสด</h3><div class="grid g3 mb">${live.map(tile).join('')}</div><h3 class="mb mt">เครื่องมือสุ่มและเกม</h3><div class="grid g3">${games.map((x, i) => tile(x, i + 3)).join('')}</div>`;
+    if (window.SC.liveTopicsPanel) window.SC.liveTopicsPanel($('#ltp', v));
   }, { nav: '/tools', crumbs: () => '<b>กิจกรรมในชั้นเรียน</b>' });
   const cr = (t) => () => `<a href="#/tools">กิจกรรมในชั้นเรียน</a> / <b>${t}</b>`;
 
   function namesFrom(cid) { return cid ? courseStudents(cid).map(s => s.name) : []; }
   const courseOpts = () => `<option value="">— ใส่รายการเอง —</option>` + D().courses.map(c => `<option value="${c.id}">${esc(c.code)} กลุ่ม ${esc(c.section)}</option>`).join('');
 
-  /* ---------- Word cloud ---------- */
-  route('/tools/wordcloud', (v) => {
-    let words = { 'ภาวะผู้นำ': 6, 'ทีมเวิร์ก': 5, 'การสื่อสาร': 4, 'นวัตกรรม': 3, 'วางแผน': 3, 'ลูกค้า': 2, 'กลยุทธ์': 2, 'ความรับผิดชอบ': 2, 'ข้อมูล': 1, 'ดิจิทัล': 1 }; let open = true;
-    const draw = () => { const max = Math.max(1, ...Object.values(words)); $('#cloud').innerHTML = Object.entries(words).sort(() => Math.random() - .5).map(([w, n]) => `<span style="font-size:${16 + n / max * 40}px" title="${n} คำตอบ">${esc(w)}</span>`).join('') || '<span class="muted-text" style="font-size:14px">ยังไม่มีคำตอบ</span>'; $('#cnt').textContent = Object.values(words).reduce((s, n) => s + n, 0); };
-    v.innerHTML = back('/tools', 'Word Cloud', 'คำถาม: “คุณสมบัติสำคัญของผู้จัดการที่ดีคืออะไร”', `<button class="btn btn-ghost" id="qr">${ic('qr')}แบ่งปันทางเข้า</button><button class="btn btn-primary" id="tog">ปิดรับคำตอบ</button>`) + `<div class="grid g3"><section class="card span2"><div class="card-head">${ic('cloud')}<h3>ผลลัพธ์</h3><span class="badge b-blue"><span id="cnt"></span>&nbsp;คำตอบ</span></div><div class="cloud" id="cloud"></div></section><section class="card card-pad"><h3 class="mb">ทดลองส่งคำตอบ</h3><form id="wf" class="row"><input class="input grow" id="w" maxlength="30" placeholder="พิมพ์คำตอบสั้น ๆ"><button class="btn btn-primary">ส่ง</button></form><p class="small muted-text mt-s" id="st">กำลังรับคำตอบ</p><button class="btn btn-ghost btn-sm mt" id="clr">ล้างคำตอบ</button></section></div>`;
-    $('#wf').onsubmit = (e) => { e.preventDefault(); if (!open) { toast('ปิดรับคำตอบแล้ว', 'err'); return; } const w = $('#w').value.trim(); if (!w) return; words[w] = (words[w] || 0) + 1; $('#w').value = ''; draw(); };
-    $('#tog').onclick = () => { open = !open; $('#tog').textContent = open ? 'ปิดรับคำตอบ' : 'เปิดรับคำตอบ'; $('#st').textContent = open ? 'กำลังรับคำตอบ' : 'ปิดรับคำตอบแล้ว'; };
-    $('#clr').onclick = () => { words = {}; draw(); };
-    $('#qr').onclick = () => qrModal('Word Cloud', 'กิจกรรมสดในชั้นเรียน', '#/tools/wordcloud');
-    draw();
-  }, { nav: '/tools', crumbs: cr('Word Cloud') });
-
-  /* ---------- Live poll ---------- */
-  route('/tools/poll', (v) => {
-    const opts = [['กรณีศึกษา', 12], ['กิจกรรมกลุ่ม', 18], ['บรรยาย', 5], ['เกมตอบคำถาม', 9]]; let open = true;
-    const draw = () => { const tot = opts.reduce((s, o) => s + o[1], 0) || 1; $('#res').innerHTML = opts.map((o, i) => `<div class="poll-row"><div class="top"><span>${esc(o[0])}</span><b class="mono">${o[1]} · ${(o[1] / tot * 100).toFixed(0)}%</b></div><div class="progress"><i style="width:${o[1] / tot * 100}%;background:${ACC[i]}"></i></div></div>`).join(''); $('#vote').innerHTML = opts.map((o, i) => `<button class="btn btn-ghost" data-i="${i}" style="justify-content:flex-start" ${open ? '' : 'disabled'}>${esc(o[0])}</button>`).join(''); $$('[data-i]').forEach(b => b.onclick = () => { opts[b.dataset.i][1]++; draw(); }); };
-    v.innerHTML = back('/tools', 'Live Poll', 'คำถาม: “รูปแบบการเรียนที่ช่วยให้เข้าใจมากที่สุด”', `<button class="btn btn-ghost" id="qr">${ic('qr')}แบ่งปันทางเข้า</button><button class="btn btn-primary" id="tog">ปิดรอบโหวต</button>`) + `<div class="grid g3"><section class="card card-pad span2"><h3 class="mb">ผลโหวต</h3><div id="res"></div></section><section class="card card-pad"><h3 class="mb">ทดลองโหวต</h3><div id="vote" style="display:grid;gap:8px"></div></section></div>`;
-    $('#tog').onclick = () => { open = !open; $('#tog').textContent = open ? 'ปิดรอบโหวต' : 'เปิดรอบใหม่'; draw(); };
-    $('#qr').onclick = () => qrModal('Live Poll', 'กิจกรรมสดในชั้นเรียน', '#/tools/poll');
-    draw();
-  }, { nav: '/tools', crumbs: cr('Live Poll') });
-
-  /* ---------- Brainstorm board ---------- */
-  route('/tools/board', (v) => {
-    const notes = [['เพิ่มช่องทางขายออนไลน์', 0], ['ทำโปรแกรมสะสมแต้ม', 1], ['ร่วมมือกับร้านท้องถิ่น', 2], ['ใช้ข้อมูลลูกค้าวางแผนสต็อก', 0]];
-    const draw = () => $('#wall').innerHTML = notes.map((n, i) => `<div class="card card-pad" style="border-top:4px solid ${ACC[n[1]]};min-height:110px;position:relative"><p>${esc(n[0])}</p><button class="icon-btn" data-d="${i}" style="position:absolute;right:6px;bottom:6px" aria-label="ลบ">${ic('x')}</button></div>`).join('');
-    v.innerHTML = back('/tools', 'Brainstorm Board', 'หัวข้อ: “วิธีเพิ่มยอดขายให้ร้านค้าปลีกขนาดเล็ก”', `<button class="btn btn-ghost" id="qr">${ic('qr')}แบ่งปันทางเข้า</button>`) + `<form id="nf" class="row mb"><input class="input grow" id="t" placeholder="เพิ่มไอเดีย"><select class="input" id="c" style="width:auto"><option value="0">ไอเดียหลัก</option><option value="1">ต้นทุนต่ำ</option><option value="2">ระยะยาว</option></select><button class="btn btn-primary">${ic('plus')}เพิ่มโน้ต</button></form><div class="grid g4" id="wall"></div>`;
-    $('#nf').onsubmit = (e) => { e.preventDefault(); const t = $('#t').value.trim(); if (!t) return; notes.push([t, +$('#c').value]); $('#t').value = ''; draw(); bind(); };
-    const bind = () => $$('[data-d]').forEach(b => b.onclick = () => { notes.splice(+b.dataset.d, 1); draw(); bind(); });
-    $('#qr').onclick = () => qrModal('Brainstorm Board', 'กิจกรรมสดในชั้นเรียน', '#/tools/board');
-    draw(); bind();
-  }, { nav: '/tools', crumbs: cr('Brainstorm Board') });
+  /* Word Cloud, Live Poll, Brainstorm Board และแชตสด อยู่ใน js/live.js (สร้างหัวข้อเองได้) */
 
   /* ---------- Wheel ---------- */
   route('/tools/wheel', (v) => {

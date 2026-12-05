@@ -178,23 +178,6 @@
 
   /* ---------- 6) Live Wall และนาฬิกาจับเวลาสอบ ---------- */
   const cr = (t) => () => `<a href="#/tools">กิจกรรมในชั้นเรียน</a> / <b>${t}</b>`;
-  route('/tools/livewall', (v) => {
-    const msgs = [{ n: 'ภูมิพัฒน์', t: 'ชอบกรณีศึกษาวันนี้มากครับ', at: Date.now() - 120000, hide: false }, { n: 'ณัฐธิดา', t: 'อยากให้ยกตัวอย่างธุรกิจ SME เพิ่ม', at: Date.now() - 60000, hide: false }, { n: 'ไม่ระบุชื่อ', t: 'สไลด์หน้า 12 ดูไม่ชัด', at: Date.now() - 30000, hide: false }];
-    let open = true, mod = true; const COL = ['#2563C9', '#0E7490', '#4338CA', '#0F766E', '#B45309', '#BE185D'];
-    v.innerHTML = pageHead({ title: 'แชตสด (Live Wall)', sub: 'นักศึกษาส่งข้อความขึ้นจอสด ผู้สอนซ่อนข้อความที่ไม่เหมาะสมได้', back: '/tools', actions: `<button class="btn btn-ghost" id="qr">${ic('qr')}แบ่งปันทางเข้า</button><button class="btn btn-ghost" id="fs">เต็มจอ</button><button class="btn btn-primary" id="tog">ปิดรับข้อความ</button>` }) +
-      `<div class="grid g3"><section class="card span2 live-wall" id="wall"><div class="card-head">${ic('wall')}<h3>ข้อความบนจอ</h3><span class="badge b-blue" id="cnt"></span></div><div class="lw-feed" id="feed"></div></section><section class="card card-pad"><h3 class="mb">ทดลองส่งข้อความ</h3><form id="mf"><div class="field"><label>ชื่อ (เว้นว่างได้)</label><input class="input" id="n" maxlength="20"></div><div class="field"><label>ข้อความ</label><textarea class="input" id="t" maxlength="140" style="min-height:80px"></textarea><div class="help"><span id="len">0</span>/140</div></div><button class="btn btn-primary" style="width:100%">ส่งขึ้นจอ</button></form><label class="flex small mt"><input type="checkbox" id="mod" checked> กรองคำไม่สุภาพอัตโนมัติ</label><p class="small muted-text mt-s" id="st">กำลังรับข้อความ</p><button class="btn btn-ghost btn-sm mt-s" id="clr">ล้างทั้งหมด</button></section></div>`;
-    const BAD = /(โง่|ควาย|เหี้ย|สัส|fuck|shit)/i;
-    const draw = () => { const show = msgs.filter(m => !m.hide); $('#cnt').textContent = `${show.length} ข้อความ`; $('#feed').innerHTML = msgs.slice().reverse().map((m, i) => `<div class="lw-msg ${m.hide ? 'is-hidden' : ''}" style="--c:${COL[m.n.length % COL.length]}"><div class="flex" style="justify-content:space-between"><b>${esc(m.n)}</b><span class="small muted-text">${fmtTime(new Date(m.at).toISOString())}</span></div><p>${esc(m.t)}</p><button class="icon-btn" data-h="${msgs.length - 1 - i}" title="${m.hide ? 'แสดง' : 'ซ่อน'}">${ic(m.hide ? 'eye' : 'x')}</button></div>`).join('') || '<div class="empty">ยังไม่มีข้อความ</div>';
-      $$('[data-h]').forEach(b => b.onclick = () => { const m = msgs[+b.dataset.h]; m.hide = !m.hide; draw(); }); };
-    $('#t').oninput = (e) => $('#len').textContent = e.target.value.length;
-    $('#mf').onsubmit = (e) => { e.preventDefault(); if (!open) { toast('ปิดรับข้อความแล้ว', 'err'); return; } const t = $('#t').value.trim(); if (!t) return; msgs.push({ n: $('#n').value.trim() || 'ไม่ระบุชื่อ', t, at: Date.now(), hide: mod && BAD.test(t) }); if (mod && BAD.test(t)) toast('ข้อความถูกซ่อนเพราะมีคำไม่เหมาะสม', 'err'); $('#t').value = ''; $('#len').textContent = 0; draw(); };
-    $('#mod').onchange = (e) => mod = e.target.checked;
-    $('#tog').onclick = () => { open = !open; $('#tog').textContent = open ? 'ปิดรับข้อความ' : 'เปิดรับข้อความ'; $('#st').textContent = open ? 'กำลังรับข้อความ' : 'ปิดรับข้อความแล้ว'; };
-    $('#clr').onclick = () => { msgs.length = 0; draw(); };
-    $('#fs').onclick = () => $('#wall').requestFullscreen?.();
-    $('#qr').onclick = () => window.SC.qrModal('แชตสด (Live Wall)', 'กิจกรรมสดในชั้นเรียน', '#/tools/livewall');
-    draw();
-  }, { nav: '/tools', crumbs: cr('แชตสด (Live Wall)') });
 
   route('/tools/examclock', (v) => {
     const pad = (n) => String(n).padStart(2, '0'); const now = new Date(); const st = `${pad(now.getHours())}:${pad(now.getMinutes())}`; const en = new Date(now.getTime() + 90 * 60000);

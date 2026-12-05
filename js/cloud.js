@@ -41,6 +41,7 @@
       rounds: (d.rounds || []).filter(r => (r.close || r.date || '') >= keepDays).map(r => ({ ...r, records: Object.fromEntries(Object.entries(r.records || {}).map(([sid, v]) => [sid, { status: v.status, at: v.at }])) })),
       activities: (d.activities || []).map(a => ({ ...a, regs: (a.regs || []).map(x => ({ id: x.id, name: maskName(x.name), at: x.at })), roster: (a.roster || []).map(x => ({ id: x.id, name: maskName(x.name) })) })),
       forms: (d.forms || []).map(f => ({ ...f, responses: [], questions: (f.questions || []).map(stripQ) })),
+      liveTopics: (d.liveTopics || []).map(t => ({ ...t, resp: [] })),
       exams: (d.exams || []).map(x => ({ ...x, attempts: (x.attempts || []).map(t => ({ sid: t.sid })) })),
       qbank: Object.fromEntries(Object.entries(d.qbank || {}).map(([c, qs]) => [c, qs.map(stripQ)])),
       portfolio: (d.portfolio || []).filter(p => p.public && p.consent === 'ครบ').map(({ score, max, link, src, owner, ...p }) => ({ ...p, ownerName: maskName(p.ownerName), collab: (p.collab || []).map(maskName) })),
@@ -55,6 +56,7 @@
     for (const a of d.activities || []) for (const x of a.regs || []) m.set(`a|${a.id}|${x.id}`, { k: 'a', a: a.id, v: x });
     for (const f of d.forms || []) (f.responses || []).forEach((x, i) => m.set(`f|${f.id}|${i}`, { k: 'f', f: f.id, v: x }));
     for (const x of d.exams || []) for (const t of x.attempts || []) m.set(`x|${x.id}|${t.sid}`, { k: 'x', x: x.id, v: t });
+    for (const t of d.liveTopics || []) (t.resp || []).forEach((x, i) => m.set(`l|${t.id}|${i}`, { k: 'l', l: t.id, v: x }));
     return m;
   }
   function diffOps(base, cur) {
@@ -68,7 +70,7 @@
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   let wsStudent = hq().get('w') || sessionStorage.getItem(WSK);
   if (wsStudent && !UUID.test(wsStudent)) wsStudent = null;
-  const isPublicHash = (h) => /^#\/(s|checkin|act|f|x|gallery|privacy)(\/|\?|$)/.test(h || location.hash);
+  const isPublicHash = (h) => /^#\/(s|checkin|act|f|x|l|gallery|privacy)(\/|\?|$)/.test(h || location.hash);
   if (wsStudent && !isPublicHash()) { sessionStorage.removeItem(WSK); wsStudent = null; }
   let base = null;
 
@@ -184,6 +186,14 @@
           const full = inRoster || d.students.find(s => s.id === id); a.regs.push({ id, name: full ? full.name : String(o.v.name || '').slice(0, 120), at: iso, by: 'self' }); n++; }
         else if (o.k === 'f') { const f = d.forms.find(x => x.id === o.f); const ans = o.v.answers; if (!f || f.open === false || !ans || typeof ans !== 'object' || Array.isArray(ans)) continue;
           f.responses = f.responses || []; if (f.responses.length >= 2000) continue; f.responses.push({ at: iso, answers: ans }); n++; }
+        else if (o.k === 'l') { const t = (d.liveTopics || []).find(x => x.id === o.l); const v = o.v || {}; if (!t || t.open === false) continue; t.resp = t.resp || []; if (t.resp.length >= 500) continue;
+          const str = (x, n) => typeof x === 'string' ? x.trim().slice(0, n) : '';
+          if (t.type === 'poll') { const k = v.o; if (!Number.isInteger(k) || k < 0 || k >= (t.options || []).length) continue; t.resp.push({ o: k, at: iso }); }
+          else { const tx = str(v.t, t.type === 'wordcloud' ? 30 : 140); if (!tx) continue;
+            if (t.type === 'wordcloud') t.resp.push({ t: tx, at: iso });
+            else if (t.type === 'board') { const c = Number.isInteger(v.c) && v.c >= 0 && v.c < Math.max(1, (t.cats || []).length) ? v.c : 0; t.resp.push({ t: tx, c, at: iso }); }
+            else t.resp.push({ n: str(v.n, 20), t: tx, hide: /(โง่|ควาย|เหี้ย|สัส|fuck|shit)/i.test(tx), at: iso }); }
+          n++; }
         else if (o.k === 'x') { const x = d.exams.find(e => e.id === o.x); if (x && enrolled(x.courseId, o.v.sid) && !x.attempts.some(t => t.sid === o.v.sid)) {
           const qs = (d.qbank[x.courseId] || []); const ga = SC.gradeAnswer || (() => 0); const ans = (o.v.answers && typeof o.v.answers === 'object') ? o.v.answers : {};
           const raw = (x.qids || []).reduce((s, id) => { const q = qs.find(q => q.id === id); return s + (q ? ga(q, ans[id]) : 0); }, 0);
@@ -239,7 +249,7 @@
   }
 
   // ลิงก์และ QR สำหรับนักศึกษาแนบรหัสพื้นที่งาน
-  SC.wsHash = (hash) => { const c = getC(); if (!c || !c.ws || !/^#\/(s|checkin|act|f|x|gallery)\b/.test(hash)) return hash; return hash + (hash.includes('?') ? '&' : '?') + 'w=' + c.ws; };
+  SC.wsHash = (hash) => { const c = getC(); if (!c || !c.ws || !/^#\/(s|checkin|act|f|x|l|gallery)\b/.test(hash)) return hash; return hash + (hash.includes('?') ? '&' : '?') + 'w=' + c.ws; };
 
   /* ---------- การ์ดตั้งค่า ---------- */
   function statusHTML() {
