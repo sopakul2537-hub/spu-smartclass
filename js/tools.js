@@ -73,14 +73,30 @@
 
   /* ---------- Random box ---------- */
   route('/tools/box', (v) => {
-    let items = ['คำถามข้อ 1', 'คำถามข้อ 2', 'คำถามข้อ 3', 'คำถามข้อ 4', 'คำถามข้อ 5']; let out = [], times = [];
-    v.innerHTML = back('/tools', 'กล่องสุ่ม', '', `<button class="btn btn-ghost" data-fs>${ic('screen')}เต็มจอ</button>`) + `<div class="grid g2"><section class="card card-pad" style="text-align:center"><div class="ic" style="width:120px;height:120px;border-radius:28px;margin:10px auto;background:linear-gradient(135deg,var(--blue-400),var(--navy-700));display:grid;place-items:center;color:#fff" id="boxIc">${ic('gift').replace('class="svg ', 'style="width:60px;height:60px" class="svg ')}</div><div class="result-big mt" id="res" aria-live="polite">กดเพื่อจับฉลาก</div><div class="row mt" style="justify-content:center"><button class="btn btn-primary btn-lg" id="draw">จับฉลาก</button><button class="btn btn-ghost" id="reset">เริ่มรอบใหม่</button></div><p class="small muted-text mt" id="left"></p></section><section class="card card-pad"><div class="field"><label>ดึงรายชื่อจากรายวิชา</label><select class="input" id="src">${courseOpts()}</select></div><div class="field"><label>รายการ</label><textarea class="input" id="list" style="min-height:160px"></textarea></div><h3 class="mb" style="font-size:14px">รายการทั้งหมด</h3><div class="chips" id="chips"></div><div class="res-head mt"><h3>ผลการจับฉลาก</h3><span class="grow"></span>${resBtns('bx')}</div><ol class="wh-plist" id="bxOut"></ol></section></div>`;
-    const sync = () => { $('#chips').innerHTML = items.map(i => `<span class="chip ${out.includes(i) ? 'out' : ''}">${esc(i)}</span>`).join(''); $('#left').textContent = `คงเหลือ ${items.filter(i => !out.includes(i)).length} จาก ${items.length}`;
-      $('#bxOut').innerHTML = out.map((p, k) => `<li><span class="n">${k + 1}</span><span class="t">${esc(p)}</span><span class="small muted-text" style="margin-left:auto">${times[k] || ''}</span></li>`).join('') || '<li class="wh-empty">ยังไม่มีผลการจับฉลาก</li>'; $('#bxCopy').disabled = $('#bxXp').disabled = !out.length; };
+    let items = ['คำถามข้อ 1', 'คำถามข้อ 2', 'คำถามข้อ 3', 'คำถามข้อ 4', 'คำถามข้อ 5']; let out = [], times = [], busy = false;
+    v.innerHTML = back('/tools', 'กล่องสุ่ม', '', `<button class="btn btn-ghost" data-fs>${ic('screen')}เต็มจอ</button>`) + `<div class="wh-layout"><section class="card wh-stage bx-stage">
+        <div class="wh-stats"><span class="wh-stat"><b id="bxLeft">0</b> เหลือในกล่อง</span><span class="wh-stat"><b id="bxDone">0</b> จับแล้ว</span><span class="wh-stat"><b id="bxAll">0</b> ทั้งหมด</span></div>
+        <button class="bx-box" id="boxIc" aria-label="จับฉลาก"><span class="bx-lid"></span><span class="bx-body">${ic('gift')}</span></button>
+        <div class="wh-result" id="resBox"><span class="small muted-text" id="resL">ผลการจับฉลาก</span><div class="result-big" id="res" aria-live="polite">กดที่กล่องหรือปุ่มจับฉลากเพื่อเริ่ม</div></div>
+        <div class="wh-actions"><button class="btn btn-primary btn-lg" id="draw">${ic('gift')}จับฉลาก</button><button class="btn btn-ghost btn-lg" id="reset">เริ่มรอบใหม่</button></div>
+        <div class="bx-chips"><span class="small muted-text">รายการในกล่อง (ขีดฆ่า = จับไปแล้ว)</span><div class="chips" id="chips"></div></div></section>
+      <div class="wh-side"><section class="card wh-panel"><div class="wh-ph"><h3>${ic('edit')}รายการในกล่อง</h3><span class="badge b-grey" id="bxCount">0 รายการ</span></div>
+        <div class="field"><label>ดึงรายชื่อจากรายวิชา</label><select class="input" id="src">${courseOpts()}</select></div>
+        <div class="field" style="margin-bottom:0"><label>หรือพิมพ์เอง (หนึ่งบรรทัดต่อหนึ่งรายการ)</label><textarea class="input" id="list" rows="7"></textarea></div></section>
+      <section class="card wh-panel wh-picked"><div class="wh-ph"><h3>${ic('trophy')}ผลการจับฉลาก</h3><span class="badge b-grey" id="bxPc">0</span></div><ol class="wh-plist" id="bxOut"></ol><div class="res-bar">${resBtns('bx')}</div></section></div></div>`;
+    const rem = () => items.filter(i => !out.includes(i));
+    const idle = (x) => { $('#res').textContent = x || 'กดที่กล่องหรือปุ่มจับฉลากเพื่อเริ่ม'; $('#resBox').classList.remove('win', 'spinning'); };
+    const sync = () => { $('#chips').innerHTML = items.map(i => `<span class="chip ${out.includes(i) ? 'out' : ''}">${esc(i)}</span>`).join('') || '<span class="small muted-text">ยังไม่มีรายการ</span>';
+      $('#bxLeft').textContent = rem().length; $('#bxDone').textContent = out.length; $('#bxAll').textContent = items.length; $('#bxCount').textContent = items.length + ' รายการ'; $('#bxPc').textContent = out.length;
+      $('#bxOut').innerHTML = out.map((p, k) => `<li><span class="n">${k + 1}</span><span class="t">${esc(p)}</span><span class="tm">${times[k] || ''}</span></li>`).join('') || '<li class="wh-empty">ยังไม่มีผลการจับฉลาก</li>'; $('#bxCopy').disabled = $('#bxXp').disabled = !out.length; };
     $('#list').value = items.join('\n'); $('#list').oninput = () => { items = $('#list').value.split('\n').map(s => s.trim()).filter(Boolean); { const keep = out.map((p, k) => [p, times[k]]).filter(([p]) => items.includes(p)); out = keep.map(x => x[0]); times = keep.map(x => x[1]); } sync(); };
-    $('#src').onchange = (e) => { if (e.target.value) { items = namesFrom(e.target.value); out = []; times = []; $('#list').value = items.join('\n'); sync(); } };
-    $('#draw').onclick = () => { const rem = items.filter(i => !out.includes(i)); if (!rem.length) { $('#res').textContent = 'หมดแล้ว'; return; } let n = 0; const t = setInterval(() => { $('#res').textContent = rem[Math.floor(Math.random() * rem.length)]; if (++n > 14) { clearInterval(t); const w = rem[Math.floor(Math.random() * rem.length)]; $('#res').textContent = '🎁 ' + w; out.push(w); times.push(stamp()); sync(); } }, 70); };
-    $('#reset').onclick = () => { out = []; times = []; $('#res').textContent = 'กดเพื่อจับฉลาก'; sync(); };
+    $('#src').onchange = (e) => { if (e.target.value) { items = namesFrom(e.target.value); out = []; times = []; $('#list').value = items.join('\n'); idle(); sync(); } };
+    $('#draw').onclick = () => { if (busy) return; const r = rem(); if (!r.length) { idle('จับครบทุกรายการแล้ว กด “เริ่มรอบใหม่”'); return; } busy = true;
+      $('#resBox').classList.remove('win'); $('#resBox').classList.add('spinning'); $('#boxIc').classList.add('shake'); let n = 0;
+      const t = setInterval(() => { $('#res').textContent = r[Math.floor(Math.random() * r.length)]; if (++n > 16) { clearInterval(t); const w = r[Math.floor(Math.random() * r.length)]; out.push(w); times.push(stamp());
+        $('#res').textContent = w; $('#boxIc').classList.remove('shake'); $('#resBox').classList.remove('spinning'); void $('#resBox').offsetWidth; $('#resBox').classList.add('win'); busy = false; sync(); } }, 70); };
+    $('#boxIc').onclick = () => $('#draw').click();
+    $('#reset').onclick = () => { out = []; times = []; idle(); sync(); };
     $('#bxCopy').onclick = () => copyText('ผลการจับฉลาก\n' + out.map((p, k) => `${k + 1}. ${p}`).join('\n'));
     $('#bxXp').onclick = () => exportRows(`ผลการจับฉลาก-${fileDay()}`, [['ลำดับ', 'รายการที่จับได้', 'เวลา'], ...out.map((p, k) => [k + 1, p, times[k] || ''])]);
     sync();

@@ -1822,3 +1822,16 @@ table.tbl.multi-tbl th.mt-grade{color:var(--ink);font-weight:700}
 @media(max-width:900px){.wh-layout{grid-template-columns:1fr}}
 .res-bar{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;padding-top:12px;border-top:1px solid var(--line-soft)}
 .res-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}.res-head h3{margin:0;font-size:14px}
+/* กล่องสุ่ม */
+.bx-stage{justify-content:center}
+.bx-box{position:relative;width:200px;height:190px;margin:18px 0 6px;border:0;background:none;cursor:pointer;padding:0}
+.bx-body{position:absolute;left:14px;right:14px;bottom:0;height:130px;border-radius:18px;background:linear-gradient(135deg,#3B82F6,#12305A);display:grid;place-items:center;color:#fff;box-shadow:0 18px 36px rgba(18,48,90,.28)}
+.bx-body svg{width:64px;height:64px}
+.bx-lid{position:absolute;left:0;right:0;top:22px;height:40px;border-radius:14px;background:linear-gradient(135deg,#E11D48,#9F1239);box-shadow:0 6px 14px rgba(159,18,57,.35);z-index:1;transition:transform .2s}
+.bx-lid::after{content:"";position:absolute;left:50%;top:-22px;width:40px;height:26px;margin-left:-20px;border:7px solid #E11D48;border-bottom:0;border-radius:20px 20px 0 0}
+.bx-box:hover .bx-lid{transform:translateY(-6px) rotate(-3deg)}
+.bx-box.shake{animation:bxshake .25s linear infinite}.bx-box.shake .bx-lid{transform:translateY(-14px) rotate(-6deg)}
+@keyframes bxshake{25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}
+.bx-chips{width:100%;max-width:560px;text-align:center;padding-top:14px;border-top:1px solid var(--line-soft)}
+.bx-chips .chips{justify-content:center;margin-top:8px;max-height:140px;overflow:auto}
+.wh-plist .tm{margin-left:auto;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
