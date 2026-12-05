@@ -44,10 +44,24 @@
       activities: (d.activities || []).map(a => ({ ...a, regs: (a.regs || []).map(x => ({ id: x.id, name: maskName(x.name), at: x.at })), roster: (a.roster || []).map(x => ({ id: x.id, name: maskName(x.name) })) })),
       forms: (d.forms || []).map(f => ({ ...f, responses: [], questions: (f.questions || []).map(stripQ) })),
       liveTopics: (d.liveTopics || []).map(t => ({ ...t, resp: [] })),
+      games: (d.games || []).filter(g => g.open !== false).map(pubGame),
       exams: (d.exams || []).map(x => ({ ...x, attempts: (x.attempts || []).map(t => ({ sid: t.sid })) })),
       qbank: Object.fromEntries(Object.entries(d.qbank || {}).map(([c, qs]) => [c, qs.map(stripQ)])),
       portfolio: (d.portfolio || []).filter(p => p.public && p.consent === 'ครบ').map(({ score, max, link, src, owner, ...p }) => ({ ...p, ownerName: maskName(p.ownerName), collab: (p.collab || []).map(maskName) })),
     };
+  }
+
+  /* เกมสด (SPU SANOOK โหมดมือถือ): เผยแพร่เฉพาะสถานะเกม คำถามข้อปัจจุบัน และคะแนน ไม่ส่งเฉลยจนกว่าจะเฉลย */
+  function pubGame(g) {
+    const st = g.state || { i: -1, phase: 'lobby' }; const q = st.i >= 0 ? (g.qs || [])[st.i] : null; const showAns = st.phase === 'reveal' || st.phase === 'end';
+    const pl = Object.entries(g.players || {}); const sorted = pl.map(([p, x]) => [p, x.score || 0]).sort((a, b) => b[1] - a[1]);
+    const rank = {}; sorted.forEach(([p, s], i) => { rank[p] = i > 0 && sorted[i - 1][1] === s ? rank[sorted[i - 1][0]] : i + 1; });
+    const last = showAns && q ? ((g.ans || {})[st.i] || {}) : {};
+    return { id: g.id, title: g.title, secs: g.secs, n: (g.qs || []).length, state: { i: st.i, phase: st.phase, at: st.at, seq: st.seq || 0 },
+      teams: (g.teams || []).map(x => ({ name: x.name, c: x.c, score: Math.round(x.score || 0), n: pl.filter(([, p]) => p.team === (g.teams || []).indexOf(x)).length })),
+      q: q ? { q: q.q, options: q.options, ...(showAns ? { ans: q.options.indexOf(q.answer) } : {}) } : null,
+      players: Object.fromEntries(pl.map(([p, x]) => [p, { s: Math.round(x.score || 0), r: rank[p], last: last[p] ? last[p].pts : null }])),
+      board: sorted.slice(0, 5).map(([p, s]) => ({ name: g.players[p].name, team: g.players[p].team, s: Math.round(s) })) };
   }
 
   /* ---------- สิ่งที่นักศึกษาส่ง: เทียบข้อมูลก่อน/หลัง ---------- */
@@ -72,7 +86,7 @@
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   let wsStudent = hq().get('w') || sessionStorage.getItem(WSK);
   if (wsStudent && !UUID.test(wsStudent)) wsStudent = null;
-  const isPublicHash = (h) => /^#\/(s|checkin|act|f|x|l|gallery|privacy)(\/|\?|$)/.test(h || location.hash);
+  const isPublicHash = (h) => /^#\/(s|checkin|act|f|x|l|g|gallery|privacy)(\/|\?|$)/.test(h || location.hash);
   if (wsStudent && !isPublicHash()) { sessionStorage.removeItem(WSK); wsStudent = null; }
   let base = null;
 
@@ -196,6 +210,16 @@
             else if (t.type === 'board') { const c = Number.isInteger(v.c) && v.c >= 0 && v.c < Math.max(1, (t.cats || []).length) ? v.c : 0; t.resp.push({ t: tx, c, at: iso }); }
             else t.resp.push({ n: str(v.n, 20), t: tx, hide: /(โง่|ควาย|เหี้ย|สัส|fuck|shit)/i.test(tx), at: iso }); }
           n++; }
+        else if (o.k === 'g') { const g = (d.games || []).find(x => x.id === o.g); const v = o.v; const p = typeof v.p === 'string' ? v.p.slice(0, 24) : ''; if (!g || g.open === false || !/^[a-z0-9]{6,24}$/i.test(p)) continue;
+          g.players = g.players || {};
+          if (v.join) { const team = Number.isInteger(v.team) && v.team >= 0 && v.team < (g.teams || []).length ? v.team : 0; const name = String(v.name || '').trim().slice(0, 20) || 'ผู้เล่น';
+            if (g.players[p]) { if ((g.state || {}).phase === 'lobby') Object.assign(g.players[p], { name, team }); } else g.players[p] = { name, team, score: 0, at: iso }; n++; continue; }
+          const i = v.i, a = v.a; const pl = g.players[p]; const tm = (g.times || {})[i]; const q = (g.qs || [])[i];
+          if (!pl || !q || !tm || (g.fin || {})[i] || !Number.isInteger(a) || a < 0 || a >= q.options.length) continue;
+          if (when < new Date(tm.at) - 3000 || (tm.close && when > tm.close + 3000)) continue;
+          g.ans = g.ans || {}; g.ans[i] = g.ans[i] || {}; if (g.ans[i][p]) continue;
+          const ms = Math.max(0, when - new Date(tm.at)); const ok = q.options[a] === q.answer; const pts = ok ? Math.round((g.pts || 100) * (0.5 + 0.5 * Math.max(0, 1 - ms / ((g.secs || 20) * 1000)))) : 0;
+          g.ans[i][p] = { a, ok, pts, ms }; pl.score = (pl.score || 0) + pts; n++; }
         else if (o.k === 'x') { const x = d.exams.find(e => e.id === o.x); if (x && enrolled(x.courseId, o.v.sid) && !x.attempts.some(t => t.sid === o.v.sid)) {
           const qs = (d.qbank[x.courseId] || []); const ga = SC.gradeAnswer || (() => 0); const ans = (o.v.answers && typeof o.v.answers === 'object') ? o.v.answers : {};
           const raw = (x.qids || []).reduce((s, id) => { const q = qs.find(q => q.id === id); return s + (q ? ga(q, ans[id]) : 0); }, 0);
@@ -214,7 +238,7 @@
       let n = 0; for (const r of rows) n += applyOps(r.ops, r.created_at);
       applying = true; window.saveDB(); applying = false; { const cc = getC(); if (cc) { cc.rev = (cc.rev || 0) + 1; cc.dirty = true; setC(cc); } } await push();
       await req(`/rest/v1/inbox?ws=eq.${c.ws}&id=lte.${rows[rows.length - 1].id}`, { method: 'DELETE', token: t, prefer: 'return=minimal' });
-      if (n) { toast(`รับข้อมูลจากนักศึกษาใหม่ ${n} รายการ`); if (sessionStorage.getItem(SESS) && !document.body.dataset.dirty && !document.querySelector('.modal-bg, .force-pin') && !/^#\/(settings|tools)/.test(location.hash)) SC.render(); }
+      if (n) { if (!/^#\/tools\/sanook/.test(location.hash)) toast(`รับข้อมูลจากนักศึกษาใหม่ ${n} รายการ`); if (sessionStorage.getItem(SESS) && !document.body.dataset.dirty && !document.querySelector('.modal-bg, .force-pin') && !/^#\/(settings|tools)/.test(location.hash)) SC.render(); }
       return n;
     } catch (e) { if (!quiet) toast('ดึงข้อมูลจากคลาวด์ไม่สำเร็จ: ' + e.message, 'err'); setStatus('err', e.message); return 0; }
     finally { pulling = false; applying = false; }
@@ -251,7 +275,7 @@
   }
 
   // ลิงก์และ QR สำหรับนักศึกษาแนบรหัสพื้นที่งาน
-  SC.wsHash = (hash) => { const c = getC(); if (!c || !c.ws || !/^#\/(s|checkin|act|f|x|l|gallery)\b/.test(hash)) return hash; return hash + (hash.includes('?') ? '&' : '?') + 'w=' + c.ws; };
+  SC.wsHash = (hash) => { const c = getC(); if (!c || !c.ws || !/^#\/(s|checkin|act|f|x|l|g|gallery)\b/.test(hash)) return hash; return hash + (hash.includes('?') ? '&' : '?') + 'w=' + c.ws; };
 
   /* ---------- การ์ดตั้งค่า ---------- */
   function statusHTML() {
@@ -315,5 +339,19 @@
 
   // ให้ AI ออกข้อสอบผ่าน Edge Function (API key อยู่บน Supabase เท่านั้น)
   async function genExam(body) { const t = await token(); if (!t) { const e = new Error('ต้องเข้าสู่ระบบคลาวด์ที่หน้าตั้งค่าก่อน'); e.status = 401; throw e; } return req('/functions/v1/gen-exam', { method: 'POST', body, token: t }); }
-  SC.cloud = { makePub, diffOps, applyOps, push, pullInbox, getC, genExam };
+  /* เกมสด: นักศึกษาดึงสถานะเกม (ใช้ get_game ถ้ามี เพื่อลดปริมาณข้อมูล ถ้าไม่มีใช้ get_pub) และส่งคำตอบเข้ากล่องรับทันที */
+  let hasGetGame = null;
+  async function fetchGame(gid) {
+    if (!wsStudent) { const g = (window.DB.games || []).find(x => x.id === gid); return g && g.open !== false ? pubGame(g) : null; }
+    if (hasGetGame !== false) { try { const g = await rpc('get_game', { p_ws: wsStudent, p_id: gid }); hasGetGame = true; return g; } catch (e) { if (e.status === 404 || /get_game|function/i.test(e.message)) hasGetGame = false; else throw e; } }
+    const pub = await rpc('get_pub', { p_ws: wsStudent }); return ((pub && pub.games) || []).find(x => x.id === gid) || null;
+  }
+  async function sendGame(gid, v) {
+    const op = { k: 'g', g: gid, v };
+    if (!wsStudent) { applyOps([op], new Date().toISOString()); window.saveDB(); return true; }
+    try { await rpc('send_ops', { p_ws: wsStudent, p_ops: [op] }); return true; }
+    catch (e) { try { await new Promise(r => setTimeout(r, 600)); await rpc('send_ops', { p_ws: wsStudent, p_ops: [op] }); return true; } catch (e2) { return false; } }
+  }
+  const liveReady = () => { const c = getC(); return !!(c && c.ws && !c.expired); };
+  SC.cloud = { makePub, diffOps, applyOps, push, pullInbox, getC, genExam, fetchGame, sendGame, pubGame, liveReady };
 })();

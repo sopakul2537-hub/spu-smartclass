@@ -214,7 +214,7 @@
     const st = { teams: [], qs: [], i: 0, phase: 'setup', t: 0, tm: null, secs: 20, awarded: new Set() };
     const setup = () => {
       const banks = Object.entries(D().qbank || {}).filter(([, l]) => l.some(q => q.type === 'single' && q.options?.length >= 2));
-      const P = st.prefs || (st.prefs = { src: 'custom', text: SAMPLE, n: 4, names: TNAMES.slice(), secs: 20, pts: 100, mix: true });
+      const P = st.prefs || (st.prefs = { src: 'custom', text: SAMPLE, n: 4, names: TNAMES.slice(), secs: 20, pts: 100, mix: true, mode: 'cards' });
       v.innerHTML = pageHead({ eyebrow: 'Game', title: 'SPU SANOOK', sub: 'เกมตอบคำถามแข่งเป็นทีม ฉายขึ้นจอแล้วให้แต่ละทีมยกป้ายสีคำตอบ', back: '/tools' }) + `<div class="wh-layout snk-layout">
         <section class="card wh-panel snk-q"><div class="wh-ph"><h3>${ic('bulb')}คำถาม</h3><span class="badge b-grey" id="qN">0 ข้อ</span></div>
           <div class="field"><label>แหล่งคำถาม</label><div class="snk-src"><button type="button" class="snk-chip" data-src="custom">${ic('edit')}พิมพ์เอง</button>${banks.map(([cid, l]) => `<button type="button" class="snk-chip" data-src="${cid}">${ic('book')}คลังข้อสอบ ${esc(course(cid)?.code || cid)}<small>${l.filter(q => q.type === 'single' && q.options?.length >= 2).length} ข้อ</small></button>`).join('')}</div></div>
@@ -225,6 +225,9 @@
             <div class="field"><label>เวลาต่อข้อ</label><div class="seg snk-seg" id="secSeg">${[10, 20, 30, 60].map(s => `<button type="button" data-sec="${s}">${s} วิ</button>`).join('')}</div></div>
             <div class="field"><label>คะแนนเมื่อตอบถูก</label><div class="seg snk-seg" id="ptSeg">${[10, 50, 100].map(s => `<button type="button" data-pt="${s}">${s}</button>`).join('')}</div></div>
             <label class="sv-switch"><input type="checkbox" id="mix" ${P.mix ? 'checked' : ''}><i></i>สลับลำดับคำถาม</label></section>
+          <section class="card wh-panel"><div class="wh-ph"><h3>${ic('qr')}วิธีตอบของนักศึกษา</h3></div>
+            <div class="snk-modes"><button type="button" class="snk-mode" data-mode="cards"><b>ยกป้ายสี</b><small>ไม่ต้องใช้มือถือ อาจารย์กดให้คะแนนทีมที่ตอบถูก</small></button><button type="button" class="snk-mode" data-mode="mobile"><b>ตอบผ่านมือถือ (QR)</b><small>นักศึกษาสแกนเข้าห้อง เลือกทีม แล้วตอบบนมือถือ ระบบคิดคะแนนอัตโนมัติตามความถูกและความเร็ว</small></button></div>
+            <div class="note warn mt-s" id="mobNote" hidden>โหมดตอบผ่านมือถือต้อง <a href="#/settings">เข้าสู่ระบบคลาวด์ที่หน้าตั้งค่า</a> ก่อน เพื่อให้มือถือของนักศึกษาส่งคำตอบมาถึงเครื่องนี้ได้</div></section>
           <section class="card wh-panel snk-go"><div class="snk-sum" id="sum"></div><div class="error-text" id="err"></div><button class="btn btn-primary btn-lg" id="start">${ic('trophy')}เริ่มเกม</button></section></div></div>`;
       const parse = () => { if (P.src !== 'custom') { const l = (D().qbank[P.src] || []).filter(q => q.type === 'single' && q.options?.length >= 2); return { ok: l.map(q => ({ q: q.q, answer: q.answer, options: q.options.slice(0, 4) })), bad: [] }; }
         const ok = [], bad = []; P.text.split(/\r?\n/).forEach((l, i) => { if (!l.trim()) return; const p = l.split('|').map(x => x.trim()); if (p.length >= 3 && p.every(Boolean)) ok.push({ q: p[0], answer: p[1], options: p.slice(1, 5) }); else bad.push(i + 1); }); return { ok, bad }; };
@@ -243,27 +246,100 @@
       $('#tUp').onclick = () => { P.n = Math.min(6, P.n + 1); drawT(); }; $('#tDn').onclick = () => { P.n = Math.max(2, P.n - 1); drawT(); };
       $$('[data-sec]').forEach(b => b.onclick = () => { P.secs = +b.dataset.sec; segs(); }); $$('[data-pt]').forEach(b => b.onclick = () => { P.pts = +b.dataset.pt; segs(); });
       $('#mix').onchange = (e) => { P.mix = e.target.checked; };
+      const live = () => !!(window.SC.cloud && window.SC.cloud.liveReady && window.SC.cloud.liveReady()) || !!window.SC._liveTest;
+      const modes = () => { $$('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === P.mode)); $('#mobNote').hidden = !(P.mode === 'mobile' && !live()); drawSum(); if (P.mode === 'mobile' && !live()) $('#start').disabled = true; };
+      $$('[data-mode]').forEach(b => b.onclick = () => { P.mode = b.dataset.mode; modes(); }); modes();
       drawQ(); drawT(); segs();
       $('#start').onclick = () => { const qs = parse().ok;
         if (!qs.length) { $('#err').textContent = 'ไม่พบคำถามที่ใช้ได้ (ต้องมีคำถาม คำตอบที่ถูก และตัวเลือกผิดอย่างน้อย 1 ตัว)'; return; }
-        st.qs = (P.mix ? shuffle(qs) : qs).map(q => ({ ...q, options: shuffle(q.options) })); st.teams = Array.from({ length: P.n }, (_, i) => ({ name: (P.names[i] || '').trim() || TNAMES[i], score: 0, c: TCOL[i] })); st.secs = P.secs; st.pts = P.pts; st.i = 0; ask(); };
+        st.qs = (P.mix ? shuffle(qs) : qs).map(q => ({ ...q, options: shuffle(q.options) })); st.teams = Array.from({ length: P.n }, (_, i) => ({ name: (P.names[i] || '').trim() || TNAMES[i], score: 0, c: TCOL[i] })); st.secs = P.secs; st.pts = P.pts; st.i = 0; st.mobile = P.mode === 'mobile'; if (st.mobile) lobby(); else ask(); };
     };
-    const stage = (inner) => { v.innerHTML = `<div class="game-stage" id="gs"><div class="gs-top"><b>SPU SANOOK</b><span class="grow"></span><span class="gs-prog"><i style="width:${Math.min(st.i + 1, st.qs.length) / st.qs.length * 100}%"></i></span><span class="small">ข้อ ${Math.min(st.i + 1, st.qs.length)}/${st.qs.length}</span><button class="btn btn-ghost btn-sm" id="fs">${ic('screen')}เต็มจอ</button><button class="btn btn-ghost btn-sm" id="quit">ออก</button></div>${inner}<div class="gs-teams">${st.teams.map((t, k) => `<button class="gs-team ${st.awarded.has(k) ? 'on' : ''}" style="--c:${t.c || '#2563C9'}" data-tm="${k}" ${st.phase !== 'reveal' ? 'disabled' : ''}><span>${esc(t.name)}</span><b>${t.score}</b></button>`).join('')}</div></div>`;
-      $('#fs').onclick = () => document.fullscreenElement ? document.exitFullscreen?.() : $('#gs').requestFullscreen?.(); $('#quit').onclick = () => { clearInterval(st.tm); setup(); }; };
-    const ask = () => { st.phase = 'ask'; st.awarded = new Set(); st.t = st.secs; const q = st.qs[st.i];
-      const draw = () => { stage(`<div class="gs-q">${esc(q.q)}</div><div class="gs-timer"><div class="gs-ring" style="--p:${st.t / st.secs * 100}">${st.t}</div></div><div class="gs-opts">${q.options.map((o, k) => `<div class="gs-opt ${st.phase === 'reveal' ? (o === q.answer ? 'right' : 'wrong') : ''}" style="--c:${OPT_COL[k]}"><span class="sh">${OPT_SH[k]}</span>${esc(o)}</div>`).join('')}</div><div class="gs-ctrl">${st.phase === 'ask' ? `<button class="btn btn-primary btn-lg" id="rev">เฉลยคำตอบ</button>` : `<span class="small">คลิกชื่อทีมที่ตอบถูกเพื่อให้ ${st.pts || 100} คะแนน</span><button class="btn btn-primary btn-lg" id="next">${st.i + 1 < st.qs.length ? 'ข้อถัดไป' : 'ดูผลรวม'} ${ic('arrowRight')}</button>`}</div>`);
+    const stage = (inner) => { v.innerHTML = `<div class="game-stage" id="gs"><div class="gs-top"><b>SPU SANOOK</b><span class="grow"></span><span class="gs-prog"><i style="width:${Math.min(st.i + 1, st.qs.length) / st.qs.length * 100}%"></i></span><span class="small">ข้อ ${Math.min(st.i + 1, st.qs.length)}/${st.qs.length}</span><button class="btn btn-ghost btn-sm" id="fs">${ic('screen')}เต็มจอ</button><button class="btn btn-ghost btn-sm" id="quit">ออก</button></div>${inner}<div class="gs-teams">${st.teams.map((t, k) => `<button class="gs-team ${st.awarded.has(k) ? 'on' : ''}" style="--c:${t.c || '#2563C9'}" data-tm="${k}" ${st.phase !== 'reveal' || st.mobile ? 'disabled' : ''}><span>${esc(t.name)}${st.g ? ` <small>${pCount(k)} คน</small>` : ''}</span><b>${Math.round(t.score)}</b></button>`).join('')}</div></div>`;
+      $('#fs').onclick = () => document.fullscreenElement ? document.exitFullscreen?.() : $('#gs').requestFullscreen?.(); $('#quit').onclick = () => { clearInterval(st.tm); endLive(); setup(); }; };
+    const ask = () => { st.phase = 'ask'; st.awarded = new Set(); st.t = st.secs; const q = st.qs[st.i]; if (st.g) { st.g.times[st.i] = { at: new Date().toISOString() }; setLive('ask', st.i); }
+      const draw = () => { stage(`<div class="gs-q">${esc(q.q)}</div><div class="gs-timer"><div class="gs-ring" style="--p:${st.t / st.secs * 100}">${st.t}</div></div><div class="gs-opts">${q.options.map((o, k) => `<div class="gs-opt ${st.phase === 'reveal' ? (o === q.answer ? 'right' : 'wrong') : ''}" style="--c:${OPT_COL[k]}"><span class="sh">${OPT_SH[k]}</span>${esc(o)}${st.g && st.phase === 'reveal' ? `<span class="gs-cnt">${optCount(k)} คน</span>` : ''}</div>`).join('')}</div><div class="gs-ctrl">${st.g ? liveBar(q) : ''}${st.phase === 'ask' ? `<button class="btn btn-primary btn-lg" id="rev">เฉลยคำตอบ</button>` : st.phase === 'closing' ? `<span class="small">กำลังรวบรวมคำตอบจากมือถือ…</span>` : `<span class="small">${st.g ? 'ระบบให้คะแนนจากคำตอบบนมือถือแล้ว' : `คลิกชื่อทีมที่ตอบถูกเพื่อให้ ${st.pts || 100} คะแนน`}</span><button class="btn btn-primary btn-lg" id="next">${st.i + 1 < st.qs.length ? 'ข้อถัดไป' : 'ดูผลรวม'} ${ic('arrowRight')}</button>`}</div>`);
         if ($('#rev')) $('#rev').onclick = reveal; if ($('#next')) $('#next').onclick = () => { st.i++; st.i < st.qs.length ? ask() : podium(); };
         $$('[data-tm]').forEach(b => b.onclick = () => { const k = +b.dataset.tm; if (st.awarded.has(k)) { st.awarded.delete(k); st.teams[k].score -= st.pts || 100; } else { st.awarded.add(k); st.teams[k].score += st.pts || 100; } draw(); }); };
-      const reveal = () => { clearInterval(st.tm); st.phase = 'reveal'; draw(); };
+      const reveal = async () => { clearInterval(st.tm); if (!st.g) { st.phase = 'reveal'; draw(); return; }
+        if (st.phase !== 'ask') return; st.phase = 'closing'; st.g.times[st.i].close = Date.now(); setLive('closing', st.i); draw();
+        await pull(); await new Promise(r => setTimeout(r, 1800)); await pull(); if (!document.body.contains($('#gs'))) return;
+        finalize(st.i); st.phase = 'reveal'; setLive('reveal', st.i); draw(); };
+      st.redraw = () => { if (st.phase === 'ask' || st.phase === 'closing') { const el = $('#ansN'); if (el) el.textContent = ansCount(); if (st.g && st.phase === 'ask' && ansCount() >= Object.keys(st.g.players).length && ansCount() > 0) reveal(); } };
       clearInterval(st.tm); st.tm = setInterval(() => { if (!document.body.contains($('#gs'))) return clearInterval(st.tm); st.t--; if (st.t <= 0) reveal(); else { const r = $('.gs-ring'); if (r) { r.textContent = st.t; r.style.setProperty('--p', st.t / st.secs * 100); r.classList.toggle('hot', st.t <= 5); } } }, 1000);
       draw(); };
-    const podium = () => { st.phase = 'end'; const rk = st.teams.map((t, k) => ({ ...t, k })).sort((a, b) => b.score - a.score);
-      stage(`<div class="gs-q">สรุปผลการแข่งขัน</div><div class="podium">${rk.map((t, i) => `<div class="pd ${i === 0 ? 'win' : ''}" style="--c:${t.c || '#2563C9'}"><div class="medal">${i + 1}</div><div class="nm">${esc(t.name)}</div><div class="sc">${t.score}</div></div>`).join('')}</div><div class="gs-ctrl"><button class="btn btn-ghost btn-lg" id="pdC">${ic('copy')}คัดลอกผล</button><button class="btn btn-ghost btn-lg" id="pdX">${ic('download')}ส่งออก</button><button class="btn btn-primary btn-lg" id="again">เล่นอีกรอบ</button></div>`);
-      $('#again').onclick = setup;
+    const podium = () => { st.phase = 'end'; if (st.g) setLive('end', st.i - 1); const rk = st.teams.map((t, k) => ({ ...t, k, score: Math.round(t.score) })).sort((a, b) => b.score - a.score);
+      stage(`<div class="gs-q">สรุปผลการแข่งขัน</div><div class="podium">${rk.map((t, i) => `<div class="pd ${i === 0 ? 'win' : ''}" style="--c:${t.c || '#2563C9'}"><div class="medal">${i + 1}</div><div class="nm">${esc(t.name)}</div><div class="sc">${t.score}</div></div>`).join('')}</div>${st.g ? topBoard(10) : ''}<div class="gs-ctrl"><button class="btn btn-ghost btn-lg" id="pdC">${ic('copy')}คัดลอกผล</button><button class="btn btn-ghost btn-lg" id="pdX">${ic('download')}ส่งออก</button><button class="btn btn-primary btn-lg" id="again">เล่นอีกรอบ</button></div>`);
+      $('#again').onclick = () => { endLive(); setup(); };
       $('#pdC').onclick = () => { navigator.clipboard?.writeText('ผลการแข่งขัน SPU SANOOK\n' + rk.map((t, i) => `${i + 1}. ${t.name} ${t.score} คะแนน`).join('\n')); toast('คัดลอกผลแล้ว'); };
-      $('#pdX').onclick = () => exportRows(`ผล-SPU-SANOOK-${new Date().toISOString().slice(0, 10)}`, [['อันดับ', 'ทีม', 'คะแนน'], ...rk.map((t, i) => [i + 1, t.name, t.score])]); };
+      $('#pdX').onclick = () => exportRows(`ผล-SPU-SANOOK-${new Date().toISOString().slice(0, 10)}`, [['อันดับ', 'ทีม', 'คะแนน'], ...rk.map((t, i) => [i + 1, t.name, t.score]), ...(st.g ? [[], ['อันดับ', 'ผู้เล่น', 'ทีม', 'คะแนน'], ...players().map((x, i) => [i + 1, x.name, (st.teams[x.team] || {}).name || '', Math.round(x.score)])] : [])]); };
+    /* ---------- โหมดตอบผ่านมือถือ ---------- */
+    const players = () => Object.values((st.g && st.g.players) || {}).sort((a, b) => (b.score || 0) - (a.score || 0));
+    const pCount = (k) => Object.values((st.g && st.g.players) || {}).filter(p => p.team === k).length;
+    const ansCount = () => Object.keys(((st.g && st.g.ans) || {})[st.i] || {}).length;
+    const optCount = (k) => Object.values(((st.g && st.g.ans) || {})[st.i] || {}).filter(a => a.a === k).length;
+    const pull = async () => { try { if (window.SC.cloud && window.SC.cloud.liveReady()) await window.SC.cloud.pullInbox(); } catch (e) { } };
+    const setLive = (phase, i) => { const g = st.g; if (!g) return; g.state = { i, phase, at: new Date().toISOString(), seq: ((g.state || {}).seq || 0) + 1 }; save(); try { window.SC.cloud && window.SC.cloud.push && window.SC.cloud.push(); } catch (e) { } };
+    const finalize = (i) => { const g = st.g; g.fin[i] = true; const A = g.ans[i] || {};
+      g.teams.forEach((tm, k) => { const mem = Object.entries(g.players).filter(([, p]) => p.team === k); const add = mem.length ? mem.reduce((s, [p]) => s + ((A[p] || {}).pts || 0), 0) / mem.length : 0; tm.score = (tm.score || 0) + add; st.teams[k].score = tm.score; }); save(); };
+    const endLive = () => { clearInterval(st.poll); if (st.g) { st.g.open = false; save(); try { window.SC.cloud.push(); } catch (e) { } } st.g = null; };
+    const joinURL = () => window.SC.baseURL() + (window.SC.wsHash ? window.SC.wsHash('#/g/' + st.g.id) : '#/g/' + st.g.id);
+    const liveBar = () => `<span class="gs-live"><span class="gs-mqr">${window.SC.qrSVG(joinURL(), 84, { logo: false })}</span><span>ตอบแล้ว <b id="ansN">${ansCount()}</b>/${Object.keys(st.g.players).length} คน</span></span>`;
+    const topBoard = (n) => { const ps = players().slice(0, n); return ps.length ? `<div class="gs-board"><b>อันดับผู้เล่น</b>${ps.map((p, i) => `<div><span class="r">${i + 1}</span><span class="nm">${esc(p.name)}</span><span class="tm" style="--c:${(st.teams[p.team] || {}).c || '#888'}">${esc((st.teams[p.team] || {}).name || '')}</span><b>${Math.round(p.score || 0)}</b></div>`).join('')}</div>` : ''; };
+    const lobby = () => {
+      (D().games || []).forEach(x => { x.open = false; }); D().games = (D().games || []).slice(0, 4);
+      st.g = { id: uid('g'), title: 'SPU SANOOK', open: true, secs: st.secs, pts: st.pts, teams: st.teams.map(x => ({ name: x.name, c: x.c, score: 0 })), qs: st.qs.map(q => ({ q: q.q, options: q.options, answer: q.answer })), state: { i: -1, phase: 'lobby', at: new Date().toISOString(), seq: 1 }, players: {}, ans: {}, times: {}, fin: {}, createdAt: new Date().toISOString() };
+      D().games.unshift(st.g); st.phase = 'lobby'; save(); try { window.SC.cloud.push(); } catch (e) { }
+      const url = joinURL();
+      const drawL = () => { if (!document.body.contains($('#gs')) && st.phase !== 'lobby') return; const n = Object.keys(st.g.players).length;
+        stage(`<div class="gs-lobby"><div class="gs-lqr"><div class="gs-qrbox">${window.SC.qrSVG(url, 360)}</div><p>สแกนด้วยกล้องโทรศัพท์ เพื่อเข้าร่วมเกม</p><div class="gs-link"><span class="mono">${esc(url.replace(/^https?:\/\//, '').slice(0, 64))}${url.length > 72 ? '…' : ''}</span><button class="btn btn-ghost btn-sm" id="cpL">${ic('copy')}คัดลอกลิงก์</button></div></div>
+          <div class="gs-lside"><div class="gs-lcount"><b>${n}</b> คนเข้าร่วมแล้ว</div><div class="gs-lteams">${st.teams.map((t, k) => { const ps = Object.values(st.g.players).filter(p => p.team === k); return `<div class="gs-lteam" style="--c:${t.c}"><div class="h"><b>${esc(t.name)}</b><span>${ps.length} คน</span></div><div class="ns">${ps.map(p => `<span>${esc(p.name)}</span>`).join('') || '<small>ยังไม่มีสมาชิก</small>'}</div></div>`; }).join('')}</div>
+          <button class="btn btn-lg gs-go" id="goQ" ${n ? '' : 'disabled'}>${ic('trophy')}เริ่มคำถามแรก</button><p class="small" style="opacity:.75;margin:0">${n ? 'นักศึกษาเข้าร่วมระหว่างเกมได้ คะแนนทีมคิดจากค่าเฉลี่ยของสมาชิก' : 'รอนักศึกษาสแกน QR…'}</p></div></div>`);
+        $('#cpL').onclick = () => { navigator.clipboard?.writeText(url); toast('คัดลอกลิงก์แล้ว'); };
+        $('#goQ').onclick = () => { st.i = 0; ask(); }; };
+      st.redraw = () => { if (st.phase === 'lobby') drawL(); };
+      clearInterval(st.poll); st.poll = setInterval(async () => { if (!document.body.contains($('#gs'))) { clearInterval(st.poll); return; } await pull(); st.redraw && st.redraw(); }, 2000);
+      drawL(); };
     setup();
   }, { nav: '/tools', crumbs: cr('SPU SANOOK') });
+
+  /* ---------- หน้าของนักศึกษา: เข้าร่วมเกมผ่าน QR ---------- */
+  route('/g/:id', (root, { id }) => {
+    const KEYM = 'spu-sc-g-' + id; let me = {}; try { me = JSON.parse(localStorage.getItem(KEYM)) || {}; } catch (e) { } me.ans = me.ans || {}; me.seen = me.seen || {};
+    const keepMe = () => localStorage.setItem(KEYM, JSON.stringify(me));
+    if (!me.p) { me.p = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); keepMe(); }
+    root.innerHTML = `<div class="gq-pub" id="gpp"><div class="gq-top"><span class="brand-mark">SPU</span><b>SPU SANOOK</b><span class="grow"></span><span id="gpMe"></span></div><div class="gq-main" id="gpm"><div class="gq-wait"><div class="spin"></div><p>กำลังเชื่อมต่อเกม…</p></div></div></div>`;
+    let G = null, key = '', tick = null, busy = false;
+    const send = (v) => window.SC.cloud ? window.SC.cloud.sendGame(id, v) : Promise.resolve(false);
+    const meBar = () => { const tm = G && me.joined ? G.teams[me.team] : null; $('#gpMe').innerHTML = tm ? `<span class="gq-chip" style="--c:${tm.c}">${esc(me.name)} · ${esc(tm.name)}</span>` : ''; };
+    const view = (h) => { $('#gpm').innerHTML = h; meBar(); };
+    const joinView = () => { view(`<div class="gq-card"><h2>เข้าร่วมเกม</h2><p class="muted-text">${esc(G.title || 'SPU SANOOK')} · ${G.n} ข้อ</p><div class="field"><label for="nick">ชื่อเล่นที่จะแสดงบนจอ</label><input class="input" id="nick" maxlength="20" value="${esc(me.name || '')}" autocomplete="nickname"></div>
+      <label>เลือกทีม</label><div class="gq-teams">${G.teams.map((t, k) => `<button type="button" class="gq-team ${me.team === k ? 'on' : ''}" data-t="${k}" style="--c:${t.c}"><b>${esc(t.name)}</b><small>${t.n || 0} คน</small></button>`).join('')}</div><div class="error-text" id="je"></div><button class="btn btn-primary btn-lg gq-btn" id="join">เข้าร่วม</button></div>`);
+      $$('[data-t]').forEach(b => b.onclick = () => { me.team = +b.dataset.t; $$('[data-t]').forEach(x => x.classList.toggle('on', x === b)); });
+      $('#join').onclick = async () => { const nm = $('#nick').value.trim(); if (!nm) { $('#je').textContent = 'กรุณาใส่ชื่อเล่น'; return; } if (!Number.isInteger(me.team)) { $('#je').textContent = 'กรุณาเลือกทีม'; return; }
+        $('#join').disabled = true; const ok = await send({ p: me.p, join: true, name: nm, team: me.team }); if (!ok) { $('#je').textContent = 'ส่งไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง'; $('#join').disabled = false; return; }
+        me.name = nm; me.joined = true; keepMe(); key = ''; render(); }; };
+    const render = () => { if (!document.body.contains($('#gpp'))) return;
+      if (!G) { view(`<div class="gq-card gq-center">${ic('lock')}<h2>ไม่พบเกม</h2><p class="muted-text">เกมนี้จบแล้ว หรือ QR ไม่ถูกต้อง</p></div>`); return; }
+      const s = G.state, mine = G.players[me.p]; const k = [s.phase, s.i, s.seq, me.joined, me.ans[s.i], mine ? mine.s : ''].join('|'); if (k === key) return; key = k;
+      if (!me.joined) return joinView();
+      if (s.phase === 'lobby') return view(`<div class="gq-card gq-center"><div class="gq-ok">${ic('check')}</div><h2>เข้าร่วมแล้ว</h2><p class="muted-text">รออาจารย์เริ่มเกม ดูคำถามบนจอหน้าห้อง</p><button class="btn btn-ghost mt" id="chg">เปลี่ยนชื่อหรือทีม</button></div>`), $('#chg').onclick = () => { me.joined = false; keepMe(); key = ''; joinView(); };
+      if (s.phase === 'ask' && G.q) { if (!me.seen[s.i]) { me.seen[s.i] = Date.now(); keepMe(); }
+        if (me.ans[s.i] != null) return view(`<div class="gq-card gq-center"><div class="gq-sent" style="--c:${OPT_COL[me.ans[s.i]]}">${OPT_SH[me.ans[s.i]]}</div><h2>ส่งคำตอบแล้ว</h2><p class="muted-text">รอเฉลยบนจอหน้าห้อง</p></div>`);
+        view(`<div class="gq-q"><div class="gq-qh"><span>ข้อ ${s.i + 1}/${G.n}</span><span class="gq-tm" id="gpT"></span></div><h2>${esc(G.q.q)}</h2></div><div class="gq-opts">${G.q.options.map((o, k) => `<button class="gq-opt" data-a="${k}" style="--c:${OPT_COL[k]}"><span class="sh">${OPT_SH[k]}</span><span>${esc(o)}</span></button>`).join('')}</div>`);
+        const left = () => Math.max(0, Math.ceil((G.secs || 20) - (Date.now() - me.seen[s.i]) / 1000)); const upd = () => { const el = $('#gpT'); if (el) el.textContent = left() + ' วิ'; }; upd(); clearInterval(tick); tick = setInterval(upd, 500);
+        $$('[data-a]').forEach(b => b.onclick = async () => { if (busy) return; busy = true; const a = +b.dataset.a; me.ans[s.i] = a; keepMe(); b.classList.add('on'); const ok = await send({ p: me.p, i: s.i, a }); busy = false; if (!ok) { delete me.ans[s.i]; keepMe(); b.classList.remove('on'); alertBox('ส่งคำตอบไม่สำเร็จ ลองกดอีกครั้ง'); return; } key = ''; render(); });
+        return; }
+      clearInterval(tick);
+      if (s.phase === 'ask' || s.phase === 'closing') return view(`<div class="gq-card gq-center"><div class="spin"></div><h2>หมดเวลา</h2><p class="muted-text">กำลังรวบรวมคำตอบ รอเฉลย…</p></div>`);
+      if (s.phase === 'reveal' && G.q) { const my = me.ans[s.i]; const ok = my != null && my === G.q.ans; const pts = mine && mine.last != null ? mine.last : 0;
+        return view(`<div class="gq-card gq-center gq-res ${my == null ? 'skip' : ok ? 'ok' : 'bad'}"><div class="gq-big">${my == null ? '–' : ok ? ic('check') : '✕'}</div><h2>${my == null ? 'ไม่ได้ตอบข้อนี้' : ok ? 'ถูกต้อง!' : 'ยังไม่ถูก'}</h2>${ok ? `<p class="gq-pts">+${pts} คะแนน</p>` : `<p class="muted-text">คำตอบที่ถูก: <b>${esc(G.q.options[G.q.ans])}</b></p>`}<div class="gq-stat"><div><b>${mine ? mine.s : 0}</b><span>คะแนนรวม</span></div><div><b>${mine ? mine.r : '–'}</b><span>อันดับ</span></div></div><p class="muted-text small">รอข้อต่อไปบนจอหน้าห้อง</p></div>`); }
+      if (s.phase === 'end') { const tr = G.teams.map((t, k) => ({ ...t, k })).sort((a, b) => b.score - a.score);
+        return view(`<div class="gq-card gq-center"><div class="gq-ok gold">${ic('trophy')}</div><h2>จบเกมแล้ว</h2><div class="gq-stat"><div><b>${mine ? mine.s : 0}</b><span>คะแนนของคุณ</span></div><div><b>${mine ? mine.r : '–'}</b><span>อันดับ</span></div></div><div class="gq-tr">${tr.map((t, i) => `<div style="--c:${t.c}"><span>${i + 1}</span><b>${esc(t.name)}</b><em>${t.score}</em></div>`).join('')}</div></div>`); }
+    };
+    const alertBox = (m) => { const e = document.createElement('div'); e.className = 'gq-toast'; e.textContent = m; document.body.appendChild(e); setTimeout(() => e.remove(), 2500); };
+    const loop = async () => { if (!document.body.contains($('#gpp'))) return; try { G = await (window.SC.cloud ? window.SC.cloud.fetchGame(id) : null); } catch (e) { } render(); setTimeout(loop, G && G.state.phase === 'end' ? 8000 : 2000); };
+    loop();
+  }, { public: true });
 
   /* ---------- เกม: ทายธงชาติ (วาดธงด้วย SVG จึงแสดงได้ทุกเครื่อง) ---------- */
   const H = (...c) => ({ h: c }), V = (...c) => ({ v: c });
@@ -289,10 +365,11 @@
     return s + `<rect width="${w}" height="${h}" fill="none" stroke="rgba(0,0,0,.15)" stroke-width="2"/></svg>`;
   }
   window.SC.flagSVG = flagSVG;
-  function quizGame(v, { title, sub, rounds = 10, make, render: renderQ, onRender }) {
+  function quizGame(v, { title, sub, rounds = 10, make, render: renderQ, onRender, slug, pub }) {
     let i = 0, score = 0, streak = 0, best = 0, right = 0, set = [], lock = false, tm, miss = [], n = rounds;
-    const head = () => pageHead({ title, sub, back: '/tools', actions: `<button class="btn btn-ghost" id="fs">${ic('screen')}เต็มจอ</button>` });
-    const fsOn = () => { $('#fs').onclick = () => document.fullscreenElement ? document.exitFullscreen?.() : $('#gb').requestFullscreen?.(); };
+    const head = () => pub ? `<div class="qg-pubh"><span class="brand-mark">SPU</span><b>${esc(title)}</b><span class="grow"></span><button class="btn btn-ghost btn-sm" id="fs">${ic('screen')}เต็มจอ</button></div>`
+      : pageHead({ title, sub, back: '/tools', actions: `${slug ? `<button class="btn btn-ghost" id="qrP">${ic('qr')}ให้นักศึกษาเล่นบนมือถือ</button>` : ''}<button class="btn btn-ghost" id="fs">${ic('screen')}เต็มจอ</button>` });
+    const fsOn = () => { const q = $('#qrP'); if (q) q.onclick = () => window.SC.qrModal(title, 'ฝึกเล่นเองบนมือถือ', '#/play/' + slug); $('#fs').onclick = () => document.fullscreenElement ? document.exitFullscreen?.() : $('#gb').requestFullscreen?.(); };
     const start = () => { set = make(n); i = 0; score = 0; streak = 0; best = 0; right = 0; miss = []; next(); };
     const next = () => { lock = false; const q = set[i];
       v.innerHTML = head() + `<section class="game-stage qg-stage" id="gb"><div class="gs-top"><b>${esc(title)}</b><span class="gs-prog"><i style="width:${(i + 1) / set.length * 100}%"></i></span><span class="qg-pill">ข้อ <b>${i + 1}</b>/${set.length}</span><span class="qg-pill">คะแนน <b>${score}</b></span><span class="qg-pill ${streak >= 3 ? 'hot' : ''}">ถูกติดกัน <b>${streak}</b></span></div>
@@ -317,19 +394,24 @@
       fsOn(); $$('[data-n]').forEach(b => b.onclick = () => { n = +b.dataset.n; $$('[data-n]').forEach(x => x.classList.toggle('on', x === b)); }); $('#again').onclick = start; };
     clearTimeout(tm); start();
   }
-  route('/tools/flags', (v) => quizGame(v, { title: 'ทายธงชาติ', sub: 'ดูธงแล้วเลือกชื่อประเทศ ตอบถูกได้ 10 คะแนน ถูกติดกัน 3 ข้อขึ้นไปได้โบนัส',
+  const flagsCfg = (pub) => ({ slug: 'flags', pub, title: 'ทายธงชาติ', sub: 'ดูธงแล้วเลือกชื่อประเทศ ตอบถูกได้ 10 คะแนน ถูกติดกัน 3 ข้อขึ้นไปได้โบนัส',
     make: (n) => shuffle(FLAGS).slice(0, n).map(([name, spec]) => ({ spec, answer: name, opts: shuffle([name, ...shuffle(FLAGS.filter(f => f[0] !== name)).slice(0, 3).map(f => f[0])]) })),
-    render: (q) => `<div class="flag-box">${flagSVG(q.spec, 360)}</div><p class="muted-text mb" style="text-align:center">ธงนี้เป็นของประเทศใด</p>` }), { nav: '/tools', crumbs: cr('ทายธงชาติ') });
+    render: (q) => `<div class="flag-box">${flagSVG(q.spec, 360)}</div><p class="muted-text mb" style="text-align:center">ธงนี้เป็นของประเทศใด</p>` });
+  route('/tools/flags', (v) => quizGame(v, flagsCfg(false)), { nav: '/tools', crumbs: cr('ทายธงชาติ') });
 
   /* ---------- เกม: ภาษา (เรียงอักษรเป็นคำศัพท์) ---------- */
   const WORDS = [['MARKET', 'ตลาด'], ['PROFIT', 'กำไร'], ['BUDGET', 'งบประมาณ'], ['STRATEGY', 'กลยุทธ์'], ['CUSTOMER', 'ลูกค้า'], ['BRAND', 'ตราสินค้า'], ['INVEST', 'ลงทุน'], ['MANAGER', 'ผู้จัดการ'], ['PRODUCT', 'ผลิตภัณฑ์'], ['SERVICE', 'บริการ'], ['REVENUE', 'รายได้'], ['LEADER', 'ผู้นำ'], ['PLANNING', 'การวางแผน'], ['TEAMWORK', 'การทำงานเป็นทีม'], ['DIGITAL', 'ดิจิทัล'], ['SUPPLY', 'อุปทาน'], ['DEMAND', 'อุปสงค์'], ['CONTRACT', 'สัญญา'], ['MEETING', 'การประชุม'], ['GOAL', 'เป้าหมาย'], ['FINANCE', 'การเงิน'], ['EXPORT', 'การส่งออก'], ['PARTNER', 'หุ้นส่วน'], ['VALUE', 'คุณค่า']];
-  route('/tools/words', (v) => {
+  const wordsGame = (v, pub) => {
     let mode = 'scramble';
     const scram = (w) => { let s; do s = shuffle([...w]).join(''); while (s === w && w.length > 1); return s; };
-    const run = () => quizGame(v, { title: 'เกมภาษา', sub: mode === 'scramble' ? 'เรียงตัวอักษรที่สลับไว้ให้เป็นคำศัพท์ แล้วเลือกคำที่ถูก' : 'เลือกคำศัพท์ภาษาอังกฤษที่ตรงกับความหมายภาษาไทย',
+    const run = () => quizGame(v, { slug: 'words', pub, title: 'เกมภาษา', sub: mode === 'scramble' ? 'เรียงตัวอักษรที่สลับไว้ให้เป็นคำศัพท์ แล้วเลือกคำที่ถูก' : 'เลือกคำศัพท์ภาษาอังกฤษที่ตรงกับความหมายภาษาไทย',
       make: (n) => shuffle(WORDS).slice(0, n).map(([en, th]) => mode === 'scramble' ? ({ en, th, answer: en, extra: th, opts: shuffle([en, ...shuffle(WORDS.filter(w => w[0] !== en && Math.abs(w[0].length - en.length) <= 2)).slice(0, 3).map(w => w[0])]), sc: scram(en) }) : ({ en, th, answer: en, opts: shuffle([en, ...shuffle(WORDS.filter(w => w[0] !== en)).slice(0, 3).map(w => w[0])]) })),
       render: (q) => `<div class="flex mb" style="justify-content:center"><div class="seg"><button class="${mode === 'scramble' ? 'on' : ''}" data-md="scramble">เรียงอักษร</button><button class="${mode === 'meaning' ? 'on' : ''}" data-md="meaning">จับคู่ความหมาย</button></div></div>${mode === 'scramble' ? `<div class="word-tiles">${[...q.sc].map(ch => `<span>${ch}</span>`).join('')}</div><p class="muted-text mb" style="text-align:center">คำใบ้: ${esc(q.th)} · ${q.en.length} ตัวอักษร</p>` : `<div class="word-th">${esc(q.th)}</div><p class="muted-text mb" style="text-align:center">ภาษาอังกฤษคือคำใด</p>`}`,
       onRender: () => $$('[data-md]').forEach(b => b.onclick = () => { if (b.dataset.md !== mode) { mode = b.dataset.md; run(); } }) });
     run();
-  }, { nav: '/tools', crumbs: cr('เกมภาษา') });
+  };
+  route('/tools/words', (v) => wordsGame(v, false), { nav: '/tools', crumbs: cr('เกมภาษา') });
+  /* นักศึกษาสแกน QR เพื่อฝึกเล่นเองบนมือถือ (ไม่ต้องเข้าสู่ระบบ ไม่ส่งข้อมูลกลับ) */
+  route('/play/:g', (root, { g }) => { root.innerHTML = '<div class="qg-pub" id="qgp"></div>'; const host = $('#qgp');
+    if (g === 'flags') quizGame(host, flagsCfg(true)); else if (g === 'words') wordsGame(host, true); else host.innerHTML = '<div class="empty">ไม่พบเกมนี้</div>'; }, { public: true });
 })();

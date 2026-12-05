@@ -41,6 +41,12 @@ create or replace function public.get_pub(p_ws uuid)
 returns jsonb language sql stable security definer set search_path = ''
 as $$ select w.pub from public.workspaces w where w.id = p_ws $$;
 
+-- นักศึกษาอ่านสถานะเกม SPU SANOOK เฉพาะเกมเดียว (เบากว่า get_pub ตอนเล่นสด)
+create or replace function public.get_game(p_ws uuid, p_id text)
+returns jsonb language sql stable security definer set search_path = ''
+as $$ select g from public.workspaces w, jsonb_array_elements(coalesce(w.pub->'games','[]'::jsonb)) g
+  where w.id = p_ws and g->>'id' = p_id limit 1 $$;
+
 -- นักศึกษาส่งการเช็กชื่อ งาน การลงทะเบียน แบบฟอร์ม และคำตอบสอบ เข้ากล่องรับ
 create or replace function public.send_ops(p_ws uuid, p_ops jsonb)
 returns void language plpgsql security definer set search_path = ''
@@ -61,5 +67,7 @@ end $$;
 
 revoke all on function public.get_pub(uuid) from public;
 revoke all on function public.send_ops(uuid, jsonb) from public;
+revoke all on function public.get_game(uuid, text) from public;
 grant execute on function public.get_pub(uuid) to anon, authenticated;
 grant execute on function public.send_ops(uuid, jsonb) to anon, authenticated;
+grant execute on function public.get_game(uuid, text) to anon, authenticated;
