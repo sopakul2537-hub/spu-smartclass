@@ -1376,3 +1376,21 @@ table.tbl.multi-tbl th.mt-grade{color:var(--ink);font-weight:700}
 .card.stat .icon-chip .svg{width:26px;height:26px;stroke-width:1.9}
 @media (max-width:640px){.card.stat .stat-top{padding-right:46px}.card.stat .icon-chip{width:40px;height:40px;top:12px;right:12px;border-radius:12px}.card.stat .icon-chip .svg{width:22px;height:22px}}
 .card.stat .value{margin-top:6px}
+/* การ์ดสรุป v3: ตัวเลขกับแถบความคืบหน้าอยู่แถวเดียวกัน การ์ดเตี้ยและสูงเท่ากันทุกใบ */
+.card.stat:has(.stat-top){display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"top top ic" "val bar ic" "hint hint ic";column-gap:14px;row-gap:2px;align-items:center;padding:13px 18px 12px 20px}
+.card.stat .stat-top{grid-area:top}
+.card.stat:has(.stat-top) .value{grid-area:val;margin-top:2px}
+.card.stat:has(.stat-top) .meter{grid-area:bar;margin:4px 0 0;max-width:180px}
+.card.stat:has(.stat-top) .hint{grid-area:hint;margin-top:2px!important}
+.grid.stats>.card.stat:not(:has(.meter)) .hint{margin-top:2px}
+.grid.stats:has(>.card.stat){align-items:stretch}
+.card.stat .stat-top{display:contents}
+.card.stat .stat-top .label{grid-area:top;padding-right:0}
+.card.stat:has(.stat-top) .icon-chip{grid-area:ic;position:static;align-self:center;justify-self:end;width:58px;height:58px;border-radius:16px;margin-left:6px}
+.card.stat:has(.stat-top) .icon-chip .svg{width:30px;height:30px}
+.card.stat:has(.stat-top) .meter{max-width:none;margin-right:4px}
+@media (max-width:640px){.card.stat:has(.stat-top){grid-template-areas:"top top" "val ic" "bar bar" "hint hint";grid-template-columns:minmax(0,1fr) auto}.card.stat:has(.stat-top) .icon-chip{width:42px;height:42px;border-radius:12px;align-self:center}.card.stat:has(.stat-top) .icon-chip .svg{width:24px;height:24px}.card.stat:has(.stat-top) .meter{margin:6px 0 2px}}
+@media (min-width:641px){
+  .card.stat:has(.stat-top){grid-template-areas:"top top ic" "val val ic" "bar bar ic" "hint hint hint";align-content:start}
+  .card.stat:has(.stat-top) .meter{margin:6px 0 2px}
+}
