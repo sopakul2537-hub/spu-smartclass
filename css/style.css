@@ -1511,3 +1511,18 @@ table.tbl.multi-tbl th.mt-grade{color:var(--ink);font-weight:700}
 .info-grid .input{height:44px;min-height:44px;padding-top:0;padding-bottom:0}.info-grid .slot-pick{align-items:center}.info-grid .slot-pick .slot-no{line-height:44px}
 @media(max-width:640px){.info-grid .slot-pick .slot-no{line-height:1.4}}
 .info-grid .slot-field #slotBox{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}.info-grid .slot-pick{grid-template-columns:auto 118px 108px auto 108px;gap:6px}.info-grid #slotN{width:140px!important}@media(max-width:640px){.info-grid .slot-field #slotBox{display:grid}.info-grid .slot-pick{grid-template-columns:1fr auto 1fr}}
+
+.grade-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:16px}.grade-head h3{margin:0 0 2px}.grade-head p{margin:0}
+.grade-tiles{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:12px}
+.grade-tile{--gc:#16a34a;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);position:relative;overflow:hidden;cursor:text;transition:box-shadow .15s,border-color .15s}
+.grade-tile::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:var(--gc)}
+.grade-tile:focus-within{border-color:var(--gc);box-shadow:0 0 0 3px color-mix(in srgb,var(--gc) 18%,transparent)}
+.grade-tile .g-letter{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:18px;color:var(--gc);background:color-mix(in srgb,var(--gc) 12%,transparent)}
+.grade-tile .g-input{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--muted)}
+.grade-tile .g-input .input{width:62px;height:38px;min-height:38px;text-align:center;padding:0 4px;font-size:16px;font-weight:600}
+.grade-tile .g-f{height:38px;color:var(--text)}
+.grade-tile .g-range{color:var(--muted)}
+.grade-tile.g0{--gc:#15803d}.grade-tile.g1{--gc:#16a34a}.grade-tile.g2{--gc:#65a30d}.grade-tile.g3{--gc:#ca8a04}.grade-tile.g4{--gc:#d97706}.grade-tile.g5{--gc:#ea580c}.grade-tile.g6{--gc:#dc2626}.grade-tile.g7{--gc:#6b7280;background:var(--sky-50)}
+.grade-card .error-text:empty{display:none}
+@media(max-width:1100px){.grade-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:640px){.grade-head{flex-direction:column}.grade-head .btn{width:100%}.grade-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}

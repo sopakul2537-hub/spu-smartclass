@@ -136,6 +136,17 @@
 
   const SLIDE_EXT = /\.(pptx|ppsx|pdf|ppt|key)$/i;
   /* รับรายการไฟล์ (รวม .zip) คืนข้อมูลรายไฟล์ เรียงตามชื่อ */
+  /* ข้อความใน PDF เป็นบรรทัด (ใช้กับการนำเข้ารายการงาน) */
+  SC.pdfLines = async function (bytes) {
+    const lib = await loadPdf(); const doc = await lib.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise; const out = [];
+    for (let n = 1; n <= Math.min(doc.numPages, 30); n++) {
+      const tc = await (await doc.getPage(n)).getTextContent(); const its = tc.items.filter(x => x.str && x.str.trim()).map(x => ({ s: x.str, x: x.transform[4], w: x.width || 0, y: x.transform[5], h: Math.abs(x.height) || 10 }));
+      its.sort((a, b) => b.y - a.y || a.x - b.x); const lines = [];
+      its.forEach(it => { const ln = lines.find(l => Math.abs(l.y - it.y) < Math.max(l.h, it.h) * 0.6); if (ln) ln.parts.push(it); else lines.push({ y: it.y, h: it.h, parts: [it] }); });
+      lines.forEach(l => { const ps = l.parts.sort((a, b) => a.x - b.x); const cells = []; let cur = ''; ps.forEach((p, k) => { const gap = k ? p.x - (ps[k - 1].x + ps[k - 1].w) : 0; if (k && gap > l.h * 1.5) { cells.push(cur); cur = p.s; } else cur += (k && gap > l.h * 0.2 ? ' ' : '') + p.s; }); cells.push(cur); out.push(cells.map(x => fixThai(tidy(x)))); });
+    }
+    doc.destroy && doc.destroy(); return out;
+  };
   SC.readSlides = async function (fileList, course, onProgress) {
     const items = [];
     for (const f of fileList) {
