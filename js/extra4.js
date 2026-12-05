@@ -135,16 +135,16 @@
   }
   window.SC.importPlan = (c, done) => {
     let rows = [];
-    modal({ title: 'นำเข้าแผนการสอน', wide: true, body: `<div class="seg mb" role="tablist"><button class="on" data-src="link">ลิงก์ Google Sheets / Drive</button><button data-src="file">ไฟล์ CSV</button><button data-src="paste">วางข้อมูล</button></div>
-      <div data-pane="link"><div class="field"><label for="gl">ลิงก์ Google Sheets หรือไฟล์ CSV บน Google Drive</label><div class="row"><input class="input grow" id="gl" placeholder="https://docs.google.com/spreadsheets/d/..."><button class="btn btn-soft" id="fetch">ดึงข้อมูล</button></div><div class="help">ตั้งค่าแชร์เป็น “ทุกคนที่มีลิงก์ดูได้” หรือใช้ ไฟล์ › แชร์ › เผยแพร่ไปยังเว็บ (CSV) ถ้าดึงไม่ได้ ให้ดาวน์โหลดเป็น CSV แล้วใช้แท็บไฟล์ CSV</div></div></div>
-      <div data-pane="file" hidden><div class="field"><label for="pf">ไฟล์ CSV (UTF-8)</label><input class="input" type="file" id="pf" accept=".csv,.txt"></div></div>
+    modal({ title: 'นำเข้าแผนการสอน', wide: true, body: `<div class="seg mb" role="tablist"><button class="on" data-src="link">ลิงก์ Google Sheets / Drive</button><button data-src="file">ไฟล์ Excel / CSV</button><button data-src="paste">วางข้อมูล</button></div>
+      <div data-pane="link"><div class="field"><label for="gl">ลิงก์ Google Sheets หรือไฟล์ CSV บน Google Drive</label><div class="row"><input class="input grow" id="gl" placeholder="https://docs.google.com/spreadsheets/d/..."><button class="btn btn-soft" id="fetch">ดึงข้อมูล</button></div><div class="help">ตั้งค่าแชร์เป็น “ทุกคนที่มีลิงก์ดูได้” หรือใช้ ไฟล์ › แชร์ › เผยแพร่ไปยังเว็บ (CSV) ถ้าดึงไม่ได้ ให้ดาวน์โหลดเป็น Excel หรือ CSV แล้วใช้แท็บไฟล์</div></div></div>
+      <div data-pane="file" hidden><div class="field"><label for="pf">ไฟล์ Excel (.xlsx) หรือ CSV</label><input class="input" type="file" id="pf" accept=".xlsx,.xls,.csv,.txt"></div></div>
       <div data-pane="paste" hidden><div class="field"><label for="pp">วางจาก Google Sheets หรือ Excel (คัดลอกทั้งตาราง)</label><textarea class="input" id="pp" style="min-height:120px" placeholder="1&#9;10/11/2569&#9;แนะนำรายวิชา&#9;ปฐมนิเทศ&#9;สไลด์บทที่ 1"></textarea></div></div>
       <div class="note small mb">คอลัมน์: <b>สัปดาห์, วันที่, หัวข้อ, กิจกรรม/งานประเมิน, สื่อ</b> · วันที่ใช้ได้ทั้ง 2026-11-10 และ 10/11/2569 · แถวหัวตารางจะถูกข้ามอัตโนมัติ</div>
       <div id="pv"></div><div class="field mt-s"><label>วิธีนำเข้า</label><select class="input" id="how"><option value="merge">รวมกับแผนเดิม (สัปดาห์ซ้ำจะถูกแทนที่)</option><option value="replace">แทนที่แผนเดิมทั้งหมด</option></select></div>`,
-      foot: `<button class="btn btn-ghost" id="tpl">${ic('download')}แม่แบบ CSV</button><span class="grow"></span><button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-primary" id="ok" disabled>นำเข้า</button>`,
+      foot: `<button class="btn btn-ghost" id="tpl">${ic('download')}แม่แบบ Excel</button><span class="grow"></span><button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-primary" id="ok" disabled>นำเข้า</button>`,
       onMount: (el, close) => {
         $$('[data-src]', el).forEach(b => b.onclick = () => { $$('[data-src]', el).forEach(x => x.classList.toggle('on', x === b)); $$('[data-pane]', el).forEach(p => p.hidden = p.dataset.pane !== b.dataset.src); });
-        $('#tpl', el).onclick = () => exportRows('plan-template', [['สัปดาห์', 'วันที่', 'หัวข้อ', 'กิจกรรม/งานประเมิน', 'สื่อ'], [1, '10/11/2569', 'แนะนำรายวิชาและภาพรวมการจัดการ', 'ปฐมนิเทศ แบ่งกลุ่ม', 'สไลด์บทที่ 1'], [2, '17/11/2569', 'สภาพแวดล้อมทางธุรกิจ', 'ใบงานที่ 1', 'กรณีศึกษา']], 'csv');
+        $('#tpl', el).onclick = () => exportRows('plan-template', [['สัปดาห์', 'วันที่', 'หัวข้อ', 'กิจกรรม/งานประเมิน', 'สื่อ'], [1, '10/11/2569', 'แนะนำรายวิชาและภาพรวมการจัดการ', 'ปฐมนิเทศ แบ่งกลุ่ม', 'สไลด์บทที่ 1'], [2, '17/11/2569', 'สภาพแวดล้อมทางธุรกิจ', 'ใบงานที่ 1', 'กรณีศึกษา']], 'xls');
         const preview = (text) => {
           const tab = text.includes('\t') && !text.includes(','); const raw = tab ? text.trim().split(/\r?\n/).map(l => l.split('\t')) : parseCSV(text);
           const data = raw.filter(r => r.some(x => String(x).trim())); if (data.length && !/^\d+$/.test(String(data[0][0]).trim())) data.shift();
@@ -155,12 +155,12 @@
           $('#pv', el).innerHTML = rows.length ? `<div class="flex mb small"><span class="badge b-ok">พร้อมนำเข้า ${ok}</span>${rows.length - ok ? `<span class="badge b-bad">ข้อผิดพลาด ${rows.length - ok}</span>` : ''}</div><div class="table-wrap" style="max-height:260px;border:1px solid var(--line);border-radius:10px"><table class="tbl"><thead><tr><th>สัปดาห์</th><th>วันที่</th><th>หัวข้อ</th><th>กิจกรรม</th><th>สื่อ</th><th>ผล</th></tr></thead><tbody>${rows.map(r => `<tr><td class="mono">${r.week || '–'}</td><td class="small">${r.date ? fmtDate(r.date) : '–'}</td><td class="wrap">${esc(r.topic)}</td><td class="wrap small">${esc(r.activity)}</td><td class="small">${esc(r.media)}</td><td>${r.why ? `<span class="badge b-bad">${r.why}</span>` : '<span class="badge b-ok">ผ่าน</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<div class="note warn">ไม่พบข้อมูลในไฟล์</div>';
           $('#ok', el).disabled = !ok;
         };
-        $('#pf', el).onchange = (e) => e.target.files[0]?.text().then(preview);
+        $('#pf', el).onchange = (e) => e.target.files[0] && window.SC.fileText(e.target.files[0]).then(preview, () => {});
         $('#pp', el).oninput = (e) => preview(e.target.value);
         $('#fetch', el).onclick = async () => { const url = sheetCsvUrl($('#gl', el).value.trim()); if (!url) { toast('ลิงก์ต้องเป็น Google Sheets หรือ Google Drive', 'err'); return; }
           const b = $('#fetch', el); b.disabled = true; b.textContent = 'กำลังดึง…';
           try { const r = await fetch(url); if (!r.ok) throw new Error(r.status); const t = await r.text(); if (/^\s*<(!doctype|html)/i.test(t)) throw new Error('html'); preview(t); toast('ดึงข้อมูลแล้ว'); }
-          catch (e) { $('#pv', el).innerHTML = `<div class="note warn">ดึงข้อมูลจากลิงก์นี้ไม่ได้ ไฟล์อาจยังไม่ได้แชร์แบบสาธารณะ ลองใช้ ไฟล์ › แชร์ › เผยแพร่ไปยังเว็บ แล้วเลือก CSV หรือดาวน์โหลดเป็น CSV แล้วใช้แท็บ “ไฟล์ CSV”</div>`; }
+          catch (e) { $('#pv', el).innerHTML = `<div class="note warn">ดึงข้อมูลจากลิงก์นี้ไม่ได้ ไฟล์อาจยังไม่ได้แชร์แบบสาธารณะ ลองใช้ ไฟล์ › แชร์ › เผยแพร่ไปยังเว็บ แล้วเลือก CSV หรือดาวน์โหลดเป็น CSV แล้วใช้แท็บ “ไฟล์ Excel / CSV”</div>`; }
           b.disabled = false; b.textContent = 'ดึงข้อมูล'; };
         $('#ok', el).onclick = () => { const good = rows.filter(r => !r.why); const repl = $('#how', el).value === 'replace'; const pl = repl ? [] : D().plan[c.id];
           good.forEach(r => { const ex = pl.find(p => p.week === r.week); const v = { week: r.week, date: r.date, topic: r.topic, activity: r.activity, media: r.media }; if (ex) Object.assign(ex, v); else pl.push({ id: uid('w'), status: r.date < today() ? 'สอนแล้ว' : 'วางแผน', ...v }); });

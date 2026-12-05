@@ -187,7 +187,7 @@
     return `<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="${esc(sheet)}"><Table>${rows.map(r => '<Row>' + r.map(cell).join('') + '</Row>').join('')}</Table></Worksheet></Workbook>`;
   }
   function writeRows(name, rows, kind) {
-    if (kind === 'xls') download(name + '.xls', toXLS(rows), 'application/vnd.ms-excel');
+    if (kind === 'xls') { if (window.SC.downloadXLSX) window.SC.downloadXLSX(name, rows.map(r => r.map(v => v ?? ''))); else download(name + '.xls', toXLS(rows), 'application/vnd.ms-excel'); }
     else download(name + '.csv', toCSV(rows));
     toast('ส่งออกไฟล์ ' + (kind === 'xls' ? 'Excel' : 'CSV') + ' แล้ว');
   }

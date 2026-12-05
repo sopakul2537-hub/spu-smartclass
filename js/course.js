@@ -86,24 +86,74 @@
   }
 
   function importRoster(c, done) {
-    modal({ title: 'นำเข้ารายชื่อนักศึกษา', wide: true, body: `<div class="field"><label>ไฟล์ CSV (คอลัมน์: รหัสนักศึกษา, ชื่อ-นามสกุล, อีเมล)</label><input type="file" class="input" id="f" accept=".csv,.txt"><div class="help">ไฟล์ Excel ให้บันทึกเป็น CSV UTF-8 ก่อน หรือวางข้อมูลในช่องด้านล่าง</div></div><div class="field"><label>หรือวางข้อมูล</label><textarea class="input" id="paste" placeholder="66019001,สมชาย ใจดี,66019001@spumail.net"></textarea></div><div id="preview"></div>`,
-      foot: `<button class="btn btn-ghost" id="tplR">${ic('download')}ดาวน์โหลดแม่แบบ CSV</button><span class="grow"></span><button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-primary" id="ok" disabled>บันทึกรายชื่อ</button>`,
+    const FIELDS = [['id', 'รหัสนักศึกษา', true], ['prefix', 'คำนำหน้า', false], ['first', 'ชื่อ หรือ ชื่อ-นามสกุล', true], ['last', 'นามสกุล (ถ้าแยกคอลัมน์)', false], ['email', 'อีเมล', false], ['phone', 'เบอร์โทร', false]];
+    const ID_RE = /^\d{6,12}$/; const cleanId = (v) => String(v || '').replace(/[\s-]/g, '');
+    const L = (i) => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+    modal({ title: 'นำเข้ารายชื่อนักศึกษา', wide: true, body: `<div class="field"><label for="f">ไฟล์ Excel หรือ CSV</label><input type="file" class="input" id="f" accept=".xlsx,.xls,.csv,.txt"><div class="help">รองรับ .xlsx และ .csv ใช้ไฟล์รายชื่อจากระบบทะเบียนได้เลย ไม่ต้องจัดคอลัมน์ใหม่ (ไฟล์ .xls รุ่นเก่าให้เปิดใน Excel แล้วบันทึกเป็น .xlsx)</div></div><details class="paste-box"><summary>หรือคัดลอกจาก Excel แล้ววางที่นี่</summary><textarea class="input mt-s" id="paste" rows="4" placeholder="เลือกช่วงข้อมูลใน Excel กด Ctrl+C แล้วกด Ctrl+V ที่นี่"></textarea></details><div id="imap"></div><div id="preview"></div>`,
+      foot: `<button class="btn btn-ghost" id="tplR">${ic('download')}ดาวน์โหลดแม่แบบ Excel</button><span class="grow"></span><button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-primary" id="ok" disabled>นำเข้ารายชื่อ</button>`,
       onMount: (el, close) => {
-        $('#tplR', el).onclick = () => exportRows('roster-template-' + c.code, [['รหัสนักศึกษา', 'ชื่อ-นามสกุล', 'อีเมล', 'เบอร์โทร'], ['66019001', 'สมชาย ใจดี', '66019001@spumail.net', '0812345678']], 'csv');
-        let rows = [];
-        const show = (text) => {
-          const raw = parseCSV(text); if (raw.length && !/^\d/.test(raw[0][0])) raw.shift();
-          const exist = new Set(D().enroll[c.id]); const seen = new Set();
-          rows = raw.map(r => { const id = (r[0] || '').replace(/\s/g, ''); let st = 'ok', msg = 'เพิ่มใหม่';
-            if (!/^\d{6,12}$/.test(id)) { st = 'bad'; msg = 'รหัสไม่ถูกต้อง'; } else if (!r[1]) { st = 'bad'; msg = 'ไม่มีชื่อ'; } else if (seen.has(id)) { st = 'bad'; msg = 'ซ้ำในไฟล์'; } else if (exist.has(id)) { st = 'warn'; msg = 'มีในรายวิชาแล้ว (ข้าม)'; }
-            seen.add(id); return { id, name: r[1] || '', email: r[2] || (id + '@spumail.net'), st, msg }; });
-          const okN = rows.filter(r => r.st === 'ok').length;
-          $('#preview', el).innerHTML = rows.length ? `<div class="note mb">ตรวจตัวอย่างก่อนบันทึก: เพิ่มได้ ${okN} คน · ข้าม ${rows.filter(r => r.st === 'warn').length} · ผิดพลาด ${rows.filter(r => r.st === 'bad').length}</div><div class="table-wrap" style="max-height:280px"><table class="tbl"><thead><tr><th>รหัส</th><th>ชื่อ</th><th>อีเมล</th><th>ผลตรวจ</th></tr></thead><tbody>${rows.map(r => `<tr><td class="mono">${esc(r.id)}</td><td>${esc(r.name)}</td><td>${esc(r.email)}</td><td><span class="badge b-${r.st === 'ok' ? 'ok' : r.st === 'warn' ? 'warn' : 'bad'}">${r.msg}</span></td></tr>`).join('')}</tbody></table></div>` : '';
-          $('#ok', el).disabled = !okN;
-        };
-        $('#f', el).onchange = (e) => { const f = e.target.files[0]; if (!f) return; if (f.size > 5 * 1024 * 1024) { toast('ไฟล์เกิน 5 MB', 'err'); return; } f.text().then(show); };
-        $('#paste', el).oninput = (e) => show(e.target.value);
-        $('#ok', el).onclick = () => { let n = 0; for (const r of rows.filter(r => r.st === 'ok')) { if (!student(r.id)) D().students.push({ id: r.id, name: r.name, email: r.email, phone: '' }); D().enroll[c.id].push(r.id); n++; } save(); close(); toast(`เพิ่มนักศึกษา ${n} คน`); done(); };
+        $('#tplR', el).onclick = () => window.SC.downloadXLSX('roster-template-' + c.code, [['รหัสนักศึกษา', 'ชื่อ-นามสกุล', 'อีเมล', 'เบอร์โทร'], ['66019001', 'สมชาย ใจดี', '66019001@spumail.net', '0812345678']], 'รายชื่อ');
+        let raw = [], hdr = -1, map = {}, rows = [], picked = new Set();
+        const width = () => Math.max(0, ...raw.map(r => r.length));
+        const head = (i) => hdr >= 0 ? (raw[hdr][i] || '') : '';
+        const sample = (i) => (raw.slice(hdr + 1).find(r => r[i]) || [])[i] || '';
+        function autoMap() {
+          map = {}; const W = width(); const used = new Set(); const take = (k, i) => { if (i >= 0 && map[k] == null) { map[k] = i; used.add(i); } };
+          if (hdr >= 0) {
+            const H = (i) => head(i).replace(/\s/g, '').toLowerCase();
+            const find = (re) => [...Array(W).keys()].find(i => !used.has(i) && re.test(H(i))) ?? -1;
+            take('id', find(/รหัส(นักศึกษา|นศ|ประจำตัว)?$|^รหัส|studentid|^id$|^code$/));
+            take('prefix', find(/คำนำหน้า|^prefix|^title$/));
+            take('email', find(/mail|อีเมล/));
+            take('phone', find(/โทร|phone|mobile|^tel/));
+            take('last', find(/^(นามสกุล|สกุล)$|lastname|surname/));
+            take('first', find(/ชื่อ|name/));
+          }
+          const data = raw.slice(hdr + 1, hdr + 31); const share = (i, re) => data.filter(r => re.test(String(r[i] || '').replace(/\s/g, ''))).length / Math.max(1, data.length);
+          const best = (re, min) => { let b = -1, bv = min; for (let i = 0; i < W; i++) if (!used.has(i)) { const v = share(i, re); if (v > bv) { bv = v; b = i; } } return b; };
+          if (map.id == null) take('id', best(ID_RE, .5));
+          if (map.email == null) take('email', best(/@/, .5));
+          if (map.phone == null) take('phone', best(/^0\d{8,9}$/, .5));
+          if (map.first == null) take('first', best(/[ก-๙a-z]{2,}/i, .5));
+          FIELDS.forEach(([k]) => { if (map[k] == null) map[k] = -1; });
+        }
+        function load(table) {
+          raw = table.filter(r => r.some(v => String(v).trim()));
+          const firstData = raw.findIndex(r => r.some(v => ID_RE.test(cleanId(v))));
+          hdr = firstData > 0 ? firstData - 1 : -1; autoMap(); compute(true); draw();
+        }
+        function compute(reset) {
+          const exist = new Set(D().enroll[c.id]); const seen = new Set(); const g = (r, k) => map[k] >= 0 ? String(r[map[k]] || '').trim() : '';
+          rows = raw.slice(hdr + 1).map((r, i) => { const id = cleanId(g(r, 'id')); const name = [g(r, 'prefix'), g(r, 'first'), g(r, 'last')].filter(Boolean).join(' ').replace(/\s+/g, ' ');
+            let st = 'ok', msg = 'เพิ่มใหม่';
+            if (!ID_RE.test(id)) { st = 'bad'; msg = id ? 'รหัสไม่ถูกต้อง' : 'ไม่มีรหัส'; } else if (!name) { st = 'bad'; msg = 'ไม่มีชื่อ'; } else if (seen.has(id)) { st = 'bad'; msg = 'ซ้ำในไฟล์'; } else if (exist.has(id)) { st = 'warn'; msg = 'มีในรายวิชาแล้ว'; }
+            if (ID_RE.test(id)) seen.add(id); return { i, id, name, email: g(r, 'email') || (ID_RE.test(id) ? id + '@spumail.net' : ''), phone: g(r, 'phone'), st, msg }; });
+          if (reset) picked = new Set(rows.filter(r => r.st === 'ok').map(r => r.i)); else rows.forEach(r => { if (r.st !== 'ok') picked.delete(r.i); });
+        }
+        function draw() {
+          if (!raw.length) { $('#imap', el).innerHTML = ''; $('#preview', el).innerHTML = '<div class="note warn mt">ไม่พบข้อมูลในไฟล์</div>'; $('#ok', el).disabled = true; return; }
+          const W = width(); const opt = (k) => `<option value="-1">— ไม่นำเข้า —</option>` + [...Array(W).keys()].map(i => { const h = head(i), sm = sample(i); return `<option value="${i}" ${map[k] === i ? 'selected' : ''}>${L(i)}${h ? ': ' + esc(h.slice(0, 24)) : ''}${sm ? ` (เช่น ${esc(String(sm).slice(0, 18))})` : ''}</option>`; }).join('');
+          $('#imap', el).innerHTML = `<section class="imp-map mt"><div class="imp-map-head"><b>1. เลือกข้อมูลที่จะนำเข้า</b><label class="small">แถวหัวตาราง <select class="input input-sm" id="hdr" style="width:auto"><option value="-1" ${hdr < 0 ? 'selected' : ''}>ไม่มีหัวตาราง</option>${raw.slice(0, 15).map((r, i) => `<option value="${i}" ${hdr === i ? 'selected' : ''}>แถว ${i + 1}: ${esc(r.filter(Boolean).join(' | ').slice(0, 40))}</option>`).join('')}</select></label></div>
+            <div class="imp-grid">${FIELDS.map(([k, lb, req]) => `<div class="field"><label for="m_${k}">${lb}${req ? ' <span class="req">*</span>' : ''}</label><select class="input" id="m_${k}" data-m="${k}">${opt(k)}</select></div>`).join('')}</div>
+            <div class="help">ระบบเลือกคอลัมน์ให้อัตโนมัติจากหัวตาราง ตรวจและเปลี่ยนได้ ถ้าไม่ระบุอีเมล ระบบใช้ รหัส@spumail.net</div></section>`;
+          $('#hdr', el).onchange = (e) => { hdr = +e.target.value; autoMap(); compute(true); draw(); };
+          $$('[data-m]', el).forEach(s => s.onchange = () => { map[s.dataset.m] = +s.value; compute(true); drawRows(); });
+          drawRows();
+        }
+        function drawRows() {
+          const okRows = rows.filter(r => r.st === 'ok'); const n = [...picked].length;
+          const cnt = (st) => rows.filter(r => r.st === st).length;
+          $('#preview', el).innerHTML = `<section class="mt"><div class="imp-map-head"><b>2. เลือกนักศึกษาที่จะนำเข้า</b><span class="small muted-text">เลือกแล้ว <b id="pn">${n}</b> จาก ${okRows.length} คน${cnt('warn') ? ` · มีในรายวิชาแล้ว ${cnt('warn')}` : ''}${cnt('bad') ? ` · ข้อมูลไม่ครบ ${cnt('bad')}` : ''}</span></div>
+            <div class="table-wrap imp-table"><table class="tbl"><thead><tr><th class="chk"><input type="checkbox" id="all" aria-label="เลือกทั้งหมด" ${okRows.length && n === okRows.length ? 'checked' : ''} ${okRows.length ? '' : 'disabled'}></th><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>อีเมล</th><th>เบอร์โทร</th><th>สถานะ</th></tr></thead><tbody>${rows.map(r => `<tr class="${r.st !== 'ok' ? 'muted-row' : ''}"><td class="chk"><input type="checkbox" data-r="${r.i}" ${picked.has(r.i) ? 'checked' : ''} ${r.st !== 'ok' ? 'disabled' : ''} aria-label="เลือก ${esc(r.id)}"></td><td class="mono">${esc(r.id || '–')}</td><td>${esc(r.name || '–')}</td><td class="small">${esc(r.email)}</td><td class="small mono">${esc(r.phone)}</td><td><span class="badge b-${r.st === 'ok' ? 'ok' : r.st === 'warn' ? 'grey' : 'bad'}">${r.msg}</span></td></tr>`).join('')}</tbody></table></div></section>`;
+          const sync = () => { const k = picked.size; $('#pn', el).textContent = k; $('#ok', el).disabled = !k; $('#ok', el).textContent = k ? `นำเข้า ${k} คน` : 'นำเข้ารายชื่อ'; const a = $('#all', el); a.checked = k && k === okRows.length; a.indeterminate = k > 0 && k < okRows.length; };
+          $$('[data-r]', el).forEach(b => b.onchange = () => { b.checked ? picked.add(+b.dataset.r) : picked.delete(+b.dataset.r); sync(); });
+          $('#all', el).onchange = (e) => { picked = e.target.checked ? new Set(okRows.map(r => r.i)) : new Set(); $$('[data-r]:not(:disabled)', el).forEach(b => b.checked = e.target.checked); sync(); };
+          sync();
+        }
+        $('#f', el).onchange = async (e) => { const f = e.target.files[0]; if (!f) return; if (f.size > 10 * 1024 * 1024) { toast('ไฟล์เกิน 10 MB', 'err'); return; }
+          try { load(await window.SC.readSheet(f)); } catch (err) { $('#imap', el).innerHTML = ''; $('#preview', el).innerHTML = `<div class="note warn mt">${esc(err.message)}</div>`; $('#ok', el).disabled = true; } };
+        $('#paste', el).oninput = (e) => load(parseCSV(e.target.value));
+        $('#ok', el).onclick = () => { let n = 0; for (const r of rows.filter(r => r.st === 'ok' && picked.has(r.i))) { const s0 = student(r.id); if (!s0) D().students.push({ id: r.id, name: r.name, email: r.email, phone: r.phone || '' }); else if (!s0.phone && r.phone) s0.phone = r.phone; D().enroll[c.id].push(r.id); n++; } save(); close(); toast(`เพิ่มนักศึกษา ${n} คน`); done(); };
       } });
   }
 
@@ -379,10 +429,10 @@
     const el = m.el; const steps = ['เลือกไฟล์', 'แถวหัวตาราง', 'จับคู่คอลัมน์', 'ตรวจสอบ', 'ผลลัพธ์'];
     const stepBar = (i) => `<div class="steps">${steps.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</div><div class="small muted-text mb">ขั้นที่ ${i + 1}/5 · ${steps[i]} · หัวข้อ: <b>${esc(a.title)}</b> (เลือกไว้แล้ว)</div>`;
     const W = (h) => $('#wiz', el).innerHTML = h; const F = (h) => $('#wfoot', el).innerHTML = h;
-    function s1() { W(stepBar(0) + `<div class="field"><label>ไฟล์ CSV</label><input type="file" class="input" id="f" accept=".csv,.txt"><div class="help">ไฟล์ Excel ให้บันทึกเป็น CSV UTF-8 หรือคัดลอกตารางมาวางด้านล่าง</div></div><div class="field"><label>หรือวางตาราง</label><textarea class="input" id="p" placeholder="รหัส,ชื่อ-นามสกุล,คะแนน"></textarea></div><button class="btn btn-ghost btn-sm" id="sample">${ic('download')}ดาวน์โหลดไฟล์ตัวอย่าง</button>`); F(`<button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-primary" id="n" disabled>ถัดไป</button>`);
+    function s1() { W(stepBar(0) + `<div class="field"><label>ไฟล์ Excel หรือ CSV</label><input type="file" class="input" id="f" accept=".xlsx,.xls,.csv,.txt"><div class="help">รองรับ .xlsx และ .csv หรือคัดลอกตารางมาวางด้านล่าง</div></div><div class="field"><label>หรือวางตาราง</label><textarea class="input" id="p" placeholder="รหัส,ชื่อ-นามสกุล,คะแนน"></textarea></div><button class="btn btn-ghost btn-sm" id="sample">${ic('download')}ดาวน์โหลดไฟล์ตัวอย่าง</button>`); F(`<button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-primary" id="n" disabled>ถัดไป</button>`);
       const set = (t) => { raw = parseCSV(t); $('#n', el).disabled = raw.length < 2; };
-      $('#f', el).onchange = (e) => e.target.files[0]?.text().then(set); $('#p', el).oninput = (e) => set(e.target.value);
-      $('#sample', el).onclick = () => exportRows('score-template', [['รหัสนักศึกษา', 'ชื่อ-นามสกุล', 'คะแนน'], ...courseStudents(c.id).slice(0, 5).map(s => [s.id, s.name, ''])], 'csv');
+      $('#f', el).onchange = (e) => e.target.files[0] && window.SC.fileText(e.target.files[0]).then(set, () => {}); $('#p', el).oninput = (e) => set(e.target.value);
+      $('#sample', el).onclick = () => exportRows('score-template', [['รหัสนักศึกษา', 'ชื่อ-นามสกุล', 'คะแนน'], ...courseStudents(c.id).slice(0, 5).map(s => [s.id, s.name, ''])], 'xls');
       $('#n', el).onclick = s2; }
     function s2() { W(stepBar(1) + `<p class="mb">เลือกแถวที่เป็นหัวตาราง</p><div class="table-wrap" style="max-height:300px"><table class="tbl"><tbody>${raw.slice(0, 8).map((r, i) => `<tr><td><input type="radio" name="hr" value="${i}" ${i === headerRow ? 'checked' : ''}></td>${r.map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`); F(`<button class="btn btn-ghost" id="bk">ย้อนกลับ</button><button class="btn btn-primary" id="n">ถัดไป</button>`);
       $('#bk', el).onclick = s1; $('#n', el).onclick = () => { headerRow = +($('input[name=hr]:checked', el)?.value || 0); s3(); }; }
