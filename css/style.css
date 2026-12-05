@@ -1200,3 +1200,4 @@ input[readonly][data-pt]{background:var(--sky-50);color:var(--muted)}
 .score-tbl th:nth-child(3),.score-tbl td:nth-child(3),.score-tbl th:nth-child(4),.score-tbl td:nth-child(4){text-align:center}
 @media(max-width:960px){.tbl.tidy td.tc-text{white-space:normal;min-width:180px;max-width:320px}}
 @media(max-width:640px){.tbl.tidy .tc-short,.tbl.tidy .tc-act,.tbl.tidy .tc-field{padding-left:10px;padding-right:10px}}
+.icon-btn.icon-ph{visibility:hidden;pointer-events:none}
