@@ -1203,3 +1203,14 @@ input[readonly][data-pt]{background:var(--sky-50);color:var(--muted)}
 .icon-btn.icon-ph{visibility:hidden;pointer-events:none}
 .up-t{font-weight:500;line-height:1.45;min-width:0}
 .up-t .up-code{display:inline-block;font-size:12px;font-weight:600;color:var(--muted);margin-right:6px;letter-spacing:.02em}
+
+/* ปรับตามผลตรวจของผู้เชี่ยวชาญ UX */
+.tbl th,.nav-label{letter-spacing:0}
+@media (min-width:1024px){.tabs{gap:0}.tabs a{padding:10px 12px}}
+@media (min-width:1024px) and (max-width:1680px){.tabs a .svg{display:none}}
+.gd-grid span{font-size:12px;color:var(--muted)}
+.gd-labels span{color:var(--muted)}
+@media (pointer:coarse){.tbl td .icon-btn{width:40px;height:40px}}
+.btn.danger-ghost{color:var(--bad)}
+.btn.danger-ghost:hover{background:var(--bad-bg);border-color:var(--bad)}
+@media (max-width:640px){.tbl.tidy td.tc-text{white-space:normal;min-width:140px}}
