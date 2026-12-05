@@ -216,7 +216,7 @@
       $('#pPlan', b).onclick = () => { pick().forEach(p => p.status = 'วางแผน'); save(); toast(`ตั้ง ${sel.size} สัปดาห์เป็นวางแผน`); draw(true); };
       $('#pDel', b).onclick = async () => { const n = sel.size; if (await confirmBox('ลบหลายสัปดาห์', `ลบ ${n} สัปดาห์ที่เลือกออกจากแผนการสอน รอบเช็กชื่อที่สร้างไว้แล้วยังคงอยู่ การลบนี้ย้อนกลับไม่ได้`, `ลบ ${n} สัปดาห์`)) { D().plan[c.id] = all.filter(p => !sel.has(p.id)); sel.clear(); save(); toast(`ลบ ${n} สัปดาห์แล้ว`); draw(); } };
       $('#pDrive', b).onclick = () => { const ids = new Set(pick().map(p => p.id)); const only = (D().materials[c.id] || []).filter(m => m.planKey && ids.has(m.planKey.split('|')[0])).map(m => m.id); if (!only.length) { toast('สัปดาห์ที่เลือกยังไม่มีรายการสื่อ ใส่ชื่อไฟล์ในช่องสื่อก่อน'); return; } window.SC.driveLinks(c, { only }, () => draw(true)); };
-      $('#planDrive', b).onclick = () => window.SC.driveLinks(c, { autoFetch: true }, () => draw(true));
+      $('#planDrive', b).onclick = () => window.SC.driveLinks(c, { fromPlan: true }, () => draw());
       $('#impPlan', b).onclick = () => window.SC.importPlan?.(c, draw); $('#planDoc', b).onclick = () => window.SC.planDoc?.(c);
       $('#addW', b).onclick = () => planForm(c, null, () => { page = Math.ceil(D().plan[c.id].length / per); draw(); });
       if (!noFit) requestAnimationFrame(refit);

@@ -60,11 +60,12 @@
         // โฟลเดอร์ → แสดงรายชื่อไฟล์
         const showFolder = () => { const v = $('#dFolder', el).value.trim(); const id = folderId(v); $('#dFrameBox', el).hidden = !id; $('#dStep3', el).textContent = id ? '3.' : '2.';
           if (!id) return; const src = `https://drive.google.com/embeddedfolderview?id=${encodeURIComponent(id)}#list`; if ($('#dFrame', el).getAttribute('src') !== src) $('#dFrame', el).setAttribute('src', src); $('#dNewTab', el).href = src;
-          if (c.driveFolder !== v) { c.driveFolder = v; SC.save(); } };
+          if (c.driveFolder !== v) { c.driveFolder = v; SC.save(); }
+          if (!rows.length) msg('ต่อไป: คลิกในรายชื่อไฟล์ด้านบน กด Ctrl+A แล้ว Ctrl+C แล้วกลับมากด Ctrl+V ในกล่องข้อ 3'); };
         $('#dFolder', el).addEventListener('input', () => { showFolder(); const v = $('#dFolder', el).value.trim(); if (v && !folderId(v)) msg(isFileLink(v) ? 'นี่เป็นลิงก์ของไฟล์ ไม่ใช่โฟลเดอร์ ให้วางในกล่องด้านล่าง หรือในช่องของสื่อนั้นแทน' : 'ลิงก์โฟลเดอร์ต้องขึ้นต้นด้วย https://drive.google.com/drive/folders/', true); else msg(''); });
         const draw = () => {
           const list = ordered();
-          $('#dRes', el).innerHTML = rows.length ? `<div class="imp-table"><table class="tbl"><thead><tr><th class="chk"><input type="checkbox" id="dAll" ${rows.every(r => r.on) ? 'checked' : ''} aria-label="เลือกทั้งหมด"></th><th>ไฟล์ใน Drive</th><th>ใส่ลิงก์ให้สื่อ</th></tr></thead><tbody>${rows.map((r, i) => `<tr class="${r.on ? '' : 'muted-row'}"><td class="chk"><input type="checkbox" data-on="${i}" ${r.on ? 'checked' : ''} aria-label="เลือก"></td><td class="wrap"><b>${esc(r.name || 'ลิงก์ที่ ' + (i + 1))}</b></td><td><select class="input input-sm" data-tg="${i}"><option value="">— ไม่ใช้ —</option><option value="new" ${r.target === 'new' ? 'selected' : ''}>+ เพิ่มเป็นสื่อใหม่</option>${list.map(m => `<option value="${m.id}" ${r.target === m.id ? 'selected' : ''}>${m.week ? 'สัปดาห์ ' + m.week + ' · ' : ''}${esc(m.title)}${/^https?:/i.test(m.url || '') ? ' (มีลิงก์แล้ว)' : ''}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>` : '';
+          $('#dRes', el).innerHTML = rows.length ? `<div class="imp-table"><table class="tbl"><thead><tr><th class="chk"><input type="checkbox" id="dAll" ${rows.every(r => r.on) ? 'checked' : ''} aria-label="เลือกทั้งหมด"></th><th>ไฟล์ใน Drive</th><th>ใส่ลิงก์ให้สื่อ</th></tr></thead><tbody>${rows.map((r, i) => `<tr class="${r.on ? '' : 'muted-row'}"><td class="chk"><input type="checkbox" data-on="${i}" ${r.on ? 'checked' : ''} aria-label="เลือก"></td><td class="wrap"><b>${esc(r.name || 'ลิงก์ที่ ' + (i + 1))}</b></td><td><select class="input input-sm" data-tg="${i}"><option value="">— ไม่ใช้ —</option><option value="plan" ${r.target === 'plan' ? 'selected' : ''}>+ สร้างสัปดาห์ใหม่ในแผนการสอน</option><option value="new" ${r.target === 'new' ? 'selected' : ''}>+ เพิ่มเป็นสื่อ (ไม่ใส่ในแผน)</option>${list.map(m => `<option value="${m.id}" ${r.target === m.id ? 'selected' : ''}>${m.week ? 'สัปดาห์ ' + m.week + ' · ' : ''}${esc(m.title)}${/^https?:/i.test(m.url || '') ? ' (มีลิงก์แล้ว)' : ''}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>` : '';
           syncOk();
           const all = $('#dAll', el); if (all) all.onchange = () => { rows.forEach(r => r.on = all.checked); draw(); };
           $$('[data-on]', el).forEach(x => x.onchange = () => { rows[+x.dataset.on].on = x.checked; draw(); });
@@ -72,10 +73,12 @@
         };
         const useFiles = (files) => {
           const ms = mats().filter(m => !only || only.has(m.id)); const used = new Set();
-          rows = files.map(f => { const m = f.name ? matchOf(ms.filter(x => !used.has(x.id)), f.name) : null; if (m) used.add(m.id); return { ...f, target: m ? m.id : (f.name && !only ? 'new' : ''), on: !!m }; });
+          const toPlan = opts.fromPlan || !(SC.D().plan[c.id] || []).length;
+          rows = files.map(f => { const m = f.name ? matchOf(ms.filter(x => !used.has(x.id)), f.name) : null; if (m) used.add(m.id); return { ...f, target: m ? m.id : (f.name && !only ? (toPlan ? 'plan' : 'new') : ''), on: !!m || (!!f.name && !only && toPlan) }; });
+          rows.sort((a, b) => (a.target === 'plan') - (b.target === 'plan') || String(a.name).localeCompare(String(b.name), 'th', { numeric: true }));
           const named = files.filter(f => f.name); if (named.length) { const mp = new Map((c.driveFiles || []).map(f => [norm(f.name), f])); named.forEach(f => mp.set(norm(f.name), { name: f.name, url: f.url })); c.driveFiles = [...mp.values()]; SC.save(); }
-          const hit = rows.filter(r => r.on).length;
-          msg(`อ่านได้ ${files.length} ไฟล์ จับคู่กับสื่อตามชื่อไฟล์ได้ ${hit} รายการ${files.length > hit ? ' ที่เหลือจับคู่เองหรือติ๊กเพิ่มเป็นสื่อใหม่ได้ในตาราง' : ''} ตรวจดูแล้วกดบันทึก`);
+          const hit = rows.filter(r => r.on && r.target !== 'plan').length, np = rows.filter(r => r.on && r.target === 'plan').length;
+          msg(`อ่านได้ ${files.length} ไฟล์${hit ? ` จับคู่กับสื่อที่มีอยู่ได้ ${hit} รายการ` : ''}${np ? ` จะสร้างสัปดาห์ใหม่ในแผนการสอน ${np} สัปดาห์ (สัปดาห์ละไฟล์ เรียงตามชื่อไฟล์)` : ''} ตรวจดูแล้วกดบันทึก`);
           draw();
         };
         const handle = (html, text) => {
@@ -88,13 +91,20 @@
         ta.addEventListener('paste', (e) => { const cd = e.clipboardData; if (!cd) return; e.preventDefault(); const html = cd.getData('text/html'), text = cd.getData('text/plain'); ta.value = text.slice(0, 4000); handle(html, text); });
         ta.addEventListener('drop', (e) => { const dt = e.dataTransfer; if (!dt) return; e.preventDefault(); handle(dt.getData('text/html'), dt.getData('text/uri-list') || dt.getData('text/plain')); });
         $('#dOk', el).onclick = () => {
-          let n = 0, add = 0;
-          rows.filter(r => r.on && r.target).forEach(r => {
+          let n = 0, add = 0, wk = 0;
+          const plan = (SC.D().plan[c.id] = SC.D().plan[c.id] || []); let last = Math.max(0, ...plan.map(p => +p.week || 0));
+          const wkDate = (w) => { if (!c.start) return SC.today(); const d = new Date(c.start + 'T00:00:00'); d.setDate(d.getDate() + 7 * (w - 1)); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+          rows.filter(r => r.on && r.target === 'plan').sort((a, b) => String(a.name).localeCompare(String(b.name), 'th', { numeric: true })).forEach(r => {
+            last++; wk++; const topic = String(r.name).replace(/\.[a-z0-9]{2,5}$/i, '').replace(/^(บทที่|บท|สัปดาห์ที่|สัปดาห์|week|chapter|ch|lesson|ครั้งที่)\s*[-_.:#]?\s*\d{1,2}(?!\d)/i, '').replace(/^[\s\-_.:–|]+/, '').trim();
+            plan.push({ id: SC.uid('w'), week: last, date: wkDate(last), topic, activity: '', media: 'สไลด์: ' + r.name, status: 'วางแผน' });
+          });
+          if (wk && SC.syncPlanMaterials) SC.syncPlanMaterials(c);
+          rows.filter(r => r.on && r.target && r.target !== 'plan').forEach(r => {
             if (r.target === 'new') { mats().push({ id: SC.uid('m'), title: r.name || 'ไฟล์จาก Drive', cat: CAT(r.name), url: r.url, published: false, week: weekOfName(c, r.name), fromDrive: true }); add++; return; }
             const m = mats().find(x => x.id === r.target); if (m) { m.url = r.url; n++; }
           });
           $$('[data-lk]', el).forEach(x => { const u = x.value.trim(); if (!/^https?:\/\//i.test(u)) return; const m = mats().find(z => z.id === x.dataset.lk); if (m) { m.url = u; n++; } });
-          SC.save(); close(); toast(`บันทึกลิงก์ Drive ${n + add} รายการแล้ว${add ? ` (เพิ่มสื่อใหม่ ${add})` : ''}`); done && done();
+          SC.save(); close(); toast(wk ? `สร้างแผนการสอน ${wk} สัปดาห์ พร้อมลิงก์สไลด์แล้ว${n + add ? ` · ใส่ลิงก์ให้สื่อเดิม ${n + add} รายการ` : ''}` : `บันทึกลิงก์ Drive ${n + add} รายการแล้ว${add ? ` (เพิ่มสื่อใหม่ ${add})` : ''}`); done && done();
         };
         showFolder();
       } });
