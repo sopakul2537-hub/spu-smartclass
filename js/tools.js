@@ -134,7 +134,7 @@
     const KEY = 'spu-sc-scoreboard', KEY2 = 'spu-sc-scoreboard-opt'; const NAMES = ['ทีมน้ำเงิน', 'ทีมฟ้า', 'ทีมทอง', 'ทีมแดง', 'ทีมม่วง', 'ทีมเขียว', 'ทีมส้ม', 'ทีมชมพู'];
     const TH = [['light', 'สว่าง', '#FFFFFF', '#E2E8F0'], ['navy', 'กรมท่า', '#0B1F3A', '#1E4FA8'], ['night', 'ดำ', '#0A0A0F', '#1F2937'], ['green', 'เขียว', '#052E1C', '#0F7A4A'], ['purple', 'ม่วง', '#2A0B4A', '#6D28D9'], ['maroon', 'เลือดหมู', '#3B0A14', '#8E1B33']];
     let teams; try { teams = JSON.parse(localStorage.getItem(KEY)) } catch (e) { teams = null; } if (!Array.isArray(teams) || !teams.length) teams = NAMES.slice(0, 4).map(n => ({ n, s: 0 }));
-    let opt; try { opt = JSON.parse(localStorage.getItem(KEY2)) || {}; } catch (e) { opt = {}; } opt = { title: opt.title || '', theme: opt.theme || 'light', step: opt.step || 1 };
+    let opt; try { opt = JSON.parse(localStorage.getItem(KEY2)) || {}; } catch (e) { opt = {}; } opt = { title: opt.title || '', theme: opt.theme || 'light', step: opt.step || 5 };
     let hist = [];
     const keep = () => { localStorage.setItem(KEY, JSON.stringify(teams)); localStorage.setItem(KEY2, JSON.stringify(opt)); };
     v.innerHTML = back('/tools', 'กระดานคะแนนทีม', '', `<button class="btn btn-ghost" id="sbFs">${ic('screen')}เต็มจอ</button>`) + `<section class="card sb-tools"><input class="input sb-title-in" id="sbT" placeholder="ชื่อการแข่งขัน เช่น ตอบคำถามท้ายบทที่ 4" value="${esc(opt.title)}" maxlength="80">
