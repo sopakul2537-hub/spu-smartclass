@@ -644,10 +644,12 @@
   /* ---------- วันและเวลาเรียน: เลือกจำนวนครั้งต่อสัปดาห์ แล้วเลือกวัน + เวลาตามจำนวนครั้ง ---------- */
   const DAYS = [[1, 'จันทร์'], [2, 'อังคาร'], [3, 'พุธ'], [4, 'พฤหัสบดี'], [5, 'ศุกร์'], [6, 'เสาร์'], [0, 'อาทิตย์']];
   const DEF_DAYS = [1, 3, 5, 2, 4, 6, 0];
-  const slotRow = (s, i) => `<div class="slot-pick" data-slot><span class="slot-no">ครั้งที่ ${i + 1}</span><select class="input" data-k="day" aria-label="วันเรียน ครั้งที่ ${i + 1}">${DAYS.map(([v, n]) => `<option value="${v}" ${+s.day === v ? 'selected' : ''}>${n}</option>`).join('')}</select><input class="input" type="time" data-k="start" value="${esc(s.start || '09:00')}" aria-label="เวลาเริ่ม"><span class="slot-dash">–</span><input class="input" type="time" data-k="end" value="${esc(s.end || '12:00')}" aria-label="เวลาสิ้นสุด"></div>`;
+  // เวลาแบบ 24 ชั่วโมง ทุก 15 นาที (06:00–22:00)
+  const timeOpts = (v) => { const ts = []; for (let m = 6 * 60; m <= 22 * 60; m += 15) ts.push(`${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`); if (v && !ts.includes(v)) { ts.push(v); ts.sort(); } return ts.map(t => `<option value="${t}" ${t === v ? 'selected' : ''}>${t} น.</option>`).join(''); };
+  const slotRow = (s, i) => `<div class="slot-pick" data-slot><span class="slot-no">ครั้งที่ ${i + 1}</span><select class="input" data-k="day" aria-label="วันเรียน ครั้งที่ ${i + 1}">${DAYS.map(([v, n]) => `<option value="${v}" ${+s.day === v ? 'selected' : ''}>${n}</option>`).join('')}</select><select class="input" data-k="start" aria-label="เวลาเริ่ม">${timeOpts(s.start || '09:00')}</select><span class="slot-dash">–</span><select class="input" data-k="end" aria-label="เวลาสิ้นสุด">${timeOpts(s.end || '12:00')}</select></div>`;
   function slotPicker(slots) {
     slots = slots || []; const n = slots.length;
-    return `<div class="field slot-field"><label for="slotN">วันและเวลาเรียน</label><div class="slot-top"><select class="input" id="slotN" style="width:auto">${[0, 1, 2, 3, 4, 5, 6, 7].map(k => `<option value="${k}" ${k === n ? 'selected' : ''}>${k ? `${k} ครั้ง / สัปดาห์` : 'ยังไม่ระบุ'}</option>`).join('')}</select><span class="small muted-text">เลือกจำนวนครั้งที่เรียนต่อสัปดาห์ แล้วกำหนดวันและเวลาของแต่ละครั้ง</span></div><div id="slotBox">${slots.map(slotRow).join('')}</div></div>`;
+    return `<div class="field slot-field"><label for="slotN">วันและเวลาเรียน</label><div class="slot-top"><select class="input" id="slotN" style="width:auto">${[0, 1, 2, 3, 4, 5, 6, 7].map(k => `<option value="${k}" ${k === n ? 'selected' : ''}>${k ? `${k} ครั้ง / สัปดาห์` : 'ยังไม่ระบุ'}</option>`).join('')}</select></div><div id="slotBox">${slots.map(slotRow).join('')}</div></div>`;
   }
   function bindSlots(el) {
     const box = el.querySelector('#slotBox'), sel = el.querySelector('#slotN');
@@ -673,11 +675,11 @@
       <div class="field s2"><label>ภาคการศึกษา</label><input class="input" id="term" value="${esc(c.term)}"></div>
       <div class="field s2"><label>รูปแบบการสอน</label><select class="input" id="mode">${['ออนไซต์', 'ออนไลน์', 'ผสมผสาน'].map(m => `<option ${m === c.mode ? 'selected' : ''}>${m}</option>`).join('')}</select></div>
       <div class="field s2"><label>สถานะ</label><select class="input" id="status">${['เปิดสอน', 'ปิดรายวิชา', 'ร่าง'].map(m => `<option ${m === c.status ? 'selected' : ''}>${m}</option>`).join('')}</select></div>
-      <div class="field s3"><label>วันที่เริ่ม</label><input class="input" type="date" id="st" value="${c.start}"></div>
-      <div class="field s3"><label>วันที่สิ้นสุด</label><input class="input" type="date" id="en" value="${c.end}"></div>
-      <div class="field s2"><label>อาคาร</label><input class="input" id="bld" value="${esc(c.building || '')}" placeholder="เช่น 11"></div>
-      <div class="field s2"><label>ห้องเรียน</label><input class="input" id="rm" value="${esc(c.room || '')}" placeholder="เช่น 1104"></div>
-      <div class="s8 slot-cell">${slotPicker(c.slots)}</div>
+      <div class="field s2"><label>วันที่เริ่ม</label><input class="input" type="date" id="st" value="${c.start}"></div>
+      <div class="field s2"><label>วันที่สิ้นสุด</label><input class="input" type="date" id="en" value="${c.end}"></div>
+      <div class="field s1"><label>อาคาร</label><input class="input" id="bld" value="${esc(c.building || '')}" placeholder="เช่น 11"></div>
+      <div class="field s1"><label>ห้อง</label><input class="input" id="rm" value="${esc(c.room || '')}" placeholder="1104"></div>
+      <div class="s12 slot-cell">${slotPicker(c.slots)}</div>
     </div></section>
       <section class="card card-pad"><h3 class="mb">เกณฑ์เกรด (ร้อยละขั้นต่ำ)</h3><div class="grade-grid">${['A', 'B+', 'B', 'C+', 'C', 'D+', 'D'].map(g => `<div class="field"><label>${g}</label><input class="input mono" type="number" data-g="${g}" value="${c.gradeCriteria[g]}"></div>`).join('')}<div class="field"><label>F</label><input class="input" value="ต่ำกว่า D" disabled></div></div><div class="error-text" id="err"></div><button class="btn btn-primary mt" id="save">บันทึกการตั้งค่า</button></section></div>`;
     bindSlots(b);

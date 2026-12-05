@@ -1502,3 +1502,8 @@ table.tbl.multi-tbl th.mt-grade{color:var(--ink);font-weight:700}
 @media(max-width:1100px){.info-grid>.s7,.info-grid>.s8{grid-column:span 12}.info-grid>.s3{grid-column:span 4}.info-grid>.s2{grid-column:span 4}.info-grid>.s3:first-child{grid-column:span 8}}
 @media(max-width:640px){.info-grid>.s2,.info-grid>.s3,.info-grid>.s3:first-child{grid-column:span 6}.info-grid>.s7,.info-grid>.s8{grid-column:span 12}.info-grid .slot-pick{grid-template-columns:1fr auto 1fr}}
 .info-grid .slot-pick{display:inline-grid;grid-template-columns:auto 140px 132px auto 132px}@media(max-width:640px){.info-grid .slot-pick{display:grid;grid-template-columns:1fr auto 1fr}}
+.info-grid{row-gap:2px}.info-grid .field{margin-bottom:6px;gap:4px}.info-grid #slotBox{margin-top:6px}.info-grid #slotBox .slot-pick{margin-bottom:6px}
+.info-grid .slot-field{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;row-gap:4px;align-items:start}.info-grid .slot-field>label{grid-column:1/-1}.info-grid .slot-field #slotBox{margin-top:0;gap:6px}.info-grid .slot-field #slotBox .slot-pick{margin-bottom:0;padding:4px 8px}@media(max-width:640px){.info-grid .slot-field{grid-template-columns:1fr}}
+@media (max-width:560px){.slot-pick select[data-k=start],.slot-pick select[data-k=end]{grid-column:auto}}
+.info-grid>.s1{grid-column:span 1}.info-grid>.s12{grid-column:span 12}@media(max-width:1100px){.info-grid>.s1{grid-column:span 2}.info-grid>.s2{grid-column:span 4}}@media(max-width:640px){.info-grid>.s1{grid-column:span 6}.info-grid>.s2{grid-column:span 6}}
+.info-grid .slot-field #slotBox{justify-items:start}@media(max-width:640px){.info-grid .slot-field #slotBox{justify-items:stretch}}
