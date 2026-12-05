@@ -1437,3 +1437,7 @@ table.tbl.multi-tbl th.mt-grade{color:var(--ink);font-weight:700}
 .date-chip.one span{font-size:12.5px;line-height:1.2}
 .list li:has(>.date-chip.one){padding-top:8px;padding-bottom:8px;gap:12px;align-items:center!important}
 .list li:has(>.date-chip.one) .t{line-height:1.35}
+
+.date-chip.one.tm-chip{min-width:100px;gap:1px}
+.list li:has(>.date-chip.one){align-items:flex-start!important}
+.list li:has(>.date-chip.one)>.date-chip{margin-top:1px}
