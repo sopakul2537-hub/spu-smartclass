@@ -32,6 +32,7 @@
     arrowRight: '<path d="M5 12h14M13 6l6 6-6 6"/>',
     logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5M5 12h11"/>',
     menu: '<path d="M4 6h16M4 12h16M4 18h16"/>', viewGrid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>', viewList: '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
+    pin: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
     file: '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/>',
@@ -362,11 +363,18 @@
     return out.sort((a, b) => a.prio - b.prio);
   }
   const BANDS = ['linear-gradient(135deg,#2563C9,#12305A)', 'linear-gradient(135deg,#0E7C86,#0B3D4A)', 'linear-gradient(135deg,#5B4BC4,#241B5C)', 'linear-gradient(135deg,#B4532A,#5A2412)', 'linear-gradient(135deg,#2F7D4F,#123826)', 'linear-gradient(135deg,#8A3B7A,#3A1534)'];
+  // สถานที่เรียน: อาคาร/ห้องของรายวิชา หรือห้องจากคาบสอนประจำสัปดาห์
+  function courseLoc(c) {
+    const b = (c.building || '').trim(), r = (c.room || '').trim();
+    if (b || r) return [b && (/^[0-9A-Za-z]/.test(b) ? 'อาคาร ' + b : b), r && (/^[0-9]/.test(r) ? 'ห้อง ' + r : r)].filter(Boolean).join(' · ');
+    return [...new Set((c.slots || []).map(s => (s.room || '').trim()).filter(Boolean))].join(', ');
+  }
   function courseCard(c) {
     const n = D().enroll[c.id].length; const as = courseAssign(c.id);
     const filled = as.reduce((s, a) => s + Object.values(D().scores[a.id] || {}).filter(v => v != null).length, 0);
     const pct = Math.round(filled / (as.length * n || 1) * 100);
-    return `<article class="card course-card" tabindex="0" data-href="#/course/${c.id}"><div class="course-band" style="background:${BANDS[(c.color || 0) % BANDS.length]}"><span class="sec">กลุ่ม ${esc(c.section)} · ${esc(c.term)}</span><span class="code">${esc(c.code)}</span></div><div class="course-body"><div class="flex" style="justify-content:space-between;align-items:flex-start;gap:8px"><h3>${esc(c.name)}</h3>${(c.status || 'เปิดสอน') === 'เปิดสอน' ? '' : `<span class="badge ${c.status === 'ร่าง' ? 'b-warn' : 'b-grey'}" style="flex:none">${esc(c.status)}</span>`}</div><div class="course-meta"><span>${ic('users')}${n} คน</span><span>${ic('clipboard')}${as.length} งาน</span><span>${ic('layers')}${esc(c.mode)}</span></div><div><div class="flex small muted-text" style="justify-content:space-between"><span>ความครบของคะแนน</span><b style="color:var(--ink)">${pct}%</b></div><div class="progress mt-s" style="margin-top:6px"><i style="width:${pct}%"></i></div></div></div></article>`;
+    const loc = courseLoc(c);
+    return `<article class="card course-card" tabindex="0" data-href="#/course/${c.id}"><div class="course-band" style="background:${BANDS[(c.color || 0) % BANDS.length]}"><div class="cb-top"><span class="code">${esc(c.code)}</span><span class="sec">กลุ่ม ${esc(c.section)} · ${esc(c.term)}</span></div><h3 class="cb-name">${esc(c.name)}</h3></div><div class="course-body">${(c.status || 'เปิดสอน') === 'เปิดสอน' ? '' : `<span class="badge ${c.status === 'ร่าง' ? 'b-warn' : 'b-grey'}" style="align-self:flex-start">${esc(c.status)}</span>`}<div class="course-loc ${loc ? '' : 'none'}">${ic('pin')}<span>${loc ? esc(loc) : 'ยังไม่ระบุอาคาร/ห้องเรียน'}</span></div><div class="course-meta"><span>${ic('users')}${n} คน</span><span>${ic('clipboard')}${as.length} งาน</span><span>${ic('layers')}${esc(c.mode)}</span></div><div><div class="flex small muted-text" style="justify-content:space-between"><span>ความครบของคะแนน</span><b style="color:var(--ink)">${pct}%</b></div><div class="progress mt-s" style="margin-top:6px"><i style="width:${pct}%"></i></div></div></div></article>`;
   }
   function courseRow(c) {
     const n = D().enroll[c.id].length; const as = courseAssign(c.id);
@@ -440,7 +448,7 @@
   }, { nav: '/settings', crumbs: () => '<b>ตั้งค่า</b>' });
 
   /* expose */
-  window.SC = { ic, $, $$, esc, fmtDate, fmtTime, fmtDT, today, uid, nowLocal, toast, modal, confirmBox, qrSVG, qrModal, baseURL, download, toCSV, toXLS, exportRows, parseCSV,
+  window.SC = { courseLoc, ic, $, $$, esc, fmtDate, fmtTime, fmtDT, today, uid, nowLocal, toast, modal, confirmBox, qrSVG, qrModal, baseURL, download, toCSV, toXLS, exportRows, parseCSV,
     D, student, course, sname, courseStudents, courseAssign, activeAssign, hashPin, todoItems, groupOf, gradeOf, courseResult, me, route, go, render, pageHead, bindCards, setTitle, setActions, TH_M, TH_MF, save: () => window.saveDB() };
   document.addEventListener('DOMContentLoaded', render);
 })();

@@ -153,6 +153,7 @@
   // ย้ายข้อมูลเดิมให้มีฟิลด์ใหม่ โดยไม่ล้างข้อมูลที่ผู้ใช้แก้ไว้
   const SLOTS = { c1: [{ day: 1, start: '09:00', end: '12:00', room: 'อาคาร 11 ห้อง 1104' }], c2: [{ day: 2, start: '13:00', end: '16:00', room: 'อาคาร 9 ห้อง 905' }], c3: [{ day: 4, start: '09:00', end: '12:00', room: 'ออนไลน์ (MS Teams)' }] };
   db.courses.forEach(c => { if (!c.slots) c.slots = SLOTS[c.id] || []; });
+  db.courses.forEach(c => { if (c.building == null) { const m = ((c.slots || [])[0] || {}).room?.match(/อาคาร\s*(\S+)\s*ห้อง\s*(\S+)/); c.building = m ? m[1] : ''; c.room = m ? m[2] : ''; } });
   db.events = db.events || [{ id: 'ev1', title: 'ประชุมคณะกรรมการหลักสูตร', date: '2026-12-09', start: '13:30', end: '15:00', place: 'ห้องประชุมคณะ', note: '' }, { id: 'ev2', title: 'ส่งเกรดกลางภาค', date: '2027-01-15', start: '09:00', end: '10:00', place: '', note: 'ส่งผ่านระบบทะเบียน' }];
   db.audit = db.audit || [];
   db.qbank = db.qbank || { c1: [

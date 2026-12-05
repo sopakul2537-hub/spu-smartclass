@@ -1131,3 +1131,14 @@ input[readonly][data-pt]{background:var(--sky-50);color:var(--muted)}
 .qr-v2 .qr-bn small{color:#FF9CD0!important}
 .brand-sub{color:#FF9CD0}
 .public .brand-sub,.l2-mbrand .brand-sub{color:var(--pink-ink)}
+
+/* การ์ดรายวิชา: รหัสวิชาซ้าย กลุ่มเรียนขวา ชื่อวิชาใต้รหัส */
+.course-band{height:auto;min-height:104px;justify-content:flex-start;gap:8px;padding:16px 20px 18px}
+.course-band .cb-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.course-band .code{font-size:13.5px;font-weight:700;letter-spacing:.12em;opacity:1}
+.course-band .sec{align-self:auto;flex:none;font-size:12.5px}
+.course-band .cb-name{color:#fff;font-size:17px;line-height:1.4;font-weight:600;margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.course-loc{display:flex;align-items:center;gap:7px;font-size:14px;color:var(--ink-2);font-weight:500}
+.course-loc .svg{width:17px;height:17px;color:var(--pink)}
+.course-loc.none{color:var(--faint);font-weight:400}
+.course-loc.none .svg{color:var(--faint)}
