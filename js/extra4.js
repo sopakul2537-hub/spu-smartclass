@@ -200,6 +200,7 @@
         $('#ok', el).onclick = () => { const good = rows.filter(r => !r.why); const repl = $('#how', el).value === 'replace'; const pl = repl ? [] : D().plan[c.id];
           good.forEach(r => { const ex = pl.find(p => p.week === r.week); const v = { week: r.week, date: r.date, topic: r.topic, activity: r.activity, media: r.media }; if (ex) Object.assign(ex, Object.fromEntries(Object.entries(v).filter(([, x]) => x !== '' && x != null))); else pl.push({ id: uid('w'), status: r.date < today() ? 'สอนแล้ว' : 'วางแผน', ...v }); });
           pl.sort((a, b) => a.week - b.week); D().plan[c.id] = pl; save(); close(); toast(`นำเข้าแผนการสอน ${good.length} สัปดาห์แล้ว`); done(); };
+        { const base = $('#ok', el).onclick; $('#ok', el).onclick = async () => { if (!$('[data-pane=slides]', el).hidden && srows.length && window.SC.fileStore) { try { await Promise.all(srows.filter(r => r.on && r.blob).map(r => window.SC.fileStore.put(c.id + '|' + r.file, r.blob))); } catch (e) { console.warn(e); toast('เก็บไฟล์สไลด์ในเครื่องไม่สำเร็จ ยังนำเข้าแผนได้ตามปกติ', 'err'); } } base(); }; }
       } });
   };
 

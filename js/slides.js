@@ -29,6 +29,34 @@
     return { slides, meta };
   }
 
+  /* PDF: ใช้ pdf.js (เก็บไว้ในเว็บ) อ่านข้อความแต่ละหน้า แล้วถือว่าบรรทัดตัวใหญ่สุดคือหัวข้อของหน้า */
+  let pdfLib = null;
+  async function loadPdf() {
+    if (!pdfLib) { pdfLib = await import(new URL('js/vendor/pdfjs/pdf.min.mjs', location.href).href); pdfLib.GlobalWorkerOptions.workerSrc = new URL('js/vendor/pdfjs/pdf.worker.min.mjs', location.href).href; }
+    return pdfLib;
+  }
+  // อักษรไทยรูปพิเศษ (Private Use F700–F71A) ที่ฟอนต์ใช้วางวรรณยุกต์ → อักษรไทยปกติ
+  const THAI_PUA = [0x0E10, 0x0E34, 0x0E35, 0x0E36, 0x0E37, 0x0E48, 0x0E49, 0x0E4A, 0x0E4B, 0x0E4C, 0x0E48, 0x0E49, 0x0E4A, 0x0E4B, 0x0E4C, 0x0E0D, 0x0E31, 0x0E4D, 0x0E47, 0x0E48, 0x0E49, 0x0E4A, 0x0E4B, 0x0E4C, 0x0E38, 0x0E39, 0x0E3A];
+  const fixThai = (t) => t.replace(/[\uF700-\uF71A]/g, ch => String.fromCharCode(THAI_PUA[ch.charCodeAt(0) - 0xF700])).normalize('NFC');
+  async function readPdf(bytes) {
+    const lib = await loadPdf(); const doc = await lib.getDocument({ data: bytes, isEvalSupported: false }).promise; const slides = [];
+    for (let n = 1; n <= Math.min(doc.numPages, 40); n++) {
+      const page = await doc.getPage(n); const tc = await page.getTextContent();
+      const items = tc.items.filter(x => x.str && x.str.trim()).map(x => ({ s: x.str, x: x.transform[4], w: x.width || 0, y: x.transform[5], h: Math.abs(x.height || Math.hypot(x.transform[2], x.transform[3])) || 10 }));
+      items.sort((a, b) => b.y - a.y || a.x - b.x); const lines = [];
+      items.forEach(it => { const ln = lines.find(l => Math.abs(l.y - it.y) < Math.max(l.h, it.h) * 0.8); if (ln) { ln.parts.push(it); ln.h = Math.max(ln.h, it.h); } else lines.push({ y: it.y, h: it.h, parts: [it] }); });
+      const L = lines.map(l => { const ps = l.parts.sort((a, b) => a.x - b.x); const raw = fixThai(ps.map((p, k) => (k && p.x - (ps[k - 1].x + ps[k - 1].w) > l.h * 0.2 ? ' ' : '') + p.s).join('')); return { h: l.h, t: /[\u0000-\u0008\u000e-\u001f\ufffd]/.test(raw) ? '' : tidy(raw) }; }).filter(l => l.t); // ข้ามบรรทัดที่อักษรถอดไม่ได้ (ฟอนต์ไม่มีตารางแปลงอักษร)
+      if (!L.length) { slides.push({ title: '', sub: '', body: [] }); continue; }
+      const maxH = Math.max(...L.map(l => l.h)); const ti = L.findIndex(l => l.h >= maxH * 0.92);
+      let title = L[ti].t; let j = ti + 1; while (L[j] && L[j].h >= maxH * 0.92 && title.length < 90) { title += ' ' + L[j].t; j++; }
+      const rest = L.filter((l, i) => i < ti || i >= j).sort((a, b) => b.h - a.h);
+      slides.push({ title, sub: rest[0] ? rest[0].t : '', body: rest.slice(1, 6).map(l => l.t) });
+      page.cleanup && page.cleanup();
+    }
+    let meta = ''; try { meta = tidy((await doc.getMetadata()).info?.Title || ''); } catch (e) {}
+    doc.destroy && doc.destroy();
+    return { slides, meta };
+  }
   function pdfTitle(bytes) {
     const s = new TextDecoder('latin1').decode(bytes.subarray(0, Math.min(bytes.length, 400000))) + new TextDecoder('latin1').decode(bytes.subarray(Math.max(0, bytes.length - 200000)));
     let m = s.match(/\/Title\s*<([0-9A-Fa-f\s]+)>/); if (m) { const h = m[1].replace(/\s/g, ''); if (/^feff/i.test(h)) { let o = ''; for (let i = 4; i + 3 < h.length; i += 4) o += String.fromCharCode(parseInt(h.substr(i, 4), 16)); return tidy(o); } }
@@ -48,7 +76,7 @@
     let slides = [], meta = '';
     try {
       if (ext === 'pptx' || ext === 'ppsx') ({ slides, meta } = await readPptx(bytes));
-      else if (ext === 'pdf') meta = pdfTitle(bytes);
+      else if (ext === 'pdf') { try { ({ slides, meta } = await readPdf(bytes)); } catch (e) { console.warn(e); meta = pdfTitle(bytes); } }
     } catch (e) { out.note = 'อ่านเนื้อหาไฟล์ไม่ได้ ใช้ชื่อไฟล์แทน'; }
     out.slides = slides.length;
     // สัปดาห์: ชื่อไฟล์ > หน้าแรก > ชื่อเอกสาร
@@ -56,7 +84,7 @@
     if (fw) { out.week = +fw; out.weekFrom = 'ชื่อไฟล์'; }
     else { const s0 = slides.slice(0, 2).map(x => [x.title, x.sub, ...x.body.slice(0, 3)].join(' ')).join(' '); const w = weekOf(s0) || weekOf(meta); if (w) { out.week = w; out.weekFrom = 'ในสไลด์'; } }
     // หัวข้อ: ชื่อสไลด์หน้าแรกที่ไม่ใช่ชื่อวิชา
-    const isCourse = (t) => { const x = t.toLowerCase(); return !t || (course && ((course.name && x.includes(course.name.toLowerCase())) || (course.code && x.replace(/\s/g, '').includes(course.code.toLowerCase().replace(/\s/g, ''))))) || /^(สวัสดี|welcome|agenda|outline|สารบัญ|หัวข้อ|เนื้อหา)$/i.test(t); };
+    const isCourse = (t) => { const x = t.toLowerCase(); return !t || (course && ((course.name && x.includes(course.name.toLowerCase())) || (course.code && x.replace(/\s/g, '').includes(course.code.toLowerCase().replace(/\s/g, ''))))) || /^(สวัสดี|welcome|agenda|outline|สารบัญ|หัวข้อ|เนื้อหา|ขอบคุณ|thank you|q ?& ?a)$/i.test(t) || /^(สไลด์?|slide|powerpoint|presentation|งานนำเสนอ|untitled|microsoft|ชื่อเรื่อง|ไม่มีชื่อ)(\s*\d+)?(\s|$)/i.test(t); };
     const cands = [];
     if (slides[0]) cands.push(slides[0].title, slides[0].sub, ...slides[0].body.slice(0, 2));
     if (slides[1]) cands.push(slides[1].title);
@@ -84,11 +112,57 @@
       onProgress && onProgress(i + 1, items.length);
       const ext = it.name.split('.').pop().toLowerCase();
       if (ext === 'ppt' || ext === 'key') { const r = await infoOf(it.name, new Uint8Array(0), course); r.note = 'ไฟล์ .' + ext + ' อ่านเนื้อหาไม่ได้ ใช้ชื่อไฟล์แทน (บันทึกเป็น .pptx เพื่อดึงหัวข้อได้)'; out.push(r); continue; }
-      try { out.push(await infoOf(it.name, await it.get(), course)); } catch (e) { const r = await infoOf(it.name, new Uint8Array(0), course); r.note = 'อ่านไฟล์ไม่ได้ ใช้ชื่อไฟล์แทน'; out.push(r); }
+      try { const bytes = await it.get(); const r = await infoOf(it.name, bytes, course); r.blob = new Blob([bytes], { type: SC.mimeOf ? SC.mimeOf(it.name) : '' }); out.push(r); } catch (e) { const r = await infoOf(it.name, new Uint8Array(0), course); r.note = 'อ่านไฟล์ไม่ได้ ใช้ชื่อไฟล์แทน'; out.push(r); }
     }
     // ไฟล์ที่หาสัปดาห์ไม่ได้: ใส่ต่อจากลำดับไฟล์
     const used = new Set(out.filter(r => r.week).map(r => r.week)); let next = 1;
     out.forEach(r => { if (!r.week) { while (used.has(next)) next++; r.week = next; used.add(next); r.weekFrom = 'ลำดับไฟล์'; } });
     return out.sort((a, b) => a.week - b.week);
   };
+})();
+
+/* เก็บไฟล์สื่อการสอนไว้ในเครื่อง (IndexedDB ใหญ่กว่า localStorage มาก) และเปิดดูสื่อ */
+(function () {
+  const SC = window.SC;
+  let dbp = null;
+  const db = () => dbp || (dbp = new Promise((ok, no) => { const r = indexedDB.open('spu-sc-files', 1); r.onupgradeneeded = () => r.result.createObjectStore('files'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }));
+  const tx = async (mode, fn) => { const d = await db(); return new Promise((ok, no) => { const t = d.transaction('files', mode); const st = t.objectStore('files'); const req = fn(st); t.oncomplete = () => ok(req && req.result); t.onerror = () => no(t.error); }); };
+  SC.fileStore = {
+    put: (k, blob) => tx('readwrite', st => st.put(blob, k)),
+    get: (k) => tx('readonly', st => st.get(k)).catch(() => null),
+    del: (k) => tx('readwrite', st => st.delete(k)),
+  };
+  const MIME = { pdf: 'application/pdf', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', ppsx: 'application/vnd.openxmlformats-officedocument.presentationml.slideshow', ppt: 'application/vnd.ms-powerpoint', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', mp4: 'video/mp4', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg' };
+  SC.mimeOf = (name) => MIME[(String(name).split('.').pop() || '').toLowerCase()] || 'application/octet-stream';
+
+  // ลิงก์ Google Drive / Slides / Docs / YouTube → ลิงก์แสดงตัวอย่างที่ฝังในหน้าได้
+  function embedOf(u) {
+    let m;
+    if ((m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?id=)([\w-]{10,})/))) return 'https://drive.google.com/file/d/' + m[1] + '/preview';
+    if ((m = u.match(/docs\.google\.com\/(presentation|document|spreadsheets)\/d\/([\w-]{10,})/))) return `https://docs.google.com/${m[1]}/d/${m[2]}/${m[1] === 'presentation' ? 'embed' : 'preview'}`;
+    if ((m = u.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([\w-]{6,})/))) return 'https://www.youtube.com/embed/' + m[1];
+    if (/\.pdf(\?|#|$)/i.test(u)) return u;
+    return '';
+  }
+  function viewer(title, src, href) {
+    SC.modal({ title, wide: true, body: `<div class="mat-view"><iframe src="${SC.esc(src)}" allow="autoplay; fullscreen" allowfullscreen referrerpolicy="no-referrer"></iframe></div>`,
+      foot: `<a class="btn btn-ghost" href="${SC.esc(href)}" target="_blank" rel="noopener">${SC.ic('eye')}เปิดในแท็บใหม่</a><span class="grow"></span><button class="btn btn-primary" data-close>ปิด</button>` });
+  }
+  SC.openMaterial = async function (cid, m, asStudent) {
+    const url = String(m.url || '');
+    if (/^https?:\/\//i.test(url)) { const e = embedOf(url); if (e) viewer(m.title, e, url); else window.open(url, '_blank', 'noopener'); return; }
+    const w = asStudent ? null : window.open('', '_blank'); // เปิดแท็บก่อน เพื่อไม่ให้เบราว์เซอร์บล็อกป๊อปอัป
+    const blob = asStudent ? null : (await SC.fileStore.get('mat:' + m.id)) || (m.fileKey && await SC.fileStore.get(m.fileKey)) || (await SC.fileStore.get(cid + '|' + m.title));
+    if (blob) {
+      const file = blob.type ? blob : new Blob([blob], { type: SC.mimeOf(m.title) }); const u = URL.createObjectURL(file);
+      if (/pdf|image|video|text/.test(file.type)) { w.location.href = u; } else { w && w.close(); const a = document.createElement('a'); a.href = u; a.download = (m.fileName || m.title); document.body.appendChild(a); a.click(); a.remove(); SC.toast('ดาวน์โหลดไฟล์แล้ว เปิดด้วย PowerPoint ได้เลย'); }
+      setTimeout(() => URL.revokeObjectURL(u), 60000); return;
+    }
+    w && w.close();
+    SC.toast(asStudent ? 'อาจารย์ยังไม่ได้แนบลิงก์ของสื่อนี้' : 'ยังไม่มีไฟล์ของสื่อนี้ในเครื่องนี้ กด "แก้ไข" เพื่อแนบไฟล์ หรือวางลิงก์ Google Drive ที่แชร์แล้ว', 'err');
+  };
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-open-mat]'); if (!b) return; e.preventDefault();
+    const [cid, mid] = b.dataset.openMat.split('|'); const m = (SC.D().materials[cid] || []).find(x => x.id === mid); if (m) SC.openMaterial(cid, m, b.hasAttribute('data-student'));
+  });
 })();

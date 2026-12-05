@@ -498,6 +498,8 @@
   // คอลัมน์ข้อความยาว (ชื่อ หัวข้อ) ได้พื้นที่ที่เหลือ ชิดซ้าย
   // คอลัมน์สั้น (ตัวเลข วันที่ ป้ายสถานะ ประเภท ปุ่มจัดการ) กว้างพอดีเนื้อหาและจัดกึ่งกลาง
   const TIDY_SKIP = '.score-tbl,.multi-tbl,.no-tidy';
+  const CONTENT_HEAD = /ชื่อ|หัวข้อ|รายการ|หมายเหตุ|รายละเอียด|คำถาม|ข้อความ|กิจกรรม|คำอธิบาย|เนื้อหา/;
+  const SHORT_HEAD = /^(เช็กชื่อ|สถานะ|ประเภท|วันที่|สัปดาห์|ลำดับ|หมวด|กลุ่ม|กลุ่มงาน)$/;
   function tidyTable(t) {
     const head = t.tHead?.rows[0]; const body = t.tBodies[0]; if (!head || !body) return;
     // ป้ายชื่อคอลัมน์ในแต่ละช่อง ใช้ตอนแสดงเป็นการ์ดบนมือถือ
@@ -519,8 +521,9 @@
       else if (cells.every(c => c.querySelector('input[type=checkbox]') && !c.textContent.trim())) k = 'tiny';
       else if (cells.some(c => c.querySelector('input:not([type=checkbox]):not([type=radio]),select,textarea'))) k = 'field';
       else if (ctrls && cells.some(c => c.querySelector('button,.icon-btn,a.btn'))) k = 'act';
+      else if (SHORT_HEAD.test(th.textContent.trim()) && maxLen <= 24) k = 'short';
       else if (i === 0 && !/^\d+$/.test(txt[0] || '')) k = 'text';
-      else if (/ชื่อ|หัวข้อ|รายการ|หมายเหตุ|รายละเอียด|คำถาม|ข้อความ/.test(th.textContent) && !badgeOnly) k = 'text';
+      else if (CONTENT_HEAD.test(th.textContent) && !badgeOnly) k = 'text';
       else if (badgeOnly && i > 0) k = 'short';
       else if ((maxLen <= 22 || (compact && maxLen <= 34)) && th.textContent.trim().length <= 22) k = 'short';
       else k = 'text';
@@ -528,7 +531,9 @@
     });
     // ให้คอลัมน์ข้อความหลักเพียงคอลัมน์เดียวรับพื้นที่ที่เหลือ คอลัมน์ข้อความอื่นกว้างพอดีเนื้อหา
     const texts = info.map((x, i) => x.k === 'text' ? i : -1).filter(i => i >= 0);
-    if (texts.length > 1) { const main = texts.reduce((m, i) => info[i].avg > info[m].avg ? i : m, texts[0]); texts.forEach(i => { if (i !== main && info[i].avg <= 40) info[i].k = 'text2'; }); }
+    const content = texts.filter(i => CONTENT_HEAD.test(ths[i].textContent));
+    if (content.length) texts.forEach(i => { if (!content.includes(i) && info[i].avg <= 40) info[i].k = 'text2'; });
+    else if (texts.length > 1) { const main = texts.reduce((m, i) => info[i].avg > info[m].avg ? i : m, texts[0]); texts.forEach(i => { if (i !== main && info[i].avg <= 40) info[i].k = 'text2'; }); }
     ths.forEach((th, i) => { const k = info[i].k; [th, ...rows.map(r => r.cells[i])].forEach(c => { c.classList.remove('tc-short', 'tc-act', 'tc-tiny', 'tc-text', 'tc-text2', 'tc-field'); c.classList.add('tc-' + k); }); });
     t.classList.add('tidy');
   }
