@@ -8,6 +8,14 @@
   const CK = 'spu-sc-cloud', WSK = 'spu-sc-ws', OUT = 'spu-sc-outbox', SESS = 'spu-sc-session';
   const SC = window.SC; const { esc, ic, toast, D } = SC;
   const clone = (o) => JSON.parse(JSON.stringify(o));
+  const SITE = () => location.origin + location.pathname;
+  // กลับมาจากลิงก์ยืนยันอีเมล (index.html เก็บผลไว้ใน sessionStorage ก่อนเราเตอร์ทำงาน)
+  (function authReturn() {
+    const h = sessionStorage.getItem('spu-sc-authret'); if (!h) return; sessionStorage.removeItem('spu-sc-authret');
+    const q = new URLSearchParams(h.replace(/^#/, ''));
+    const msg = q.get('error') ? (/expired|otp/i.test(q.get('error_code') + ' ' + q.get('error_description')) ? 'ลิงก์ยืนยันหมดอายุหรือใช้ไปแล้ว ลองกด "เข้าสู่ระบบคลาวด์" ได้เลย ถ้ายังไม่ได้ ให้กดส่งอีเมลยืนยันใหม่' : 'ยืนยันอีเมลไม่สำเร็จ: ' + (q.get('error_description') || q.get('error'))) : 'ยืนยันอีเมลเรียบร้อยแล้ว กรอกอีเมลและรหัสผ่านแล้วกด "เข้าสู่ระบบคลาวด์" ได้เลย';
+    setTimeout(() => window.SC && window.SC.toast && window.SC.toast(msg, q.get('error') ? 'err' : undefined), 900);
+  })();
   const getC = () => { try { return JSON.parse(localStorage.getItem(CK)) || null; } catch (e) { return null; } };
   const setC = (c) => c ? localStorage.setItem(CK, JSON.stringify(c)) : localStorage.removeItem(CK);
 
@@ -306,6 +314,9 @@
   function bindCard() {
     const $ = (s) => document.querySelector(s); const err = (m) => { const e = $('#cErr'); if (e) e.textContent = m; };
     const redraw = () => { const old = $('#cloudCard'); if (old) { old.outerHTML = cardHTML(); bindCard(); } };
+    // ปุ่มส่งอีเมลยืนยันใหม่ (ลิงก์ในอีเมลจะพากลับมาที่เว็บนี้)
+    const resendBtn = (email) => { const e = $('#cErr'); if (!e || $('#cResend')) return; e.insertAdjacentHTML('afterend', '<button class="btn btn-ghost btn-sm mt-s" id="cResend">ส่งอีเมลยืนยันใหม่</button>');
+      $('#cResend').onclick = async () => { try { await req('/auth/v1/resend?redirect_to=' + encodeURIComponent(SITE()), { method: 'POST', body: { type: 'signup', email } }); toast('ส่งอีเมลยืนยันใหม่แล้ว กรุณาเปิดอีเมลล่าสุด'); } catch (x) { err('ส่งอีเมลไม่สำเร็จ: ' + x.message + ' (ถ้าเพิ่งส่งไป ให้รอประมาณ 1 นาทีแล้วลองใหม่)'); } }; };
     const creds = () => { const email = $('#ceml').value.trim(), pw = $('#cpw').value; if (!/^\S+@\S+\.\S+$/.test(email)) { err('กรุณากรอกอีเมลให้ถูกต้อง'); return null; } if (pw.length < 8) { err('รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร'); return null; } return { email, pw }; };
     const after = async (c) => {
       const w = await loadWorkspace(c);
@@ -317,11 +328,11 @@
     };
     if ($('#cIn')) $('#cIn').onclick = async () => { const k = creds(); if (!k) return; err('');
       try { const j = await req('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: k.email, password: k.pw } }); const c = sessionFrom(j, k.email); setC(c); await after(c); }
-      catch (e) { err(/Email not confirmed/i.test(e.message) ? 'ยังไม่ได้ยืนยันอีเมล กรุณากดลิงก์ยืนยันในอีเมลก่อน' : /Invalid login/i.test(e.message) ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' : 'เข้าสู่ระบบไม่สำเร็จ: ' + e.message); } };
+      catch (e) { if (/Email not confirmed/i.test(e.message)) { err('ยังไม่ได้ยืนยันอีเมล กรุณากดลิงก์ยืนยันในอีเมลก่อน'); resendBtn(k.email); return; } err( /Invalid login/i.test(e.message) ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' : 'เข้าสู่ระบบไม่สำเร็จ: ' + e.message); } };
     if ($('#cUp')) $('#cUp').onclick = async () => { const k = creds(); if (!k) return; err('');
-      try { const j = await req('/auth/v1/signup', { method: 'POST', body: { email: k.email, password: k.pw } });
+      try { const j = await req('/auth/v1/signup?redirect_to=' + encodeURIComponent(SITE()), { method: 'POST', body: { email: k.email, password: k.pw } });
         if (j && j.access_token) { const c = sessionFrom(j, k.email); setC(c); await after(c); }
-        else err('สมัครแล้ว กรุณาเปิดอีเมลแล้วกดลิงก์ยืนยัน จากนั้นกลับมากด "เข้าสู่ระบบคลาวด์"'); }
+        else { err('สมัครแล้ว กรุณาเปิดอีเมลแล้วกดลิงก์ยืนยัน จากนั้นกลับมากด "เข้าสู่ระบบคลาวด์"'); resendBtn(k.email); } }
       catch (e) { err('สมัครไม่สำเร็จ: ' + e.message); } };
     if ($('#cInit')) $('#cInit').onclick = async () => { const c = getC();
       try { const at = new Date().toISOString(); const rows = await req('/rest/v1/workspaces', { method: 'POST', token: await token(), prefer: 'return=representation', body: { data: window.DB, pub: makePub(window.DB), updated_at: at } });

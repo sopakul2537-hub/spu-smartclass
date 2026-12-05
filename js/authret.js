@@ -1,0 +1,1 @@
+/* กลับจากลิงก์ยืนยันอีเมลของคลาวด์: ซ่อนโทเคนจาก URL แล้วไปหน้าตั้งค่า */(function(){var h=location.hash;if(/(^#|&)(access_token|error)=/.test(h)){try{sessionStorage.setItem('spu-sc-authret',h)}catch(e){}history.replaceState(null,'',location.pathname+location.search+'#/settings')}})();
