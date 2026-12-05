@@ -94,7 +94,7 @@
           const plan = (SC.D().plan[c.id] = SC.D().plan[c.id] || []); let last = Math.max(0, ...plan.map(p => +p.week || 0));
           const wkDate = (w) => { if (!c.start) return SC.today(); const d = new Date(c.start + 'T00:00:00'); d.setDate(d.getDate() + 7 * (w - 1)); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
           rows.filter(r => r.on && r.target === 'plan').sort((a, b) => String(a.name).localeCompare(String(b.name), 'th', { numeric: true })).forEach(r => {
-            last++; wk++; const topic = String(r.name).replace(/\.[a-z0-9]{2,5}$/i, '').replace(/^(บทที่|บท|สัปดาห์ที่|สัปดาห์|week|chapter|ch|lesson|ครั้งที่)\s*[-_.:#]?\s*\d{1,2}(?!\d)/i, '').replace(/^[\s\-_.:–|]+/, '').trim();
+            last++; wk++; const topic = String(r.name).replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[_]+/g, ' ').trim();
             plan.push({ id: SC.uid('w'), week: last, date: wkDate(last), topic, activity: '', media: 'สไลด์: ' + r.name, status: 'วางแผน' });
           });
           if (wk && SC.syncPlanMaterials) SC.syncPlanMaterials(c);

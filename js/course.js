@@ -201,6 +201,8 @@
       syncPlanMaterials(c);
       const all = D().plan[c.id]; const pages = Math.ceil(all.length / per) || 1; page = Math.min(page, pages);
       all.forEach(p => { if (/^(สไลด์|slide|powerpoint|presentation)\s*\d*$/i.test((p.topic || '').trim())) p.topic = ''; });
+      // หัวข้อว่าง: ใช้ชื่อไฟล์สไลด์ของสัปดาห์นั้นไปก่อน
+      { let fx = false; all.forEach(p => { if ((p.topic || '').trim()) return; const f = String(p.media || '').replace(/^สไลด์\s*:\s*/, '').split(/\s*[,;\n]\s*/).find(Boolean); if (f && !/^https?:/i.test(f)) { p.topic = f.replace(/\.[a-z0-9]{2,5}$/i, '').replace(/_+/g, ' ').trim(); fx = true; } }); if (fx) save(); }
       [...sel].forEach(id => { if (!all.some(p => p.id === id)) sel.delete(id); });
       const rows = all.slice((page - 1) * per, page * per);
       const roundOf = (w) => D().rounds.filter(r => r.courseId === c.id && r.week === w);
