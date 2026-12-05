@@ -456,7 +456,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}
 
 /* Live Wall / exam clock / seg links */
 .seg a.btn{border-radius:8px}
-.lw-feed{padding:16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;max-height:560px;overflow:auto}
+.lw-feed{padding:16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;max-height:max(400px,calc(100vh - 300px));overflow:auto}
 .lw-msg{position:relative;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:12px;padding:12px 40px 12px 14px;box-shadow:0 1px 3px rgba(11,31,58,.06)}
 .lw-msg p{margin:6px 0 0;font-size:15px;line-height:1.5;word-break:break-word}
 .lw-msg .icon-btn{position:absolute;top:8px;right:8px;width:28px;height:28px}
@@ -1165,3 +1165,4 @@ input[readonly][data-pt]{background:var(--sky-50);color:var(--muted)}
 .xp-prev td,.xp-prev th{white-space:nowrap;padding:6px 10px}
 @media(max-width:620px){.xp-modes{grid-template-columns:1fr}}
 #xpCount{align-self:center;margin-right:auto}
+.pager[hidden]{display:none}
