@@ -1312,3 +1312,27 @@ table.tbl.multi-tbl th.mt-grade{color:var(--ink);font-weight:700}
 .gb-chip .gb-grade{background:var(--g);height:22px;min-width:30px}
 .gb-chip b{font-size:13.5px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
 @media (max-width:640px){.gb-sum>div{min-width:0;flex:1 1 40%;padding:8px 12px}.gb-sum .gb-dist{flex-basis:100%}}
+
+/* ---------- แท็บรายวิชาแบบกลุ่ม ---------- */
+.tabs.tab-groups{margin-bottom:0;-webkit-mask-image:none;mask-image:none;padding-right:0}
+.tabs.tab-groups a{gap:8px;padding:11px 16px}
+.tabs.tab-groups a .svg{display:inline-block!important}
+.tabs.tab-groups .tg-n{font-size:11px;font-weight:600;min-width:18px;height:18px;padding:0 5px;border-radius:999px;display:inline-grid;place-items:center;background:var(--line-soft);color:var(--muted)}
+.tabs.tab-groups a.active .tg-n{background:var(--pink-50);color:var(--pink-ink)}
+.tabs.tab-groups:not(:has(+.subtabs)){margin-bottom:24px}
+.subtabs{display:flex;gap:6px;padding:12px 0 0;margin-bottom:22px;overflow-x:auto;scrollbar-width:none}
+.subtabs::-webkit-scrollbar{display:none}
+.subtabs a{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);font-size:14px;white-space:nowrap}
+.subtabs a .svg{width:16px;height:16px;color:var(--muted)}
+.subtabs a:hover{border-color:var(--blue-400);text-decoration:none}
+.subtabs a.active{background:var(--blue-600);border-color:var(--blue-600);color:#fff;font-weight:500}
+.subtabs a.active .svg{color:#fff}
+[data-theme="dark"] .subtabs a.active{background:var(--blue-500,#3B82F6)}
+@media (max-width:640px){
+  .tabs.tab-groups{gap:0;overflow:visible}
+  .tabs.tab-groups a{flex:1 1 0;flex-direction:column;gap:3px;padding:8px 2px 9px;font-size:12px;text-align:center;min-width:0;position:relative;white-space:normal;line-height:1.25}
+  .tabs.tab-groups a .svg{width:20px;height:20px}
+  .tabs.tab-groups .tg-n{position:absolute;top:3px;right:calc(50% - 22px);font-size:10px;min-width:15px;height:15px;padding:0 4px}
+  .subtabs{padding-top:10px;margin-bottom:16px}
+  .subtabs a{padding:7px 12px;font-size:13.5px}
+}

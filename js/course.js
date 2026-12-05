@@ -4,6 +4,7 @@
     D, student, course, sname, courseStudents, courseAssign, groupOf, gradeOf, courseResult, me, route, go, render, pageHead, save } = window.SC;
 
   const TABS = [['overview', 'home', 'ภาพรวม'], ['students', 'users', 'นักศึกษา'], ['plan', 'calendar', 'แผนการสอน'], ['assignments', 'clipboard', 'งานและการประเมิน'], ['scores', 'star', 'คะแนน'], ['materials', 'folder', 'สื่อการสอน'], ['announcements', 'megaphone', 'ประกาศ'], ['attendance', 'checkCircle', 'เช็กชื่อ'], ['reports', 'chart', 'รายงาน'], ['settings', 'settings', 'ตั้งค่า']];
+  const TAB_GROUPS = [['g-home', 'home', 'ภาพรวม', ['overview', 'reports']], ['g-people', 'users', 'ผู้เรียน', ['students', 'attendance']], ['g-teach', 'calendar', 'การสอน', ['plan', 'materials', 'announcements']], ['g-assess', 'star', 'งานและคะแนน', ['assignments', 'exams', 'scores']], ['g-set', 'settings', 'ตั้งค่า', ['settings']]];
   const STATUS = { present: ['มาเรียน', 'b-ok'], late: ['มาสาย', 'b-warn'], leave: ['ลา', 'b-blue'], absent: ['ขาด', 'b-bad'] };
   const REASONS = ['ลาป่วย', 'ลากิจ', 'อุปกรณ์มีปัญหา', 'สแกนไม่ทันเวลา', 'เข้าร่วมกิจกรรมมหาวิทยาลัย', 'อื่น ๆ'];
 
@@ -13,7 +14,13 @@
     const others = D().courses.filter(x => canAccess(x.id));
     window.SC.setTitle(`${esc(c.code)} ${esc(c.name)}`, '/courses');
     window.SC.setActions(`<div class="course-ctx"><select class="input" id="ctxSwitch" aria-label="เปลี่ยนรายวิชา">${others.map(x => `<option value="${x.id}" ${x.id === c.id ? 'selected' : ''}>${esc(x.code)} กลุ่ม ${esc(x.section)}</option>`).join('')}</select><button class="btn btn-primary" id="quickCheckin">${ic('qr')}เช็กชื่อ</button></div>`);
-    return `    <nav class="tabs" aria-label="เมนูรายวิชา">${TABS.map(([k, i, t]) => `<a href="#/course/${c.id}/${k}" class="${tab === k ? 'active' : ''}">${ic(i)}${t}</a>`).join('')}</nav><div id="tabBody"></div>`;
+    const byKey = Object.fromEntries(TABS.map(t => [t[0], t])); const used = new Set(TAB_GROUPS.flatMap(g => g[3]));
+    const groups = [...TAB_GROUPS.map(g => [g[0], g[1], g[2], g[3].filter(k => byKey[k])]), ...TABS.filter(t => !used.has(t[0])).map(t => [t[0], t[1], t[2], [t[0]]])].filter(g => g[3].length);
+    const cur = groups.find(g => g[3].includes(tab)) || groups[0];
+    try { sessionStorage.setItem('spu-sc-tabg-' + cur[0], tab); } catch (e) { }
+    const last = (g) => { const k = sessionStorage.getItem('spu-sc-tabg-' + g[0]); return g[3].includes(k) ? k : g[3][0]; };
+    const sub = cur[3].length > 1 ? `<nav class="subtabs" aria-label="เมนูย่อย ${cur[2]}">${cur[3].map(k => `<a href="#/course/${c.id}/${k}" class="${tab === k ? 'active' : ''}" ${tab === k ? 'aria-current="page"' : ''}>${ic(byKey[k][1])}${byKey[k][2]}</a>`).join('')}</nav>` : '';
+    return `    <nav class="tabs tab-groups" aria-label="เมนูรายวิชา">${groups.map(g => `<a href="#/course/${c.id}/${last(g)}" class="${g === cur ? 'active' : ''}" ${g === cur ? 'aria-current="true"' : ''} title="${g[3].map(k => byKey[k][2]).join(' · ')}">${ic(g[1])}<span>${g[2]}</span>${g[3].length > 1 ? `<small class="tg-n">${g[3].length}</small>` : ''}</a>`).join('')}</nav>${sub}<div id="tabBody"></div>`;
   }
 
   function coursePage(v, { id, tab = 'overview' }, q) {
