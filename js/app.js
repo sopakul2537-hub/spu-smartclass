@@ -2,6 +2,8 @@
 (function () {
   /* ---------- Icons (line) ---------- */
   const P = {
+    screen: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+    printer: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
     home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/>',
     book: '<path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 21.5A2.5 2.5 0 0 1 6.5 19H20"/>',
     calendar: '<rect x="3" y="4.5" width="18" height="17" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>',
@@ -94,30 +96,78 @@
     });
   }
 
-  function qrSVG(text, size = 220) {
-    try { const q = qrcode(0, 'M'); q.addData(unescape(encodeURIComponent(text))); q.make(); const n = q.getModuleCount(); const cell = size / (n + 8);
-      let r = ''; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) r += `<rect x="${(x + 4) * cell}" y="${(y + 4) * cell}" width="${cell + .3}" height="${cell + .3}"/>`;
-      return `<svg viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" fill="#fff"/><g fill="#0B1F3A">${r}</g></svg>`;
+  // QR แบบมีแบรนด์: จุดมุมโค้ง ตาสามมุมสีน้ำเงิน และโลโก้ SPU ตรงกลาง (ใช้ระดับแก้ผิด Q จึงยังสแกนได้แม้มีโลโก้)
+  function qrSVG(text, size = 220, { logo = true } = {}) {
+    try { const q = qrcode(0, logo ? 'Q' : 'M'); q.addData(unescape(encodeURIComponent(text))); q.make(); const n = q.getModuleCount(); const m = 4, c = size / (n + m * 2), o = (k) => (k + m) * c;
+      const inFinder = (x, y) => (x < 7 && y < 7) || (x >= n - 7 && y < 7) || (x < 7 && y >= n - 7);
+      const L = logo ? Math.round(n * 0.22) | 1 : 0, l0 = (n - L) / 2; const inLogo = (x, y) => logo && x >= l0 - 1 && x < l0 + L + 1 && y >= l0 - 1 && y < l0 + L + 1;
+      let dots = ''; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x) && !inFinder(x, y) && !inLogo(x, y)) dots += `<rect x="${(o(x) + c * .03).toFixed(2)}" y="${(o(y) + c * .03).toFixed(2)}" width="${(c * .94).toFixed(2)}" height="${(c * .94).toFixed(2)}" rx="${(c * .28).toFixed(2)}"/>`;
+      const eye = (x, y) => `<rect x="${(o(x) + c / 2).toFixed(2)}" y="${(o(y) + c / 2).toFixed(2)}" width="${(c * 6).toFixed(2)}" height="${(c * 6).toFixed(2)}" rx="${(c * 1.8).toFixed(2)}" fill="none" stroke="#0B1F3A" stroke-width="${c.toFixed(2)}"/><rect x="${o(x + 2).toFixed(2)}" y="${o(y + 2).toFixed(2)}" width="${(c * 3).toFixed(2)}" height="${(c * 3).toFixed(2)}" rx="${(c * .9).toFixed(2)}" fill="url(#qg)"/>`;
+      const lg = logo ? (() => { const s0 = o(l0 - .5), w = c * (L + 1); return `<rect x="${s0.toFixed(2)}" y="${s0.toFixed(2)}" width="${w.toFixed(2)}" height="${w.toFixed(2)}" rx="${(w * .24).toFixed(2)}" fill="#fff"/><rect x="${(s0 + w * .1).toFixed(2)}" y="${(s0 + w * .1).toFixed(2)}" width="${(w * .8).toFixed(2)}" height="${(w * .8).toFixed(2)}" rx="${(w * .2).toFixed(2)}" fill="url(#qg)"/><text x="${(s0 + w / 2).toFixed(2)}" y="${(s0 + w / 2).toFixed(2)}" fill="#fff" font-family="IBM Plex Sans Thai,Arial,sans-serif" font-weight="700" font-size="${(w * .3).toFixed(2)}" text-anchor="middle" dominant-baseline="central">SPU</text>`; })() : '';
+      return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="QR code"><defs><linearGradient id="qg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2563C9"/><stop offset="1" stop-color="#0B1F3A"/></linearGradient></defs><rect width="100%" height="100%" fill="#fff"/><g fill="#0B1F3A">${dots}</g>${eye(0, 0)}${eye(n - 7, 0)}${eye(0, n - 7)}${lg}</svg>`;
     } catch (e) { return '<div class="small muted-text">สร้าง QR ไม่สำเร็จ</div>'; }
   }
   function baseURL() { return location.href.split('#')[0]; }
+  const shortURL = (u) => u.replace(/^https?:\/\//, '').replace(/\?.*$/, (q) => q.length > 18 ? q.slice(0, 16) + '…' : q);
+  // บอกว่า QR นี้เป็นของอะไร รายวิชาไหน เพื่อให้อาจารย์ตรวจก่อนแจกได้
+  function qrInfo(hash, title) {
+    const d = window.DB || {}; const [, kind, a, b] = (hash.split('?')[0].match(/^#\/([a-z]+)\/([^/]+)(?:\/([^/]+))?/) || []);
+    const crs = (cid) => { const c = (d.courses || []).find(x => x.id === cid); return c ? `${c.code} ${c.name} · กลุ่ม ${c.section}` : ''; };
+    const LT = { wordcloud: 'Word Cloud', poll: 'Live Poll', board: 'Brainstorm Board', livewall: 'แชตสด' };
+    if (kind === 'x') { const e = (d.exams || []).find(x => x.id === a); return { kind: 'ข้อสอบออนไลน์', course: e ? crs(e.courseId) : '', name: e ? e.title : title }; }
+    if (kind === 's') { const x = b && (d.assignments || []).find(y => y.id === b); return { kind: b ? 'ส่งงาน' : 'ส่งงาน (ทุกหัวข้อ)', course: crs(a), name: x ? x.title : title }; }
+    if (kind === 'checkin') { const r = (d.rounds || []).find(x => x.id === a); return { kind: 'เช็กชื่อเข้าเรียน', course: r ? crs(r.courseId) : '', name: r ? r.name : title }; }
+    if (kind === 'act') { const x = (d.activities || []).find(y => y.id === a); return { kind: 'ลงทะเบียนกิจกรรม', course: x && (x.courseCode || x.courseName) ? `${x.courseCode || ''} ${x.courseName || ''}`.trim() : '', name: x ? x.name : title }; }
+    if (kind === 'f') { const f = (d.forms || []).find(x => x.id === a); return { kind: f && f.quiz ? 'แบบทดสอบ' : 'แบบสำรวจ', course: f && f.courseId ? crs(f.courseId) : '', name: f ? f.title : title }; }
+    if (kind === 'l') { const t = (d.liveTopics || []).find(x => x.id === a); return { kind: t ? 'กิจกรรมสด · ' + LT[t.type] : 'กิจกรรมสด', course: t && t.courseId ? crs(t.courseId) : '', name: t ? t.title : title }; }
+    return { kind: '', course: '', name: title };
+  }
   function qrModal(title, ctx, hash) {
+    const info = qrInfo(hash, title); title = info.name || title;
+    // ตัดส่วนที่ซ้ำกับชื่อประเภท/รหัสวิชาออกจากบรรทัดรายละเอียด
+    const code = info.course.split(' ')[0]; ctx = String(ctx || '').split(' · ').filter(p => p && p !== info.kind && !(code && p.startsWith(code)) && !Object.values({ a: 'แบบทดสอบ', b: 'แบบสำรวจ', c: 'กิจกรรมสดในชั้นเรียน', d: 'ทุกรายวิชา' }).includes(p) && !/^(Word Cloud|Live Poll|Brainstorm Board|แชตสด)/.test(p)).join(' · ');
     const url = baseURL() + (window.SC.wsHash ? window.SC.wsHash(hash) : hash);
-    modal({ title: 'QR Code', body: `<div class="qr-card"><div class="small muted-text">${esc(ctx)}</div><h3>${esc(title)}</h3><div class="qr mt-s">${qrSVG(url)}</div><div class="ctx">ให้นักศึกษาสแกนเพื่อเข้าหน้านี้</div><div class="link-box"><input class="input input-sm" readonly value="${esc(url)}"><button class="btn btn-soft btn-sm" data-copy>${ic('copy')}คัดลอก</button></div></div>`,
-      foot: `<a class="btn btn-ghost" href="${esc(hash)}" target="_blank">${ic('eye')}เปิดหน้าตัวอย่าง</a><button class="btn btn-ghost" data-png>${ic('download')}ดาวน์โหลดการ์ด PNG</button><button class="btn btn-primary" data-close>เสร็จสิ้น</button>`,
+    modal({ title: 'QR Code', wide: false, body: `<div class="qr-card" id="qrCard"><div class="qr-top"><div class="qr-brand"><span class="qr-mark">SPU</span><span>SmartClass</span></div>${info.kind ? `<div class="qr-kind">${esc(info.kind)}</div>` : ''}<h3>${esc(title)}</h3>${info.course ? `<div class="qr-course">${ic('book')}${esc(info.course)}</div>` : ''}${ctx ? `<div class="qr-ctx">${esc(ctx)}</div>` : ''}</div><div class="qr-frame"><div class="qr">${qrSVG(url, 260)}</div></div><ol class="qr-steps"><li><b>1</b>เปิดกล้องโทรศัพท์</li><li><b>2</b>สแกน QR</li><li><b>3</b>ทำตามหน้าจอ</li></ol><div class="link-box"><input class="input input-sm" readonly value="${esc(url)}" aria-label="ลิงก์"><button class="btn btn-soft btn-sm" data-copy>${ic('copy')}คัดลอก</button></div></div>`,
+      foot: `<a class="btn btn-ghost" href="${esc(hash)}" target="_blank">${ic('eye')}ตัวอย่าง</a><button class="btn btn-ghost" data-full>${ic('screen')}ขึ้นจอ</button><button class="btn btn-ghost" data-print>${ic('printer')}พิมพ์</button><button class="btn btn-primary" data-png>${ic('download')}ดาวน์โหลด PNG</button>`,
       onMount: (el) => { el.querySelector('[data-copy]').onclick = () => { navigator.clipboard?.writeText(url); toast('คัดลอกลิงก์แล้ว'); };
-        el.querySelector('[data-png]').onclick = () => qrPNG(title, ctx, url); } });
+        el.querySelector('[data-png]').onclick = () => qrPNG(title, ctx, url, info);
+        el.querySelector('[data-print]').onclick = () => { document.body.classList.add('qr-printing'); const done = () => { document.body.classList.remove('qr-printing'); window.removeEventListener('afterprint', done); }; window.addEventListener('afterprint', done); window.print(); setTimeout(done, 1500); };
+        el.querySelector('[data-full]').onclick = () => qrStage(title, ctx, url, info); } });
+  }
+  // โหมดขึ้นจอโปรเจกเตอร์: QR ใหญ่เต็มจอ กดที่ไหนก็ได้หรือ Esc เพื่อปิด
+  function qrStage(title, ctx, url, info = {}) {
+    const d = document.createElement('div'); d.className = 'qr-stage'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'QR เต็มจอ');
+    d.innerHTML = `<div class="qr-stage-in"><div class="qr-brand"><span class="qr-mark">SPU</span><span>SmartClass</span>${info.kind ? `<span class="qr-kind">${esc(info.kind)}</span>` : ''}</div><h1>${esc(title)}</h1>${info.course || ctx ? `<div class="qr-stage-ctx">${esc([info.course, ctx].filter(Boolean).join(' · '))}</div>` : ''}<div class="qr-stage-qr">${qrSVG(url, 600)}</div><p>สแกนด้วยกล้องโทรศัพท์ · <span class="mono">${esc(shortURL(url))}</span></p><button class="btn btn-ghost" data-x>ปิด (Esc)</button></div>`;
+    const close = () => { d.remove(); document.removeEventListener('keydown', key, true); if (document.fullscreenElement) document.exitFullscreen?.(); };
+    const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    d.addEventListener('click', close); document.addEventListener('keydown', key, true); document.body.appendChild(d); d.requestFullscreen?.().catch(() => {});
   }
   // การ์ด QR ขนาดพิมพ์ 1080×1350 สำหรับแชร์หรือพิมพ์ติดห้อง
-  function qrPNG(title, ctx, url) {
+  function qrPNG(title, ctx, url, info = {}) {
     const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'); const F = '"IBM Plex Sans Thai","Noto Sans Thai",Tahoma,sans-serif';
-    const grd = g.createLinearGradient(0, 0, W, 260); grd.addColorStop(0, '#0B1F3A'); grd.addColorStop(1, '#1E4FA8'); g.fillStyle = '#F4F7FB'; g.fillRect(0, 0, W, H); g.fillStyle = grd; g.fillRect(0, 0, W, 260);
-    g.fillStyle = '#C9A961'; g.fillRect(0, 260, W, 6); g.fillStyle = '#fff'; g.font = `600 44px ${F}`; g.fillText('SPU SmartClass', 70, 120); g.font = `400 30px ${F}`; g.fillStyle = '#C7D7F0'; g.fillText(ctx.slice(0, 48), 70, 180);
-    g.fillStyle = '#fff'; g.beginPath(); g.roundRect(140, 330, 800, 800, 36); g.fill(); g.strokeStyle = '#DCE5F0'; g.lineWidth = 3; g.stroke();
-    const wrap = (t, y, max) => { let line = ''; for (const ch of t) { if (g.measureText(line + ch).width > max) { g.fillText(line, W / 2, y); y += 56; line = ch; } else line += ch; } g.fillText(line, W / 2, y); };
-    const img = new Image(); img.onload = () => { g.drawImage(img, 170, 360, 740, 740); g.textAlign = 'center'; g.fillStyle = '#0B1F3A'; g.font = `600 44px ${F}`; wrap(title.slice(0, 60), 1205, 900); g.fillStyle = '#5B6B82'; g.font = `400 26px ${F}`; g.fillText('สแกนด้วยกล้องโทรศัพท์เพื่อเข้าหน้านี้', W / 2, 1310);
+    const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#0B1F3A'); bg.addColorStop(.55, '#173A78'); bg.addColorStop(1, '#2563C9'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    g.globalAlpha = .07; g.fillStyle = '#fff'; [[960, 120, 260], [80, 1250, 300], [1010, 1180, 140]].forEach(([x, y, r]) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }); g.globalAlpha = 1;
+    // แบรนด์
+    g.fillStyle = '#fff'; g.beginPath(); g.roundRect(70, 66, 84, 84, 20); g.fill(); g.fillStyle = '#1E4FA8'; g.font = `700 30px ${F}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('SPU', 112, 109);
+    g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = `600 40px ${F}`; g.fillText('SmartClass', 176, 96); g.fillStyle = '#C9A961'; g.font = `500 24px ${F}`; g.fillText('SRIPATUM UNIVERSITY', 178, 134);
+    // ชื่อ
+    const wrap = (t, x, y, max, lh, lines = 2) => { const out = []; let line = ''; for (const ch of t) { if (g.measureText(line + ch).width > max) { out.push(line); line = ch; } else line += ch; } out.push(line); out.slice(0, lines).forEach((l, i) => g.fillText(i === lines - 1 && out.length > lines ? l.slice(0, -1) + '…' : l, x, y + i * lh)); return Math.min(out.length, lines); };
+    g.textBaseline = 'alphabetic'; let y = 226;
+    if (info.kind) { g.font = `600 26px ${F}`; const kw = g.measureText(info.kind).width + 36; g.fillStyle = '#C9A961'; g.beginPath(); g.roundRect(70, y - 34, kw, 46, 23); g.fill(); g.fillStyle = '#0B1F3A'; g.fillText(info.kind, 88, y - 2); y += 70; }
+    g.fillStyle = '#fff'; g.font = `600 52px ${F}`; const nl = wrap(title, 70, y, 940, 64); y += nl * 64 - 14;
+    if (info.course) { g.fillStyle = '#E3ECFA'; g.font = `500 30px ${F}`; wrap('รายวิชา ' + info.course, 70, y + 10, 940, 40, 1); y += 46; }
+    if (ctx) { g.fillStyle = '#C7D7F0'; g.font = `400 26px ${F}`; wrap(ctx, 70, y + 8, 940, 36, 1); y += 40; }
+    // กรอบ QR
+    const top = y + 24, size = Math.max(420, Math.min(680, 1196 - top - 94)), x0 = (W - size - 80) / 2;
+    g.save(); g.shadowColor = 'rgba(0,0,0,.28)'; g.shadowBlur = 40; g.shadowOffsetY = 16; g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x0, top, size + 80, size + 80, 44); g.fill(); g.restore();
+    g.strokeStyle = '#C9A961'; g.lineWidth = 6; const k = 64, a0 = x0 - 14, b0 = top - 14, s2 = size + 108; g.beginPath(); [[a0, b0 + k, a0, b0, a0 + k, b0], [a0 + s2 - k, b0, a0 + s2, b0, a0 + s2, b0 + k], [a0 + s2, b0 + s2 - k, a0 + s2, b0 + s2, a0 + s2 - k, b0 + s2], [a0 + k, b0 + s2, a0, b0 + s2, a0, b0 + s2 - k]].forEach(([p, q, r, t, u, v]) => { g.moveTo(p, q); g.lineTo(r, t); g.lineTo(u, v); }); g.stroke();
+    // ขั้นตอน
+    const steps = ['เปิดกล้องโทรศัพท์', 'สแกน QR', 'ทำตามหน้าจอ'], sy = 1250; g.font = `500 26px ${F}`; g.textBaseline = 'middle';
+    steps.forEach((t, i) => { const cx = 70 + i * 330; g.fillStyle = '#C9A961'; g.beginPath(); g.arc(cx + 20, sy, 20, 0, 7); g.fill(); g.fillStyle = '#0B1F3A'; g.textAlign = 'center'; g.fillText(String(i + 1), cx + 20, sy + 1); g.textAlign = 'left'; g.fillStyle = '#fff'; g.fillText(t, cx + 52, sy); });
+    g.fillStyle = 'rgba(255,255,255,.6)'; g.font = `400 20px ${F}`; g.fillText(shortURL(url).slice(0, 80), 70, 1306);
+    const img = new Image(); img.onload = () => { g.drawImage(img, x0 + 40, top + 40, size, size);
       cv.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'qr-' + title.replace(/[\\/:*?"<>|\s]+/g, '-').slice(0, 40) + '.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); toast('ดาวน์โหลดการ์ด QR แล้ว'); }, 'image/png'); };
-    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(qrSVG(url, 740));
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(qrSVG(url, size));
   }
 
   function download(name, content, mime = 'text/csv;charset=utf-8') { name = String(name).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-');

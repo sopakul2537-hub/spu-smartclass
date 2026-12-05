@@ -1042,3 +1042,37 @@ input[readonly][data-pt]{background:var(--sky-50);color:var(--muted)}
 .lt-panel .card-head{flex-wrap:wrap;gap:10px}
 .lt-bar{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-bottom:16px;gap:10px;flex-wrap:wrap}
 @media (max-width:640px){.lt-bar #tsel{max-width:100%;flex:1 1 100%}.lt-panel .card-head select{margin-left:0!important;flex:1}}
+
+/* QR card redesign */
+.qr-card{text-align:center;padding:0;border:0;border-radius:20px;overflow:hidden;background:var(--surface);box-shadow:0 1px 0 var(--line) inset}
+.qr-card .qr-top{background:linear-gradient(135deg,#0B1F3A 0%,#173A78 60%,#2563C9 100%);color:#fff;padding:20px 22px 64px;position:relative}
+.qr-card .qr-top::after{content:"";position:absolute;right:-40px;top:-40px;width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.07)}
+.qr-brand{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:14px;letter-spacing:.02em}
+.qr-mark{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:9px;background:#fff;color:#1E4FA8;font-weight:700;font-size:11.5px}
+.qr-card .qr-ctx{margin-top:12px;font-size:13px;color:#C7D7F0}
+.qr-card h3{margin-top:4px;color:#fff;font-size:20px;line-height:1.35}
+.qr-frame{margin:-48px auto 0;width:max-content;max-width:calc(100% - 32px);padding:14px;background:#fff;border-radius:22px;box-shadow:0 16px 40px rgba(11,31,58,.22);position:relative}
+.qr-frame::before{content:"";position:absolute;inset:-9px;border-radius:28px;pointer-events:none;background:linear-gradient(#C9A961,#C9A961) left top/26px 3px no-repeat,linear-gradient(#C9A961,#C9A961) left top/3px 26px no-repeat,linear-gradient(#C9A961,#C9A961) right top/26px 3px no-repeat,linear-gradient(#C9A961,#C9A961) right top/3px 26px no-repeat,linear-gradient(#C9A961,#C9A961) left bottom/26px 3px no-repeat,linear-gradient(#C9A961,#C9A961) left bottom/3px 26px no-repeat,linear-gradient(#C9A961,#C9A961) right bottom/26px 3px no-repeat,linear-gradient(#C9A961,#C9A961) right bottom/3px 26px no-repeat}
+.qr-card .qr{display:block;padding:0;border:0;background:#fff;border-radius:12px}
+.qr-card .qr svg{display:block;width:min(260px,64vw);height:auto;border-radius:10px}
+.qr-steps{list-style:none;display:flex;justify-content:center;gap:8px 16px;flex-wrap:wrap;margin:18px 16px 0;padding:0;font-size:13px;color:var(--muted)}
+.qr-steps li{display:inline-flex;align-items:center;gap:6px}
+.qr-steps b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--gold);color:#0B1F3A;font-size:11.5px}
+.qr-card .link-box{margin:14px 18px 18px}
+[data-theme="dark"] .qr-frame{box-shadow:0 16px 40px rgba(0,0,0,.5)}
+/* projector mode */
+.qr-stage{position:fixed;inset:0;z-index:200;background:radial-gradient(circle at 30% 20%,#1E4FA8,#0B1F3A 70%);display:grid;place-items:center;color:#fff;cursor:zoom-out;padding:3vh 3vw}
+.qr-stage-in{text-align:center;display:flex;flex-direction:column;align-items:center;gap:2vh;max-height:100%}
+.qr-stage h1{color:#fff;font-size:clamp(24px,4.2vh,48px);line-height:1.25;max-width:80vw}
+.qr-stage-qr{background:#fff;padding:2vh;border-radius:28px;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.qr-stage-qr svg{display:block;width:min(62vh,80vw);height:auto}
+.qr-stage p{color:#C7D7F0;font-size:clamp(14px,2.2vh,22px)}
+.qr-stage .btn{color:#fff;border-color:rgba(255,255,255,.4);background:transparent}
+/* print only the QR card */
+@media print{body.qr-printing *{visibility:hidden}body.qr-printing #qrCard,body.qr-printing #qrCard *{visibility:visible}body.qr-printing #qrCard{position:fixed;left:50%;top:8mm;transform:translateX(-50%);width:150mm;box-shadow:none;border:1px solid #ccc;-webkit-print-color-adjust:exact;print-color-adjust:exact}body.qr-printing #qrCard .link-box{display:none}body.qr-printing #qrCard .qr svg{width:110mm}}
+.qr-kind{display:table;margin:14px auto 0;padding:3px 12px;border-radius:99px;background:var(--gold);color:#0B1F3A;font-size:12.5px;font-weight:600}
+.qr-card .qr-course{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:13.5px;color:#E3ECFA;font-weight:500}
+.qr-card .qr-course .svg{width:15px;height:15px}
+.qr-card .qr-ctx{margin-top:4px}
+.qr-stage .qr-kind{display:inline-block;margin:0 0 0 10px;font-size:clamp(12px,1.8vh,18px)}
+.qr-stage-ctx{color:#C7D7F0;font-size:clamp(14px,2.4vh,24px)}
