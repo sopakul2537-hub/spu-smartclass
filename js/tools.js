@@ -144,23 +144,84 @@
       name: who, q: (id) => qs.find(q => q.id === id), total, push: (t) => { f.responses = f.responses || []; f.responses.push({ at: t.at, start: t.start, sid: t.sid, name: who(t.sid), answers: t.answers, flags: t.flags }); }, note: '' });
   }
 
+
+  /* ---------- แบบทดสอบทั่วไป: สร้างข้อสอบ › คลังข้อสอบ › ผลการสอบ (เหมือนข้อสอบในรายวิชา) ---------- */
+  const quizzes = () => D().forms.filter(f => f.quiz);
+  const qLaunched = (f) => !!f.open || (f.responses || []).length > 0;
+  const qStatus = (f) => f.open ? ['เปิดรับคำตอบ', 'b-ok'] : f.status === 'draft' ? ['ฉบับร่าง', 'b-grey'] : qLaunched(f) ? ['ปิดแล้ว', 'b-grey'] : ['พร้อมเปิดสอบ', 'b-blue'];
+  const qTime = (f) => (f.timing || 'none') === 'none' ? 'ไม่จำกัดเวลา' : f.timing === 'perq' ? `ข้อละ ${f.secPerQ || 60} วินาที` : (f.minutes || 30) + ' นาที';
+  const qCount = (f) => f.questions.filter(q => q.type !== 'section').length;
+  const newQuiz = () => ({ id: uid('f'), title: '', quiz: true, open: false, status: 'draft', timing: 'none', minutes: 30, reveal: 'score', eqPoints: true, questions: [], responses: [] });
+  const GB = { id: '_quiz', code: 'แบบทดสอบทั่วไป', name: 'แบบทดสอบทั่วไป', section: '' };
+  route('/quizzes', (v, p, q) => {
+    q = q || {}; const sub = q.sub || 'create'; const all = quizzes(); const nBank = all.filter(f => !qLaunched(f)).length, nRun = all.filter(qLaunched).length;
+    const editing = sub === 'create' && q.e && all.find(f => f.id === q.e);
+    const tab = (k, n, t, on) => `<a class="btn btn-sm ${on ? 'btn-primary' : 'btn-ghost'}" href="#/quizzes?sub=${k}" style="border:0"><span class="ex-step">${n}</span>${t}</a>`;
+    v.innerHTML = pageHead({ title: 'แบบทดสอบทั่วไป', sub: 'แบบทดสอบที่ไม่ผูกกับรายวิชา ผู้ทำกรอกชื่อหรือรหัสนักศึกษาแล้วเข้าทำจากลิงก์หรือ QR' }) +
+      `<div class="flex mb ex-flow"><div class="seg">${tab('create', 1, editing ? 'แก้ไขข้อสอบ' : 'สร้างข้อสอบ', sub === 'create')}<span class="ex-arrow" aria-hidden="true">›</span>${tab('sets', 2, `คลังข้อสอบ (${nBank})`, sub === 'sets' || sub === 'bank')}<span class="ex-arrow" aria-hidden="true">›</span>${tab('rooms', 3, `ผลการสอบ (${nRun})`, sub === 'rooms')}</div></div><div id="exBody"></div>`;
+    const body = $('#exBody', v);
+    if (sub === 'sets' || sub === 'bank') {
+      body.innerHTML = `<div class="seg ex-inner mb"><a class="btn btn-sm ${sub === 'sets' ? 'btn-primary' : 'btn-ghost'}" href="#/quizzes?sub=sets" style="border:0">ชุดข้อสอบที่บันทึกไว้ (${nBank})</a><a class="btn btn-sm ${sub === 'bank' ? 'btn-primary' : 'btn-ghost'}" href="#/quizzes?sub=bank" style="border:0">คลังคำถามรายข้อ (${((D().qbank || {})._quiz || []).length})</a></div><div id="exIn"></div>`;
+      const inner = $('#exIn', body); if (sub === 'bank') window.SC.bankView(inner, GB); else quizSets(inner);
+    } else if (sub === 'rooms') quizRooms(body, q.e);
+    else window.SC.examForm(null, null, (f) => { location.hash = qLaunched(f) ? `/quizzes?sub=rooms&e=${f.id}` : '/quizzes?sub=sets'; }, body, editing || newQuiz());
+  }, { nav: '/quizzes', crumbs: () => '<b>แบบทดสอบทั่วไป</b>' });
+
+  function openQuiz(f, after) {
+    if (!qCount(f)) { toast('ชุดข้อสอบยังไม่มีคำถาม', 'err'); return; }
+    f.open = true; f.status = 'open'; save(); after && after(); setTimeout(() => qrModal(f.title, `แบบทดสอบ · ${qCount(f)} ข้อ · ${qTime(f)}`, '#/f/' + f.id), 80);
+  }
+  function quizSets(body) {
+    const draw = () => {
+      const xs = quizzes().filter(f => !qLaunched(f));
+      body.innerHTML = `<div class="flex mb" style="justify-content:space-between;flex-wrap:wrap;gap:10px"><p class="muted-text small">ข้อสอบที่บันทึกแล้วรอเปิดสอบ เมื่อกดเปิดห้องสอบ ข้อสอบจะย้ายไปอยู่ในแถบผลการสอบ</p><a class="btn btn-primary" href="#/quizzes?sub=create">${ic('plus')}สร้างข้อสอบ</a></div>
+      <div class="grid g3">${xs.map(f => { const st = qStatus(f); const tot = quizScore(f, {}).max; return `<article class="card"><div class="card-pad"><div class="flex mb"><span class="badge ${st[1]}">${st[0]}</span>${f.shuffle ? '<span class="badge b-grey">สลับข้อ</span>' : ''}</div><h3>${esc(f.title || 'ไม่มีชื่อ')}</h3><p class="small muted-text mt-s">${qCount(f)} ข้อ · ${tot} คะแนน · ${qTime(f)}</p><p class="small mt-s"><b>${f.responses.length}</b> คนส่งแล้ว</p></div><div class="toolbar" style="border-top:1px solid var(--line-soft);border-bottom:0"><button class="btn btn-primary btn-sm" data-open="${f.id}">${ic('qr')}เปิดห้องสอบ</button><span class="grow"></span><button class="icon-btn" data-cp="${f.id}" title="ทำสำเนา">${ic('copy')}</button><button class="icon-btn" data-edit="${f.id}" title="แก้ไข">${ic('edit')}</button><button class="icon-btn" data-del="${f.id}" title="ลบ">${ic('trash')}</button></div></article>`; }).join('') || `<div class="card empty" style="grid-column:1/-1">${ic('award')}<p>ยังไม่มีข้อสอบที่รอเปิดสอบ</p><a class="btn btn-primary btn-sm mt-s" href="#/quizzes?sub=create">${ic('plus')}สร้างข้อสอบ</a></div>`}</div>`;
+      const get = (id) => D().forms.find(f => f.id === id);
+      $$('[data-edit]', body).forEach(x => x.onclick = () => { location.hash = `/quizzes?sub=create&e=${x.dataset.edit}`; });
+      $$('[data-cp]', body).forEach(x => x.onclick = () => { const c = JSON.parse(JSON.stringify(get(x.dataset.cp))); Object.assign(c, { id: uid('f'), title: c.title + ' (สำเนา)', responses: [], open: false, status: 'draft' }); D().forms.unshift(c); save(); draw(); toast('ทำสำเนาแล้ว'); });
+      $$('[data-del]', body).forEach(x => x.onclick = async () => { const f = get(x.dataset.del); if (await confirmBox('ลบชุดข้อสอบ', `ลบ “${esc(f.title)}” และผลสอบ ${f.responses.length} รายการ`, 'ลบ')) { D().forms = D().forms.filter(o => o !== f); save(); draw(); } });
+      $$('[data-open]', body).forEach(x => x.onclick = () => { const f = get(x.dataset.open); openQuiz(f, () => { location.hash = `/quizzes?sub=rooms&e=${f.id}`; }); });
+    };
+    draw();
+  }
+  function quizRooms(body, eid) {
+    const xs = quizzes().filter(qLaunched);
+    if (!xs.length) { body.innerHTML = `<div class="card empty">${ic('award')}<p>ยังไม่มีข้อสอบที่เปิดสอบ</p><p class="small muted-text">เปิดห้องสอบได้จากแถบคลังข้อสอบ แล้วผลสอบจะแสดงที่นี่</p><a class="btn btn-primary btn-sm mt-s" href="#/quizzes?sub=sets">ไปที่คลังข้อสอบ</a></div>`; return; }
+    let f = xs.find(x => x.id === eid) || xs.find(x => x.responses.length) || xs[0];
+    const draw = () => {
+      const st = qStatus(f); const R = f.responses; const sc = R.map(r => quizScore(f, r.answers)); const tot = quizScore(f, {}).max;
+      const avg = R.length ? sc.reduce((s, x) => s + x.s, 0) / R.length : 0; const flagged = R.filter(r => (r.flags || []).length).length;
+      body.innerHTML = `<section class="card mb"><div class="toolbar"><select class="input" id="exSel" style="max-width:360px">${xs.map(x => `<option value="${x.id}" ${x === f ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select><span class="badge ${st[1]}">${st[0]}</span>${f.open ? `<button class="btn btn-soft btn-sm" id="rClose">ปิดห้องสอบ</button><button class="icon-btn" id="rQr" title="QR เข้าห้องสอบ">${ic('qr')}</button>` : `<button class="btn btn-ghost btn-sm" id="rOpen">${ic('qr')}เปิดห้องสอบอีกครั้ง</button>`}<span class="grow"></span><button class="btn btn-ghost btn-sm" id="rEdit">${ic('edit')}ตั้งค่าข้อสอบ</button><button class="btn btn-ghost btn-sm" id="exp">${ic('download')}ส่งออก Excel</button></div>
+      <div class="toolbar small muted-text" style="gap:18px;border-bottom:0"><span>ส่งแล้ว <b style="color:var(--ink)">${R.length}</b> คน</span><span>คะแนนเฉลี่ย <b style="color:var(--ink)">${avg.toFixed(2)}/${tot}</b></span><span>คะแนนสูงสุด <b style="color:var(--ink)">${R.length ? Math.max(...sc.map(x => x.s)) : 0}/${tot}</b></span><span>มีเหตุผิดปกติ <b style="color:${flagged ? 'var(--warn)' : 'var(--navy-800)'}">${flagged}</b></span><span>${qCount(f)} ข้อ · ${qTime(f)}</span></div></section>
+      <section class="card"><div class="table-wrap"><table class="tbl"><thead><tr><th>ผู้ทำแบบทดสอบ</th><th>เหตุผิดปกติ</th><th>ส่งเมื่อ</th><th class="num">คะแนน</th><th class="num">จัดการ</th></tr></thead><tbody>${R.map((r, i) => `<tr><td>${esc(r.name || r.sid || 'ไม่ระบุชื่อ')}${r.sid && r.name && r.sid !== r.name ? ` <span class="small mono muted-text">${esc(r.sid)}</span>` : ''}</td><td>${(r.flags || []).length ? r.flags.map(x => `<span class="badge b-warn">${esc(x)}</span>`).join(' ') : '<span class="muted-text">–</span>'}</td><td class="small mono">${fmtDT(r.at)}</td><td class="num mono"><b>${sc[i].s}</b>/${tot}</td><td class="actions-cell"><button class="btn btn-ghost btn-sm" data-v="${i}">ดูคำตอบ</button><button class="btn btn-ghost btn-sm" data-r="${i}">ให้สอบใหม่</button></td></tr>`).join('') || '<tr><td colspan="5" class="empty">ยังไม่มีผู้ส่งคำตอบ</td></tr>'}</tbody></table></div></section>`;
+      $('#exSel', body).onchange = (e) => { f = xs.find(x => x.id === e.target.value); draw(); };
+      if ($('#rClose', body)) $('#rClose', body).onclick = () => { f.open = false; f.status = 'closed'; save(); draw(); toast('ปิดห้องสอบแล้ว'); };
+      if ($('#rQr', body)) $('#rQr', body).onclick = () => qrModal(f.title, `แบบทดสอบ · ${qCount(f)} ข้อ · ${qTime(f)}`, '#/f/' + f.id);
+      if ($('#rOpen', body)) $('#rOpen', body).onclick = () => openQuiz(f, draw);
+      $('#rEdit', body).onclick = () => { location.hash = `/quizzes?sub=create&e=${f.id}`; };
+      const qs = f.questions.filter(x => x.type !== 'section');
+      $('#exp', body).onclick = () => exportRows('quiz-' + f.title, [['ผู้ทำแบบทดสอบ', 'รหัส/ชื่อที่กรอก', 'เริ่ม', 'ส่ง', 'คะแนน', 'คะแนนเต็ม', 'เหตุผิดปกติ', ...qs.map(x => x.q)], ...R.map((r, i) => [r.name || '', r.sid || '', r.start ? fmtDT(r.start) : '', fmtDT(r.at), sc[i].s, tot, (r.flags || []).join('; '), ...qs.map(x => [].concat(r.answers[x.id] ?? '').join(', '))])], 'xls');
+      $$('[data-v]', body).forEach(x => x.onclick = () => { const r = R[+x.dataset.v]; const ga = (qq, a) => quizScore({ questions: [qq] }, { [qq.id]: a }).s;
+        modal({ title: 'คำตอบของ ' + (r.name || r.sid || 'ผู้ทำแบบทดสอบ'), wide: true, body: `<p class="small muted-text mb">${r.start ? 'เริ่ม ' + fmtDT(r.start) + ' · ' : ''}ส่ง ${fmtDT(r.at)} · คะแนน ${sc[+x.dataset.v].s}/${tot}${(r.flags || []).length ? ' · ' + r.flags.map(esc).join(', ') : ''}</p>${qs.map((qq, i) => { const a = r.answers[qq.id]; const pt = ga(qq, a);
+          return `<div class="card card-pad mb" style="border-left:4px solid ${pt ? 'var(--ok)' : 'var(--bad)'}"><div class="flex" style="justify-content:space-between"><b>ข้อ ${i + 1}. ${esc(qq.q)}</b><span class="badge ${pt ? 'b-ok' : 'b-bad'}">${pt}/${qq.points || 0}</span></div><p class="small mt-s">ตอบ: <b>${esc([].concat(a ?? '– ไม่ได้ตอบ –').join(', '))}</b></p><p class="small muted-text">เฉลย: ${esc([].concat(qq.answer ?? '').join(', '))}</p></div>`; }).join('')}`, foot: '<button class="btn btn-primary" data-close>ปิด</button>' }); });
+      $$('[data-r]', body).forEach(x => x.onclick = async () => { const r = R[+x.dataset.r]; if (await confirmBox('ให้สอบใหม่', `ลบผลสอบของ ${esc(r.name || r.sid || 'ผู้ทำแบบทดสอบ')} เพื่อให้เข้าสอบใหม่ได้`, 'ลบผลสอบ')) { f.responses.splice(+x.dataset.r, 1); save(); draw(); } });
+    };
+    draw();
+  }
+
   route('/forms', (v) => {
-    const draw = () => { v.innerHTML = back('', 'แบบสำรวจและแบบทดสอบ', '', `<button class="btn btn-ghost" id="nq">${ic('award')}สร้างแบบทดสอบ</button><button class="btn btn-primary" id="ns">${ic('plus')}สร้างแบบสำรวจ</button>`) + `<div class="grid g3">${D().forms.map(f => `<article class="card"><div class="card-pad"><div class="flex mb">${f.quiz ? '<span class="badge b-blue">แบบทดสอบ</span>' : '<span class="badge b-grey">แบบสำรวจ</span>'}${f.open ? '<span class="badge b-ok">เปิดรับ</span>' : f.quiz && f.status === 'draft' ? '<span class="badge b-grey">ฉบับร่าง</span>' : '<span class="badge b-grey">ปิดรับ</span>'}</div><h3>${esc(f.title)}</h3><p class="small muted-text mt-s">${f.questions.filter(q => q.type !== 'section').length} ${f.quiz ? 'ข้อ' : 'คำถาม'} · ${f.responses.length} คำตอบ</p></div><div class="toolbar form-actions" style="border-top:1px solid var(--line-soft);border-bottom:0"><a class="btn btn-soft btn-sm" href="#/forms/${f.id}">${ic('edit')}แก้ไข</a><a class="btn btn-ghost btn-sm" href="#/forms/${f.id}/results">${ic('chart')}คำตอบ</a><span class="grow"></span><button class="icon-btn" data-qr="${f.id}" title="แชร์">${ic('qr')}</button><button class="icon-btn" data-cp="${f.id}" title="คัดลอก">${ic('copy')}</button><button class="icon-btn" data-d="${f.id}" title="ลบ">${ic('trash')}</button></div></article>`).join('')}</div>`;
+    const draw = () => { const sv = D().forms.filter(f => !f.quiz); v.innerHTML = back('', 'แบบฟอร์มสำรวจ', 'สร้างแบบสำรวจความคิดเห็น แบบประเมิน หรือแบบเก็บข้อมูล แล้วแชร์ลิงก์หรือ QR', `<a class="btn btn-ghost" href="#/quizzes">${ic('award')}ไปที่แบบทดสอบทั่วไป</a><button class="btn btn-primary" id="ns">${ic('plus')}สร้างแบบสำรวจ</button>`) + `<div class="grid g3">${sv.map(f => `<article class="card"><div class="card-pad"><div class="flex mb">${f.quiz ? '<span class="badge b-blue">แบบทดสอบ</span>' : '<span class="badge b-grey">แบบสำรวจ</span>'}${f.open ? '<span class="badge b-ok">เปิดรับ</span>' : f.quiz && f.status === 'draft' ? '<span class="badge b-grey">ฉบับร่าง</span>' : '<span class="badge b-grey">ปิดรับ</span>'}</div><h3>${esc(f.title)}</h3><p class="small muted-text mt-s">${f.questions.filter(q => q.type !== 'section').length} ${f.quiz ? 'ข้อ' : 'คำถาม'} · ${f.responses.length} คำตอบ</p></div><div class="toolbar form-actions" style="border-top:1px solid var(--line-soft);border-bottom:0"><a class="btn btn-soft btn-sm" href="#/forms/${f.id}">${ic('edit')}แก้ไข</a><a class="btn btn-ghost btn-sm" href="#/forms/${f.id}/results">${ic('chart')}คำตอบ</a><span class="grow"></span><button class="icon-btn" data-qr="${f.id}" title="แชร์">${ic('qr')}</button><button class="icon-btn" data-cp="${f.id}" title="คัดลอก">${ic('copy')}</button><button class="icon-btn" data-d="${f.id}" title="ลบ">${ic('trash')}</button></div></article>`).join('') || `<div class="card empty" style="grid-column:1/-1">${ic('form')}<p>ยังไม่มีแบบสำรวจ</p></div>`}</div>`;
       const mk = (quiz) => { const f = { id: uid('f'), title: quiz ? 'แบบทดสอบใหม่' : 'แบบสำรวจใหม่', quiz, open: false, questions: quiz ? [] : [{ id: uid('q'), type: 'single', q: 'คำถามที่ 1', options: ['ตัวเลือก 1', 'ตัวเลือก 2'], required: true }], ...(quiz ? { status: 'draft', timing: 'none', minutes: 30, reveal: 'score', eqPoints: true } : {}), responses: [] }; D().forms.unshift(f); save(); go('/forms/' + f.id); };
-      $('#ns').onclick = () => mk(false); $('#nq').onclick = () => mk(true);
+      $('#ns').onclick = () => mk(false);
       $$('[data-qr]').forEach(b => b.onclick = () => { const f = D().forms.find(x => x.id === b.dataset.qr); qrModal(f.title, f.quiz ? 'แบบทดสอบ' : 'แบบสำรวจ', '#/f/' + f.id); });
       $$('[data-cp]').forEach(b => b.onclick = () => { const f = D().forms.find(x => x.id === b.dataset.cp); const c = JSON.parse(JSON.stringify(f)); c.id = uid('f'); c.title += ' (สำเนา)'; c.responses = []; c.open = false; D().forms.unshift(c); save(); draw(); toast('คัดลอกฟอร์มแล้ว'); });
       $$('[data-d]').forEach(b => b.onclick = async () => { const f = D().forms.find(x => x.id === b.dataset.d); if (await confirmBox('ลบฟอร์ม', `ลบ “${esc(f.title)}” และคำตอบ ${f.responses.length} รายการ`, 'ลบ')) { D().forms = D().forms.filter(x => x !== f); save(); draw(); } }); };
     draw();
-  }, { nav: '/forms', crumbs: () => '<b>แบบสำรวจและแบบทดสอบ</b>' });
+  }, { nav: '/forms', crumbs: () => '<b>แบบฟอร์มสำรวจ</b>' });
 
   route('/forms/:id', (v, { id }) => {
     const f = D().forms.find(x => x.id === id); if (!f) { v.innerHTML = '<div class="card empty">ไม่พบฟอร์ม</div>'; return; }
-    if (f.quiz) {
-      v.innerHTML = back('/forms', 'แก้ไขแบบทดสอบ', '', `<a class="btn btn-ghost" href="#/forms/${f.id}/results">${ic('chart')}คำตอบ (${f.responses.length})</a><a class="btn btn-ghost" href="#/f/${f.id}" target="_blank">${ic('eye')}ดูตัวอย่าง</a><button class="btn btn-primary" id="share">${ic('qr')}แชร์</button>`) + '<div id="qzHost"></div>';
-      $('#share').onclick = () => { if (!f.open) toast('แบบทดสอบยังไม่เปิดรับคำตอบ ตั้งสถานะเป็น "เปิดรับคำตอบ" แล้วกดบันทึก', 'err'); qrModal(f.title, 'แบบทดสอบ', '#/f/' + f.id); };
-      window.SC.examForm(null, null, () => go('/forms'), $('#qzHost'), f); return;
-    }
+    if (f.quiz) { location.replace(`#/quizzes?sub=${f.open || f.responses.length ? 'rooms' : 'create'}&e=${f.id}`); return; }
     const draw = () => {
       v.innerHTML = back('/forms', f.quiz ? 'แก้ไขแบบทดสอบ' : 'แก้ไขแบบสำรวจ', '', `<label class="flex small"><input type="checkbox" id="open" ${f.open ? 'checked' : ''}> เปิดรับคำตอบ</label><button class="btn btn-ghost" id="paste">${ic('upload')}วางข้อสอบ</button><a class="btn btn-ghost" href="#/f/${f.id}" target="_blank">${ic('eye')}ดูตัวอย่าง</a><button class="btn btn-primary" id="share">${ic('qr')}แชร์</button>`) +
         `<section class="card card-pad mb" style="border-top:4px solid var(--blue-600)"><input class="input" id="title" value="${esc(f.title)}" style="font-size:20px;font-weight:600;border-color:transparent;padding-left:0"></section><div id="qs">${f.questions.map((q, i) => `<section class="card card-pad mb" data-q="${i}"><div class="row mb"><input class="input grow" data-f="q" value="${esc(q.q)}" placeholder="คำถาม"><select class="input" data-f="type" style="width:auto">${Object.entries(QT).map(([k, t]) => `<option value="${k}" ${q.type === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>${hasOpts(q.type) ? `<div class="field"><label>ตัวเลือก (บรรทัดละหนึ่งตัวเลือก)</label><textarea class="input" data-f="options" style="min-height:80px">${esc((q.options || []).join('\n'))}</textarea></div>` : ''}${f.quiz && q.type !== 'section' ? `<div class="row-2"><div class="field"><label>เฉลย${q.type === 'multi' ? ' (คั่นด้วย ,)' : ''}</label>${hasOpts(q.type) && q.type !== 'multi' ? `<select class="input" data-f="answer">${(q.options || []).map(o => `<option ${q.answer === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>` : `<input class="input" data-f="answer" value="${esc(Array.isArray(q.answer) ? q.answer.join(',') : q.answer ?? '')}">`}</div><div class="field"><label>คะแนน</label><input class="input" type="number" min="0" data-f="points" value="${q.points ?? 1}"></div></div>` : ''}<div class="row small"><label class="flex"><input type="checkbox" data-f="required" ${q.required ? 'checked' : ''}> จำเป็นต้องตอบ</label><span class="grow"></span><button class="icon-btn" data-up="${i}" title="เลื่อนขึ้น">▲</button><button class="icon-btn" data-dup="${i}" title="ทำสำเนา">${ic('copy')}</button><button class="icon-btn" data-del="${i}" title="ลบ">${ic('trash')}</button></div></section>`).join('')}</div><button class="btn btn-soft" id="addQ">${ic('plus')}เพิ่มคำถาม</button>`;
@@ -180,10 +241,11 @@
           $('#ok', el).onclick = () => { const ok = parsed.filter(p => !p.err); ok.forEach(p => f.questions.push({ id: uid('q'), type: 'single', q: p.q, options: p.options, answer: p.answer, points: 1, required: true })); save(); close(); draw(); toast(`เพิ่ม ${ok.length} ข้อ`); }; } });
     };
     draw();
-  }, { nav: '/forms', crumbs: () => '<a href="#/forms">แบบสำรวจและแบบทดสอบ</a> / <b>แก้ไข</b>' });
+  }, { nav: '/forms', crumbs: () => '<a href="#/forms">แบบฟอร์มสำรวจ</a> / <b>แก้ไข</b>' });
 
   route('/forms/:id/results', (v, { id }) => {
     const f = D().forms.find(x => x.id === id); if (!f) { v.innerHTML = '<div class="card empty">ไม่พบฟอร์ม</div>'; return; }
+    if (f.quiz) { location.replace(`#/quizzes?sub=rooms&e=${f.id}`); return; }
     const qs = f.questions.filter(q => q.type !== 'section'); const R = f.responses;
     const summary = (q) => { const vals = R.map(r => (r.answers || {})[q.id]).filter(x => x != null && x !== '');
       if (hasOpts(q.type) || q.type === 'rating' || q.type === 'tf') { const opts = q.type === 'rating' ? ['1', '2', '3', '4', '5'] : q.options; const cnt = opts.map(o => vals.flat().filter(x => String(x) === o).length); const tot = Math.max(1, vals.length);
@@ -194,7 +256,7 @@
       (f.quiz && R.length ? `<section class="card mb"><div class="table-wrap"><table class="tbl"><thead><tr><th>ผู้ทำแบบทดสอบ</th><th>ส่งเมื่อ</th><th>เหตุผิดปกติ</th><th class="num">คะแนน</th></tr></thead><tbody>${R.map(r => { const sc = quizScore(f, r.answers); return `<tr><td>${esc(r.name || r.sid || 'ไม่ระบุชื่อ')}</td><td class="small mono">${fmtDT(r.at)}</td><td>${(r.flags || []).length ? r.flags.map(x => `<span class="badge b-warn">${esc(x)}</span>`).join(' ') : '<span class="muted-text">–</span>'}</td><td class="num mono"><b>${sc.s}</b>/${sc.max}</td></tr>`; }).join('')}</tbody></table></div></section>` : '') +
       `<div class="grid g2">${qs.map(q => `<section class="card card-pad"><div class="small muted-text">${QT[q.type] || (window.SC.QTYPE || {})[q.type] || ''}</div><h3 class="mb">${esc(q.q)}</h3>${summary(q)}</section>`).join('')}</div>`;
     $$('[data-k]').forEach(b => b.onclick = () => exportRows('form-' + f.title, [['เวลา', ...(f.quiz ? ['ผู้ทำแบบทดสอบ', 'เหตุผิดปกติ'] : []), ...qs.map(q => q.q), ...(f.quiz ? ['คะแนน'] : [])], ...R.map(r => [fmtDT(r.at), ...(f.quiz ? [r.name || r.sid || '', (r.flags || []).join('; ')] : []), ...qs.map(q => [].concat(r.answers[q.id] ?? '').join(', ')), ...(f.quiz ? [quizScore(f, r.answers).s] : [])])], b.dataset.k));
-  }, { nav: '/forms', crumbs: () => '<a href="#/forms">แบบสำรวจและแบบทดสอบ</a> / <b>คำตอบ</b>' });
+  }, { nav: '/forms', crumbs: () => '<a href="#/forms">แบบฟอร์มสำรวจ</a> / <b>คำตอบ</b>' });
 
   // ฟอร์มสาธารณะ
   route('/f/:id', (root, { id }) => {

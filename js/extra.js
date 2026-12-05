@@ -127,14 +127,14 @@
   const formItems = (F) => (F.questions || []).filter(q => q.type !== 'section').map(q => ({ ...q, type: q.type === 'dropdown' ? 'single' : QTYPE[q.type] ? q.type : 'short', options: q.options || [], answer: q.answer ?? '', points: +q.points || 0 }));
   function examForm(c, ex, done, host, F) {
     if (F) ex = { id: F.id, title: F.title, assignId: '', qids: [], minutes: F.minutes || 30, timing: F.timing || 'none', secPerQ: F.secPerQ, desc: F.desc, reveal: F.reveal, shuffleQ: F.shuffleQ, shuffleOpt: F.shuffleOpt, targetN: F.targetN, eqPoints: F.eqPoints, status: F.open ? 'open' : F.status === 'draft' ? 'draft' : 'closed', attempts: F.responses || [] };
-    const isNew = !ex; ex = ex || { id: uid('ex'), courseId: c.id, title: '', assignId: '', qids: [], minutes: 30, shuffle: false, open: '', close: '', status: 'draft', attempts: [] };
+    const isNew = !ex || (!!F && !D().forms.includes(F)); ex = ex || { id: uid('ex'), courseId: c.id, title: '', assignId: '', qids: [], minutes: 30, shuffle: false, open: '', close: '', status: 'draft', attempts: [] };
     const as = F ? [] : courseAssign(c.id); const locked = ex.attempts.length > 0;
     const pool = () => F ? Object.values(D().qbank || {}).flat() : bank(c.id);
     let items = F ? formItems(F).map(q => ({ ...q, isNew: false })) : ex.qids.map(id => qById(c.id, id)).filter(Boolean).map(q => ({ ...q, isNew: false }));
     let tab = 'paste'; let parsed = [];
     const usedBy = (aid) => examsOf(c.id).find(x => x.assignId === aid && x.id !== ex.id);
     const ansTxt = (q) => q.type === 'short' ? q.answer : [].concat(q.answer).map(a => { const i = (q.options || []).indexOf(a); return (i >= 0 && q.type !== 'tf' ? TH_OPT[i] + '. ' : '') + a; }).join(', ');
-    (host ? inlineForm(host, () => { location.hash = F ? '/forms' : isNew ? `/course/${c.id}/exams?sub=create&r=${Date.now()}` : `/course/${c.id}/exams?sub=sets`; }) : modal)({ title: isNew ? 'สร้างข้อสอบใหม่' : 'แก้ไขข้อสอบ · ' + ex.title, wide: true, body: `<p class="ex-sub">กำหนดเวลา วางข้อสอบพร้อมเฉลย หรือสร้างและแก้ไขทีละข้อได้ในหน้าเดียว</p>
+    (host ? inlineForm(host, () => { location.hash = F ? (isNew ? `/quizzes?sub=create&r=${Date.now()}` : '/quizzes?sub=sets') : isNew ? `/course/${c.id}/exams?sub=create&r=${Date.now()}` : `/course/${c.id}/exams?sub=sets`; }) : modal)({ title: isNew ? 'สร้างข้อสอบใหม่' : 'แก้ไขข้อสอบ · ' + ex.title, wide: true, body: `<p class="ex-sub">กำหนดเวลา วางข้อสอบพร้อมเฉลย หรือสร้างและแก้ไขทีละข้อได้ในหน้าเดียว</p>
       <section class="ex-panel">
         ${F ? `<div class="field"><label for="ti">ชื่อแบบทดสอบ</label><input class="input" id="ti" value="${esc(F.title)}" placeholder="เช่น แบบทดสอบก่อนเรียน บทที่ 1"><select id="as" hidden></select><div class="help">ผู้ทำแบบทดสอบเปิดได้จากลิงก์หรือ QR ที่ปุ่มแชร์ ไม่ต้องลงทะเบียนในรายวิชา</div></div>` : `<div class="field"><label for="as">หัวข้อการประเมิน</label><select class="input" id="as"><option value="">— เลือกหัวข้อการประเมินของรายวิชา —</option>${as.map(a => { const u = usedBy(a.id); return `<option value="${a.id}" ${a.id === ex.assignId ? 'selected' : ''}>${esc(a.title)} · เต็ม ${a.max}${u ? ' · มีชุดข้อสอบแล้ว' : ''}</option>`; }).join('')}</select><div class="help" id="asHelp">ชื่อข้อสอบใช้ตามหัวข้อการประเมิน คะแนนที่ยืนยันแล้วจะเข้าสมุดคะแนนของหัวข้อนี้ โดยแปลงตามสัดส่วนคะแนนเต็ม${as.length ? '' : ` · <a href="#/course/${c.id}/assignments">สร้างหัวข้อการประเมินก่อน</a>`}</div></div>`}
         <div class="ex-calc"><div class="field"><label for="wt">${F ? 'คะแนนเต็มของแบบทดสอบ' : 'สัดส่วนคะแนน (คะแนนเต็มในสมุดคะแนน)'}</label><input class="input mono" type="number" min="0.5" step="0.5" id="wt" value="${F ? (F.fullScore || '') : (as.find(a => a.id === ex.assignId) || {}).max || ''}" placeholder="เช่น 50"></div><div class="field"><label for="nq">จำนวนข้อ</label><input class="input mono" type="number" min="1" step="1" id="nq" value="${ex.targetN || items.length || ''}" placeholder="เช่น 40"></div><div class="ex-res" id="calc"></div></div><label class="flex ex-eq"><input type="checkbox" id="eq" ${ex.eqPoints === false ? '' : 'checked'}> ให้คะแนนเท่ากันทุกข้อ คำนวณตามสัดส่วนอัตโนมัติ</label>
@@ -234,9 +234,11 @@
           if (F) { const title = q$('#ti').value.trim(); if (!title) return err('กรุณากรอกชื่อแบบทดสอบ'); const st = q$('#st').value;
             if (!items.length && st !== 'draft') return err('ยังไม่มีข้อสอบในชุด บันทึกเป็นฉบับร่างได้ หรือเพิ่มข้อสอบก่อน');
             const timing = q$('#tm').value; const secPerQ = Math.max(5, +q$('#ps').value || 60); const mins = timing === 'perq' ? Math.max(1, Math.ceil(items.length * secPerQ / 60)) : Math.max(1, +q$('#mi').value || 30);
-            if (!locked) F.questions = items.map(({ isNew: n, err: e, from: fr, topic: tp, ...q }) => ({ ...q, required: q.required ?? true }));
+            if (!locked) { F.questions = items.map(({ isNew: n, err: e, from: fr, topic: tp, ...q }) => ({ ...q, required: q.required ?? true }));
+              const gb = bank('_quiz'); const seen = new Set(Object.values(D().qbank || {}).flat().map(q => q.id));
+              items.forEach(({ isNew: n, err: e, from: fr, ...q }) => { if (!fr && !seen.has(q.id)) gb.push({ ...q, topic: q.topic || title }); }); }
             Object.assign(F, { title, desc: q$('#ds').value.trim(), fullScore: W() || null, targetN: N() || null, eqPoints: q$('#eq').checked, timing, minutes: mins, secPerQ, status: st, open: st === 'open', reveal: q$('#rv').value, shuffleQ: q$('#sq').checked, shuffleOpt: q$('#so').checked, shuffle: q$('#sq').checked || q$('#so').checked });
-            save(); close(); toast(st === 'open' ? 'บันทึกแล้ว เปิดรับคำตอบอยู่' : 'บันทึกแบบทดสอบแล้ว'); done(F); return; }
+            if (!D().forms.includes(F)) D().forms.unshift(F); save(); close(); toast(st === 'open' ? 'บันทึกแล้ว เปิดรับคำตอบอยู่' : 'บันทึกแล้ว แบบทดสอบอยู่ในคลังข้อสอบ'); done(F); return; }
           const aid = q$('#as').value; const a = as.find(x => x.id === aid); if (!a) return err('กรุณาเลือกหัวข้อการประเมิน');
           if (!items.length && q$('#st').value !== 'draft') return err('ยังไม่มีข้อสอบในชุด บันทึกเป็นฉบับร่างได้ หรือเพิ่มข้อสอบก่อน');
           const timing = q$('#tm').value; const secPerQ = Math.max(5, +q$('#ps').value || 60); const mins = timing === 'perq' ? Math.max(1, Math.ceil(items.length * secPerQ / 60)) : Math.max(1, +q$('#mi').value || 30); const w = W(); if (!w) return err('กรุณากรอกสัดส่วนคะแนน');
@@ -251,7 +253,7 @@
     let topic = '';
     const draw = () => {
       const qs = bank(c.id).filter(q => !topic || q.topic === topic); const topics = [...new Set(bank(c.id).map(q => q.topic).filter(Boolean))];
-      const used = (id) => examsOf(c.id).filter(ex => ex.qids.includes(id)).length;
+      const used = (id) => c.id === '_quiz' ? D().forms.filter(f => f.quiz && f.questions.some(q => q.id === id)).length : examsOf(c.id).filter(ex => ex.qids.includes(id)).length;
       body.innerHTML = `<section class="card"><div class="toolbar"><select class="input" id="tp" style="max-width:220px"><option value="">ทุกหัวข้อ (${bank(c.id).length})</option>${topics.map(t => `<option ${t === topic ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select><div class="grow"></div><button class="btn btn-ghost btn-sm" id="exp">${ic('download')}ส่งออก</button><button class="btn btn-ghost btn-sm" id="paste">${ic('upload')}วางคำถามหลายข้อ</button><button class="btn btn-primary btn-sm" id="add">${ic('plus')}เพิ่มคำถาม</button></div>
       <div class="table-wrap"><table class="tbl"><thead><tr><th>#</th><th>คำถาม</th><th>หัวข้อ</th><th>ประเภท</th><th>เฉลย</th><th class="num">คะแนน</th><th class="num">ใช้ใน</th><th class="num">จัดการ</th></tr></thead><tbody>${qs.map((q, i) => `<tr><td class="mono muted-text">${i + 1}</td><td class="wrap">${esc(q.q)}</td><td class="small">${esc(q.topic || '–')}</td><td><span class="badge b-grey">${QTYPE[q.type]}</span></td><td class="small">${esc([].concat(q.answer).join(', '))}</td><td class="num mono">${q.points}</td><td class="num small">${used(q.id)} ชุด</td><td class="actions-cell"><button class="icon-btn" data-e="${q.id}" title="แก้ไข">${ic('edit')}</button><button class="icon-btn" data-c="${q.id}" title="ทำสำเนา">${ic('copy')}</button><button class="icon-btn" data-d="${q.id}" title="ลบ">${ic('trash')}</button></td></tr>`).join('') || '<tr><td colspan="8" class="empty">ยังไม่มีคำถาม</td></tr>'}</tbody></table></div></section>`;
       $('#tp', body).onchange = (e) => { topic = e.target.value; draw(); };
@@ -447,7 +449,7 @@
           else { Object.assign(n, fields); toast('บันทึกแล้ว'); }
           save(); close(); done(); }; } });
   }
-  window.SC.annForm = annForm; window.SC.gradeAnswer = gradeAnswer; window.SC.examForm = examForm; window.SC.runExam = runExam; window.SC.QTYPE = QTYPE;
+  window.SC.annForm = annForm; window.SC.gradeAnswer = gradeAnswer; window.SC.examForm = examForm; window.SC.bankView = bankView; window.SC.runExam = runExam; window.SC.QTYPE = QTYPE;
 
   /* =====================================================================
      3) ตารางสอนและปฏิทิน
