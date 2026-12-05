@@ -186,10 +186,54 @@
     const cell = (v) => { const isNum = typeof v === 'number'; return `<Cell><Data ss:Type="${isNum ? 'Number' : 'String'}">${esc(v ?? '')}</Data></Cell>`; };
     return `<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="${esc(sheet)}"><Table>${rows.map(r => '<Row>' + r.map(cell).join('') + '</Row>').join('')}</Table></Worksheet></Workbook>`;
   }
-  function exportRows(name, rows, kind) {
+  function writeRows(name, rows, kind) {
     if (kind === 'xls') download(name + '.xls', toXLS(rows), 'application/vnd.ms-excel');
     else download(name + '.csv', toCSV(rows));
     toast('ส่งออกไฟล์ ' + (kind === 'xls' ? 'Excel' : 'CSV') + ' แล้ว');
+  }
+  // ถามทุกครั้งก่อนส่งออก: เอาข้อมูลทั้งหมด หรือเลือกเฉพาะคอลัมน์/แถว (ตั้งค่าเริ่มต้นจากครั้งล่าสุดของชุดข้อมูลเดียวกัน)
+  function exportRows(name, rows, kind, opts = {}) {
+    if (opts.direct || /template|import-problems/.test(name) || !rows || rows.length < 2) return writeRows(name, rows, kind);
+    const head = rows[0].map(h => String(h ?? '')), data = rows.slice(1), key = 'spu-sc-xp:' + head.join('|');
+    let mem = {}; try { mem = JSON.parse(localStorage.getItem(key)) || {}; } catch (e) {}
+    const st = { mode: mem.mode || 'all', fmt: kind || mem.fmt || 'xls', cols: new Set(head.map((h, i) => i).filter(i => !mem.cols || mem.cols.includes(head[i]))), by: '', vals: null, q: '' };
+    if (!st.cols.size) head.forEach((h, i) => st.cols.add(i));
+    const filt = head.map((h, i) => ({ i, vs: [...new Set(data.map(r => String(r[i] ?? '')))] })).filter(x => x.vs.length >= 2 && x.vs.length <= 40 && x.vs.length < data.length);
+    const mf = mem.by && filt.find(f => head[f.i] === mem.by);
+    if (mf) { st.by = String(mf.i); st.vals = new Set((mem.vals || []).filter(v => mf.vs.includes(v))); if (!st.vals.size) st.vals = new Set(mf.vs); }
+    const result = () => { if (st.mode === 'all') return rows; const ci = head.map((h, i) => i).filter(i => st.cols.has(i)); const q = st.q.trim().toLowerCase();
+      const keep = data.filter(r => (st.by === '' || st.vals.has(String(r[+st.by] ?? ''))) && (!q || r.some(v => String(v ?? '').toLowerCase().includes(q))));
+      return [ci.map(i => head[i]), ...keep.map(r => ci.map(i => r[i]))]; };
+    modal({ title: 'ส่งออกข้อมูล', wide: true, body: `<div class="xp">
+      <div class="xp-modes"><label class="xp-mode"><input type="radio" name="xpm" value="all"><span><b>ข้อมูลทั้งหมด</b><small>ทุกคอลัมน์ ทุกแถว (${data.length} แถว × ${head.length} คอลัมน์)</small></span></label><label class="xp-mode"><input type="radio" name="xpm" value="pick"><span><b>เลือกเฉพาะข้อมูล</b><small>เลือกคอลัมน์และกรองแถวเอง</small></span></label></div>
+      <div id="xpPick">
+        <div class="xp-sec"><div class="xp-h"><b>คอลัมน์ที่ต้องการ</b><span class="grow"></span><button type="button" class="btn btn-ghost btn-sm" data-cols="all">เลือกทั้งหมด</button><button type="button" class="btn btn-ghost btn-sm" data-cols="none">ล้าง</button></div><div class="xp-chips">${head.map((h, i) => `<label class="xp-chip"><input type="checkbox" data-c="${i}"><span>${esc(h || 'คอลัมน์ ' + (i + 1))}</span></label>`).join('')}</div></div>
+        <div class="xp-sec"><div class="xp-h"><b>กรองแถว</b>${filt.length ? `<select class="input input-sm" id="xpBy" style="width:auto"><option value="">ทุกแถว (ไม่กรอง)</option>${filt.map(f => `<option value="${f.i}">ตาม${esc(head[f.i])}</option>`).join('')}</select>` : ''}<span class="grow"></span><input class="input input-sm" id="xpQ" placeholder="เฉพาะแถวที่มีคำ เช่น รหัส หรือชื่อ" style="max-width:260px"></div><div class="xp-chips" id="xpVals"></div></div>
+        <div class="xp-sec"><div class="xp-h"><b>ตัวอย่าง</b><span class="small muted-text" id="xpSum"></span></div><div class="table-wrap xp-prev" id="xpPrev"></div></div>
+      </div>
+      <div class="xp-fmt"><span>รูปแบบไฟล์</span><label class="xp-chip"><input type="radio" name="xpf" value="xls"><span>Excel (.xls)</span></label><label class="xp-chip"><input type="radio" name="xpf" value="csv"><span>CSV</span></label></div></div>`,
+      foot: `<span class="small muted-text grow" id="xpCount"></span><button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-primary" id="xpGo">${ic('download')}ดาวน์โหลด</button>`,
+      onMount: (el, close) => {
+        const q = (s) => el.querySelector(s), qa = (s) => [...el.querySelectorAll(s)];
+        q(`[name=xpm][value=${st.mode}]`).checked = true; q(`[name=xpf][value=${st.fmt}]`).checked = true; if (q('#xpBy')) q('#xpBy').value = st.by;
+        qa('[data-c]').forEach(x => x.checked = st.cols.has(+x.dataset.c));
+        const upd = () => { q('#xpPick').hidden = st.mode !== 'pick'; const r = result(); const nr = r.length - 1, nc = r[0].length;
+          q('#xpCount').textContent = `จะได้ ${nr} แถว × ${nc} คอลัมน์`; q('#xpGo').disabled = !nc;
+          q('#xpSum').textContent = nr > 5 ? `แสดง 5 จาก ${nr} แถว` : '';
+          q('#xpPrev').innerHTML = nc ? `<table class="tbl"><thead><tr>${r[0].map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${r.slice(1, 6).map(x => `<tr>${x.map(v => `<td>${esc(v ?? '')}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${nc}" class="muted-text">ไม่มีแถวที่ตรงเงื่อนไข</td></tr>`}</tbody></table>` : '<p class="small muted-text" style="padding:10px">เลือกอย่างน้อย 1 คอลัมน์</p>'; };
+        const vals = () => { const box = q('#xpVals'); if (st.by === '') { box.innerHTML = ''; return; } const f = filt.find(f => f.i === +st.by); if (!st.vals) st.vals = new Set(f.vs);
+          box.innerHTML = f.vs.map(v => `<label class="xp-chip"><input type="checkbox" data-v="${esc(v)}" ${st.vals.has(v) ? 'checked' : ''}><span>${esc(v || '(ว่าง)')} <small>${data.filter(r => String(r[f.i] ?? '') === v).length}</small></span></label>`).join('');
+          qa('[data-v]').forEach(x => x.onchange = () => { x.checked ? st.vals.add(x.dataset.v) : st.vals.delete(x.dataset.v); upd(); }); };
+        qa('[name=xpm]').forEach(x => x.onchange = () => { st.mode = x.value; upd(); });
+        qa('[name=xpf]').forEach(x => x.onchange = () => { st.fmt = x.value; });
+        qa('[data-c]').forEach(x => x.onchange = () => { x.checked ? st.cols.add(+x.dataset.c) : st.cols.delete(+x.dataset.c); upd(); });
+        qa('[data-cols]').forEach(b => b.onclick = () => { qa('[data-c]').forEach(x => { x.checked = b.dataset.cols === 'all'; x.checked ? st.cols.add(+x.dataset.c) : st.cols.delete(+x.dataset.c); }); upd(); });
+        if (q('#xpBy')) q('#xpBy').onchange = (e) => { st.by = e.target.value; st.vals = null; vals(); upd(); };
+        q('#xpQ').oninput = (e) => { st.q = e.target.value; upd(); };
+        q('#xpGo').onclick = () => { try { localStorage.setItem(key, JSON.stringify({ mode: st.mode, fmt: st.fmt, cols: head.filter((h, i) => st.cols.has(i)), by: st.by === '' ? '' : head[+st.by], vals: st.vals ? [...st.vals] : [] })); } catch (e) {}
+          writeRows(name + (st.mode === 'pick' ? '-เลือกข้อมูล' : ''), result(), st.fmt); close(); };
+        vals(); upd();
+      } });
   }
   function parseCSV(text) {
     const rows = []; let row = [], cur = '', q = false;

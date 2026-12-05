@@ -227,7 +227,7 @@
         inp.onkeydown = (e) => { if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); const all = $$('[data-s]', b); all[all.indexOf(inp) + 1]?.focus(); } if (e.key === 'ArrowUp') { e.preventDefault(); const all = $$('[data-s]', b); all[all.indexOf(inp) - 1]?.focus(); } };
       });
       $$('[data-n]', b).forEach(inp => inp.onchange = () => { nt[inp.dataset.n] = inp.value; save(); });
-      $('#exp', b).onclick = () => modal({ title: 'ส่งออกคะแนน', body: '<p>เลือกรูปแบบไฟล์ (รหัสนักศึกษาเก็บเป็นข้อความ)</p>', foot: `<button class="btn btn-ghost" data-k="csv">CSV</button><button class="btn btn-primary" data-k="xls">Excel</button>`, onMount: (el, close) => $$('[data-k]', el).forEach(x => x.onclick = () => { exportRows(`${c.code}-${a.title}`, [['รหัส', 'ชื่อ-นามสกุล', 'กลุ่ม', 'สถานะส่ง', 'ลิงก์', 'คะแนน', 'หมายเหตุ'], ...courseStudents(c.id).map(s => [s.id, s.name, groupOf(c.id, s.id)?.name || '', sub[s.id] ? 'ส่งแล้ว' : 'ยังไม่ส่ง', sub[s.id]?.link || '', sc[s.id] ?? '', nt[s.id] || ''])], x.dataset.k); close(); }) });
+      $('#exp', b).onclick = () => exportRows(`${c.code}-${a.title}`, [['รหัส', 'ชื่อ-นามสกุล', 'กลุ่ม', 'สถานะส่ง', 'ลิงก์', 'คะแนน', 'หมายเหตุ'], ...courseStudents(c.id).map(s => [s.id, s.name, groupOf(c.id, s.id)?.name || '', sub[s.id] ? 'ส่งแล้ว' : 'ยังไม่ส่ง', sub[s.id]?.link || '', sc[s.id] ?? '', nt[s.id] || ''])], 'xls');
       $('#imp', b).onclick = () => importScores(c, a, draw);
       $('#paste', b).onclick = () => pasteScores(c, a, sc, pending, draw);
       if ($('#discard', b)) $('#discard', b).onclick = () => { pending = {}; draw(); };
