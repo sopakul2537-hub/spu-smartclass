@@ -1076,3 +1076,23 @@ input[readonly][data-pt]{background:var(--sky-50);color:var(--muted)}
 .qr-card .qr-ctx{margin-top:4px}
 .qr-stage .qr-kind{display:inline-block;margin:0 0 0 10px;font-size:clamp(12px,1.8vh,18px)}
 .qr-stage-ctx{color:#C7D7F0;font-size:clamp(14px,2.4vh,24px)}
+/* QR card v2: แบบการ์ดดาวน์โหลด (พื้นกรมท่าเต็มใบ จัดชิดซ้าย) */
+.qr-card.qr-v2{position:relative;text-align:left;padding:22px 24px 20px;border-radius:22px;color:#fff;background:linear-gradient(160deg,#0B1F3A 0%,#173A78 55%,#2563C9 100%);box-shadow:0 18px 40px rgba(11,31,58,.25);overflow:hidden;isolation:isolate}
+.qr-v2::before,.qr-v2::after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.07);z-index:-1}
+.qr-v2::before{width:230px;height:230px;right:-70px;top:-70px}
+.qr-v2::after{width:180px;height:180px;left:-70px;bottom:-60px}
+.qr-v2 .qr-top{background:none;padding:0}
+.qr-v2 .qr-top::after{display:none}
+.qr-v2 .qr-brand{gap:10px}
+.qr-v2 .qr-mark{width:38px;height:38px;border-radius:10px;font-size:13px}
+.qr-v2 .qr-bn{display:flex;flex-direction:column;line-height:1.15}
+.qr-v2 .qr-bn b{font-size:16px}
+.qr-v2 .qr-bn small{font-size:10.5px;color:var(--gold);letter-spacing:.06em;font-weight:500}
+.qr-v2 .qr-kind{margin:16px 0 0}
+.qr-v2 h3{margin-top:8px;font-size:21px}
+.qr-v2 .qr-course{display:block;margin-top:6px;color:#E3ECFA}
+.qr-v2 .qr-ctx{color:#C7D7F0}
+.qr-v2 .qr-frame{margin:20px auto 0;box-shadow:0 14px 34px rgba(0,0,0,.3)}
+.qr-v2 .qr-steps{justify-content:space-between;margin:18px 2px 0;color:#fff}
+.qr-link{margin:14px 2px 0}
+@media print{body.qr-printing #qrCard{width:150mm;border:0}}
