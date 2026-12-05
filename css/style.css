@@ -1430,3 +1430,4 @@ table.tbl.multi-tbl th.mt-grade{color:var(--ink);font-weight:700}
 }
 [data-theme="dark"] .card.stat{background:linear-gradient(135deg,var(--surface) 55%,color-mix(in srgb,var(--acc) 14%,var(--surface)))}
 [data-theme="dark"] .card.stat .icon-chip{color:#0B1628}
+.list li>.date-chip+.grow .s .svg{width:13px;height:13px;vertical-align:-2px;margin-right:3px}

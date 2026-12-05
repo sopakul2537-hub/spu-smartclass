@@ -256,6 +256,7 @@
   const activeAssign = () => D().assignments.filter(a => !a.archived);
   const courseAssign = (cid, all = false) => D().assignments.filter(a => a.courseId === cid && (all || !a.archived)).sort((a, b) => a.order - b.order);
   const groupOf = (cid, sid) => (D().groups[cid] || []).find(g => g.members.includes(sid));
+  function dateChip(d) { const x = new Date(d); if (isNaN(x)) return ''; return `<div class="date-chip" title="${fmtDate(d)}"><b>${x.getDate()}</b><span>${TH_M[x.getMonth()]}</span></div>`; }
   function gradeOf(pct, crit) { for (const g of ['A', 'B+', 'B', 'C+', 'C', 'D+', 'D']) if (pct >= crit[g]) return g; return 'F'; }
   function courseResult(cid) {
     const c = course(cid); const as = courseAssign(cid); const totalW = as.reduce((s, a) => s + a.weight, 0) || 1;
@@ -535,7 +536,7 @@
   let tidyQ = 0; const tidyAll = () => { tidyQ = 0; document.querySelectorAll('table.tbl').forEach(tidyTable); };
   new MutationObserver(() => { if (!tidyQ) tidyQ = requestAnimationFrame(tidyAll); }).observe(document.getElementById('root') || document.body, { childList: true, subtree: true });
 
-  window.SC = { courseLoc, ic, $, $$, esc, fmtDate, fmtTime, fmtDT, today, uid, nowLocal, toast, modal, confirmBox, qrSVG, qrModal, baseURL, download, toCSV, toXLS, exportRows, parseCSV,
+  window.SC = { dateChip, courseLoc, ic, $, $$, esc, fmtDate, fmtTime, fmtDT, today, uid, nowLocal, toast, modal, confirmBox, qrSVG, qrModal, baseURL, download, toCSV, toXLS, exportRows, parseCSV,
     D, student, course, sname, courseStudents, courseAssign, activeAssign, hashPin, todoItems, groupOf, gradeOf, courseResult, me, route, go, render, pageHead, bindCards, setTitle, setActions, TH_M, TH_MF, save: () => window.saveDB() };
   document.addEventListener('DOMContentLoaded', render);
 })();
