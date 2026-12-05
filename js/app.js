@@ -256,7 +256,7 @@
   const activeAssign = () => D().assignments.filter(a => !a.archived);
   const courseAssign = (cid, all = false) => D().assignments.filter(a => a.courseId === cid && (all || !a.archived)).sort((a, b) => a.order - b.order);
   const groupOf = (cid, sid) => (D().groups[cid] || []).find(g => g.members.includes(sid));
-  function dateChip(d) { const x = new Date(d); if (isNaN(x)) return ''; return `<div class="date-chip" title="${fmtDate(d)}"><b>${x.getDate()}</b><span>${TH_M[x.getMonth()]}</span></div>`; }
+  function dateChip(d) { const x = new Date(d); if (isNaN(x)) return ''; return `<div class="date-chip one" title="${fmtDate(d)}"><b>${x.getDate()}</b> <span>${TH_M[x.getMonth()]}</span></div>`; }
   function gradeOf(pct, crit) { for (const g of ['A', 'B+', 'B', 'C+', 'C', 'D+', 'D']) if (pct >= crit[g]) return g; return 'F'; }
   function courseResult(cid) {
     const c = course(cid); const as = courseAssign(cid); const totalW = as.reduce((s, a) => s + a.weight, 0) || 1;

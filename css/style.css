@@ -1431,3 +1431,9 @@ table.tbl.multi-tbl th.mt-grade{color:var(--ink);font-weight:700}
 [data-theme="dark"] .card.stat{background:linear-gradient(135deg,var(--surface) 55%,color-mix(in srgb,var(--acc) 14%,var(--surface)))}
 [data-theme="dark"] .card.stat .icon-chip{color:#0B1628}
 .list li>.date-chip+.grow .s .svg{width:13px;height:13px;vertical-align:-2px;margin-right:3px}
+/* ประกาศ: วันที่บรรทัดเดียว + แถวกระชับ */
+.date-chip.one{display:inline-flex;flex-direction:row;align-items:baseline;gap:4px;width:auto;min-width:74px;height:auto;padding:4px 10px;justify-content:center;white-space:nowrap;border-radius:8px;flex:0 0 auto}
+.date-chip.one b{font-size:14px;line-height:1.2}
+.date-chip.one span{font-size:12.5px;line-height:1.2}
+.list li:has(>.date-chip.one){padding-top:8px;padding-bottom:8px;gap:12px;align-items:center!important}
+.list li:has(>.date-chip.one) .t{line-height:1.35}
