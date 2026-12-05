@@ -1668,3 +1668,65 @@ table.tbl.multi-tbl th.mt-grade{color:var(--ink);font-weight:700}
 .sv-qhead .sv-type{flex:0 0 220px;width:220px}
 .sv-saved{white-space:nowrap}
 @media (max-width:640px){.sv-qhead .sv-qtitle{flex-basis:calc(100% - 44px)}.sv-qhead .sv-type{flex:1 1 100%;width:100%}}
+
+/* ===== ตัวสร้างข้อสอบ (ใช้ร่วมกัน: ข้อสอบในรายวิชา + แบบทดสอบทั่วไป) ===== */
+.xb-inline{max-width:1220px}
+.xb-bar{position:sticky;top:64px;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:16px;box-shadow:0 4px 16px rgba(18,48,90,.06)}
+.xb-bar-t h3{font-size:16px}.xb-bar-t span{display:block;margin-top:2px}
+.xb-actions{display:flex;gap:8px}
+.xb-wrap{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+.xb-main{display:flex;flex-direction:column;gap:14px;min-width:0}
+.xb-side{display:flex;flex-direction:column;gap:14px;position:sticky;top:150px}
+.xb-box h4,.xb-add-h h4,.xb-list-head h4{font-size:14px;display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.xb-box h4 .svg,.xb-add-h .svg,.xb-list-head .svg{width:16px;height:16px;color:var(--blue-600)}
+.xb-box .row-2{grid-template-columns:1fr;gap:0}
+.xb-box .field{margin-bottom:10px}
+.xb-box .sv-switch{display:flex;margin:6px 0}
+.xb-box .ex-calc{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.xb-box .ex-calc .ex-res{grid-column:1/-1}
+.xb-box .ex-eq{margin:4px 0 0}
+.xb-head{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.xb-band{height:10px;background:linear-gradient(135deg,var(--navy-700,#12305A),var(--blue-600))}
+.xb-head-in{padding:16px 20px 6px}
+.xb-add{padding:16px 18px}
+.xb-add .ex-tabs{margin:0 0 12px}
+.xb-add .ex-pane{border:0;padding:0;background:transparent}
+.xb-list{padding:16px 18px}
+.xb-list-head{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--line-soft);padding-bottom:8px;margin-bottom:4px}
+.xb-list-head h4{margin:0}
+.xb-item{padding:14px 0;border-bottom:1px solid var(--line-soft)}
+.xb-item:last-child{border-bottom:0}
+.xb-item-top{display:flex;gap:12px;align-items:flex-start}
+.xb-item-top .n{width:30px;height:30px;flex:none;border-radius:50%;background:var(--sky-50,#EAF1FB);display:grid;place-items:center;font-weight:600;font-size:13px;color:var(--link-2)}
+.xb-item-top .b{flex:1;min-width:0}
+.xb-item-top .q{font-weight:500;line-height:1.55;white-space:pre-wrap}
+.xb-item-top .pt{display:flex;align-items:center;gap:6px;flex:none;font-size:12.5px;color:var(--muted)}
+.xb-item-top .pt .input{width:76px}
+.xb-meta{display:flex;gap:6px;margin-top:4px}
+.xb-opts{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0 42px}
+.xb-opt{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);font-size:13px;color:var(--ink-2);background:var(--surface)}
+.xb-opt.ok{border-color:var(--ok);background:var(--ok-bg);color:var(--ok);font-weight:500}
+.xb-opt .svg{width:14px;height:14px}
+.xb-item-act{display:flex;gap:4px;justify-content:flex-end;align-items:center;margin-top:8px}
+.xb-empty{text-align:center;padding:28px 10px;color:var(--muted)}
+.xb-empty .svg{width:30px;height:30px;color:var(--blue-600);opacity:.6}
+.xb-empty p{margin-top:6px}
+@media (max-width:1100px){.xb-wrap{grid-template-columns:1fr}.xb-side{position:static;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}}
+@media (max-width:640px){.xb-bar{top:56px}.xb-actions{width:100%}.xb-actions .btn{flex:1}.xb-opts{margin-left:0}.xb-item-top{flex-wrap:wrap}}
+/* ห้องสอบของผู้ทำ */
+.xr-bar{position:sticky;top:0;z-index:3;background:var(--surface);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 0 12px;margin-bottom:8px}
+.xr-who{display:flex;flex-direction:column}.xr-who b{font-size:14px}
+.xr-prog{flex:1 1 100%;height:6px;background:var(--line-soft);border-radius:999px;overflow:hidden}
+.xr-prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--blue-400,#5b8def),var(--blue-600));transition:width .25s}
+.xr-q{border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px;transition:border-color .15s}
+.xr-q.done{border-color:var(--blue-400,#5b8def)}
+.xr-qh{display:flex;gap:10px;align-items:flex-start;margin-bottom:10px}
+.xr-n{width:28px;height:28px;flex:none;border-radius:50%;background:var(--sky-50,#EAF1FB);color:var(--link-2);display:grid;place-items:center;font-weight:600;font-size:13px}
+.xr-q.done .xr-n{background:var(--blue-600);color:#fff}
+.xr-qt{flex:1;font-weight:500;line-height:1.55;white-space:pre-wrap}
+.xr-hint{display:block;font-size:12px;color:var(--muted);font-weight:400;margin-top:2px}
+.xr-pt{flex:none;font-size:12px;color:var(--muted);background:var(--bg);border-radius:999px;padding:3px 9px}
+.xr-k{color:var(--link-2);margin-right:2px}
+.xr-q .sv-choices{margin-top:0}
+/* วิเคราะห์รายข้อ */
+.xa-bar{min-width:150px}.xa-bar .flex{gap:8px;align-items:center}.xa-bar .progress{flex:1;height:8px}
