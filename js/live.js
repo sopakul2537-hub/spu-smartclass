@@ -12,6 +12,7 @@
     livewall: { name: 'แชตสด (Live Wall)', icon: 'megaphone', ask: 'หัวข้อแชต', ph: 'เช่น คำถามหรือความเห็นระหว่างเรียนบทที่ 3', verb: 'ข้อความ' },
   };
   const MAX_RESP = 500;
+  const TC = { wordcloud: '#2563C9', poll: '#0EA5A4', board: '#F59E0B', livewall: '#E11D48' };
   const topics = () => (D().liveTopics = D().liveTopics || []);
   const byId = (id) => topics().find(t => t.id === id);
   const courseLabel = (cid) => { const c = (D().courses || []).find(x => x.id === cid); return c ? `${c.code} กลุ่ม ${c.section}` : 'ทุกรายวิชา'; };
@@ -59,6 +60,42 @@
       } });
   }
 
+
+  /* ---------- ผลย้อนหลังของหัวข้อ: สรุป + ตารางคำตอบ + ส่งออก ---------- */
+  const dt = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('th-TH', { day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+  function summary(t) {
+    const r = t.resp || [], n = r.length || 1;
+    if (t.type === 'poll') return { head: ['ตัวเลือก', 'จำนวนโหวต', 'ร้อยละ'], rows: (t.options || []).map((o, i) => { const c = r.filter(x => x.o === i).length; return [o, c, +(c / n * 100).toFixed(1)]; }) };
+    if (t.type === 'wordcloud') { const m = {}; r.forEach(x => { const w = String(x.t || '').trim(); if (w) m[w] = (m[w] || 0) + 1; }); return { head: ['คำตอบ', 'จำนวน', 'ร้อยละ'], rows: Object.entries(m).sort((a, b) => b[1] - a[1]).map(([w, c]) => [w, c, +(c / n * 100).toFixed(1)]) }; }
+    if (t.type === 'board') { const cs = t.cats && t.cats.length ? t.cats : ['ไอเดีย']; return { head: ['หมวด', 'จำนวนไอเดีย', 'ร้อยละ'], rows: cs.map((c, i) => { const k = r.filter(x => (x.c || 0) === i).length; return [c, k, +(k / n * 100).toFixed(1)]; }) }; }
+    const h = r.filter(x => x.hide).length, names = new Set(r.map(x => x.n).filter(Boolean)).size; return { head: ['รายการ', 'จำนวน', ''], rows: [['ข้อความที่แสดงบนจอ', r.length - h, ''], ['ข้อความที่ซ่อน', h, ''], ['ผู้ส่งที่ระบุชื่อ (ไม่ซ้ำ)', names, '']] };
+  }
+  function respRows(t) {
+    const r = t.resp || [];
+    if (t.type === 'poll') return [['ลำดับ', 'วันเวลา', 'ตัวเลือกที่โหวต'], ...r.map((x, i) => [i + 1, dt(x.at), (t.options || [])[x.o] || ''])];
+    if (t.type === 'wordcloud') return [['ลำดับ', 'วันเวลา', 'คำตอบ'], ...r.map((x, i) => [i + 1, dt(x.at), x.t])];
+    if (t.type === 'board') return [['ลำดับ', 'วันเวลา', 'หมวด', 'ไอเดีย'], ...r.map((x, i) => [i + 1, dt(x.at), (t.cats || [])[x.c || 0] || '', x.t])];
+    return [['ลำดับ', 'วันเวลา', 'ชื่อ', 'ข้อความ', 'สถานะ'], ...r.map((x, i) => [i + 1, dt(x.at), x.n || 'ไม่ระบุชื่อ', x.t, x.hide ? 'ซ่อน' : 'แสดง'])];
+  }
+  async function copyTxt(s) { try { await navigator.clipboard.writeText(s); } catch (e) { } toast('คัดลอกผลแล้ว วางใน Excel, LINE หรือเอกสารได้เลย'); }
+  window.SC.liveResults = function resultsModal(t) {
+    const X = TYPES[t.type], r = t.resp || [], sm = summary(t), rows = respRows(t);
+    const ts = r.map(x => +new Date(x.at)).filter(Boolean).sort((a, b) => a - b);
+    const max = Math.max(1, ...sm.rows.map(x => +x[1] || 0));
+    const fn = `ผล${X.name.replace(/\s*\(.*\)/, '')}-${t.title.slice(0, 30).replace(/[\\/:*?"<>|]/g, '')}`;
+    modal({ title: 'ผลกิจกรรม ' + X.name, wide: true, body: `<div class="lr">
+      <div class="lr-head" style="--a:${TC[t.type]}"><span class="lr-ico">${ic(X.icon)}</span><div><h3>${esc(t.title)}</h3><p class="small muted-text">${esc(courseLabel(t.courseId))} · ${t.open === false ? 'ปิดรับแล้ว' : 'เปิดรับอยู่'}</p></div></div>
+      <div class="lr-stats"><div><b>${r.length}</b><span>${X.verb}ทั้งหมด</span></div><div><b>${ts.length ? dt(ts[0]) : '–'}</b><span>คำตอบแรก</span></div><div><b>${ts.length ? dt(ts[ts.length - 1]) : '–'}</b><span>คำตอบล่าสุด</span></div></div>
+      ${r.length ? `<h4 class="lr-h">สรุปผล</h4><div class="lr-sum">${sm.rows.slice(0, 15).map(x => `<div class="lr-row"><span class="lr-l">${esc(x[0])}</span><span class="lr-bar"><i style="width:${(+x[1] || 0) / max * 100}%;background:${TC[t.type]}"></i></span><b>${x[1]}</b>${x[2] !== '' ? `<small>${x[2]}%</small>` : ''}</div>`).join('')}${sm.rows.length > 15 ? `<p class="small muted-text">และอีก ${sm.rows.length - 15} คำ (ดูทั้งหมดในไฟล์ Excel)</p>` : ''}</div>
+      <h4 class="lr-h">${X.verb}ทั้งหมด (${r.length})</h4><div class="table-wrap lr-tbl"><table class="tbl"><thead><tr>${rows[0].map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.slice(1).reverse().map(x => `<tr>${x.map((c, k) => `<td class="${k ? 'wrap' : 'num mono'}">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <p class="small muted-text mt-s">${t.type === 'livewall' ? 'ชื่อเป็นชื่อที่นักศึกษาพิมพ์เอง (เว้นว่างได้)' : 'กิจกรรมนี้ไม่เก็บชื่อผู้ตอบ เพื่อให้นักศึกษากล้าตอบตรง ๆ'}</p>` : `<div class="empty">${ic(X.icon)}<p>ยังไม่มี${X.verb}ในหัวข้อนี้</p></div>`}</div>`,
+      foot: `<a class="btn btn-ghost" href="#/tools/${t.type}?t=${t.id}" data-close>${ic('screen')}เปิดขึ้นจอ</a><span class="grow"></span><button class="btn btn-ghost" id="lrCp" ${r.length ? '' : 'disabled'}>${ic('copy')}คัดลอกสรุป</button><button class="btn btn-ghost" id="lrSx" ${r.length ? '' : 'disabled'}>${ic('download')}Excel สรุปผล</button><button class="btn btn-primary" id="lrXp" ${r.length ? '' : 'disabled'}>${ic('download')}Excel คำตอบทั้งหมด</button>`,
+      onMount: (el) => {
+        el.querySelector('#lrCp').onclick = () => copyTxt(`${X.name}: ${t.title}\n${courseLabel(t.courseId)} · ${r.length} ${X.verb}\n\n` + sm.rows.map(x => `${x[0]}\t${x[1]}${x[2] !== '' ? '\t' + x[2] + '%' : ''}`).join('\n'));
+        el.querySelector('#lrSx').onclick = () => window.SC.exportRows(fn + '-สรุป', [sm.head.filter(Boolean), ...sm.rows.map(x => x.slice(0, sm.head.filter(Boolean).length))]);
+        el.querySelector('#lrXp').onclick = () => window.SC.exportRows(fn, rows);
+      } });
+  };
   /* ---------- รายการหัวข้อในหน้ากิจกรรมในชั้นเรียน ---------- */
   let filt = '';
   window.SC.liveTopicsPanel = (host, only) => {
@@ -68,11 +105,12 @@
       const xs = all.filter(t => !filt || t.courseId === filt || (filt === '_all' && !t.courseId));
       const cs = [...new Set(all.map(t => t.courseId).filter(Boolean))];
       host.innerHTML = `<section class="card mb lt-panel"><div class="card-head">${ic('sparkles')}<h3>${only ? 'หัวข้อ ' + TYPES[only].name + ' ทั้งหมดของฉัน' : 'หัวข้อกิจกรรมสดของฉัน'}</h3><select class="input input-sm" id="ltf" style="width:auto;margin-left:auto"><option value="">ทุกหัวข้อ (${all.length})</option>${cs.map(c => `<option value="${c}" ${filt === c ? 'selected' : ''}>${esc(courseLabel(c))}</option>`).join('')}<option value="_all" ${filt === '_all' ? 'selected' : ''}>ใช้ได้ทุกรายวิชา</option></select>${window.SC.viewToggle('livetopics')}<button class="btn btn-primary btn-sm" id="ltn">${ic('plus')}สร้างหัวข้อ</button></div>
-        ${xs.length && window.SC.viewOf('livetopics') === 'grid' ? `<div class="grid g3 card-pad">${xs.map(t => `<article class="card"><div class="card-pad"><div class="flex mb"><span class="badge b-grey">${TYPES[t.type].name}</span>${t.open === false ? '<span class="badge b-grey">ปิดรับ</span>' : '<span class="badge b-ok">เปิดรับ</span>'}</div><h3><a href="#/tools/${t.type}?t=${t.id}" style="color:inherit">${esc(t.title)}</a></h3><p class="small muted-text mt-s">${esc(courseLabel(t.courseId))} · ตอบแล้ว ${(t.resp || []).length}</p></div><div class="toolbar" style="border-top:1px solid var(--line-soft);border-bottom:0"><a class="btn btn-primary btn-sm" href="#/tools/${t.type}?t=${t.id}">เปิดใช้</a><span class="grow"></span><button class="icon-btn" data-lq="${t.id}" title="QR ให้นักศึกษา">${ic('qr')}</button><button class="icon-btn" data-le="${t.id}" title="แก้ไข">${ic('edit')}</button><button class="icon-btn" data-ld="${t.id}" title="ลบ">${ic('trash')}</button></div></article>`).join('')}</div>` : xs.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>หัวข้อ</th><th>กิจกรรม</th><th>รายวิชา</th><th class="num">ตอบแล้ว</th><th>สถานะ</th><th class="num">จัดการ</th></tr></thead><tbody>${xs.map(t => `<tr><td class="wrap"><a href="#/tools/${t.type}?t=${t.id}"><b>${esc(t.title)}</b></a></td><td><span class="badge b-grey">${TYPES[t.type].name}</span></td><td class="small">${esc(courseLabel(t.courseId))}</td><td class="num mono">${(t.resp || []).length}</td><td>${t.open === false ? '<span class="badge b-grey">ปิดรับ</span>' : '<span class="badge b-ok">เปิดรับ</span>'}</td><td class="actions-cell"><a class="btn btn-primary btn-sm" href="#/tools/${t.type}?t=${t.id}">เปิดใช้</a><button class="icon-btn" data-lq="${t.id}" title="QR ให้นักศึกษา">${ic('qr')}</button><button class="icon-btn" data-le="${t.id}" title="แก้ไข">${ic('edit')}</button><button class="icon-btn" data-ld="${t.id}" title="ลบ">${ic('trash')}</button></td></tr>`).join('')}</tbody></table></div>`
+        ${xs.length && window.SC.viewOf('livetopics') === 'grid' ? `<div class="grid g3 card-pad">${xs.map(t => `<article class="card"><div class="card-pad"><div class="flex mb"><span class="badge b-grey">${TYPES[t.type].name}</span>${t.open === false ? '<span class="badge b-grey">ปิดรับ</span>' : '<span class="badge b-ok">เปิดรับ</span>'}</div><h3><a href="#/tools/${t.type}?t=${t.id}" style="color:inherit">${esc(t.title)}</a></h3><p class="small muted-text mt-s">${esc(courseLabel(t.courseId))} · ตอบแล้ว ${(t.resp || []).length}</p></div><div class="toolbar" style="border-top:1px solid var(--line-soft);border-bottom:0"><a class="btn btn-primary btn-sm" href="#/tools/${t.type}?t=${t.id}">เปิดใช้</a><span class="grow"></span><button class="btn btn-ghost btn-sm" data-lr="${t.id}">${ic('poll')}ดูผล</button><button class="icon-btn" data-lq="${t.id}" title="QR ให้นักศึกษา">${ic('qr')}</button><button class="icon-btn" data-le="${t.id}" title="แก้ไข">${ic('edit')}</button><button class="icon-btn" data-ld="${t.id}" title="ลบ">${ic('trash')}</button></div></article>`).join('')}</div>` : xs.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>หัวข้อ</th><th>กิจกรรม</th><th>รายวิชา</th><th class="num">ตอบแล้ว</th><th>สถานะ</th><th class="num">จัดการ</th></tr></thead><tbody>${xs.map(t => `<tr><td class="wrap"><a href="#/tools/${t.type}?t=${t.id}"><b>${esc(t.title)}</b></a></td><td><span class="badge b-grey">${TYPES[t.type].name}</span></td><td class="small">${esc(courseLabel(t.courseId))}</td><td class="num mono">${(t.resp || []).length}</td><td>${t.open === false ? '<span class="badge b-grey">ปิดรับ</span>' : '<span class="badge b-ok">เปิดรับ</span>'}</td><td class="actions-cell"><a class="btn btn-primary btn-sm" href="#/tools/${t.type}?t=${t.id}">เปิดใช้</a><button class="btn btn-ghost btn-sm" data-lr="${t.id}">${ic('poll')}ดูผล</button><button class="icon-btn" data-lq="${t.id}" title="QR ให้นักศึกษา">${ic('qr')}</button><button class="icon-btn" data-le="${t.id}" title="แก้ไข">${ic('edit')}</button><button class="icon-btn" data-ld="${t.id}" title="ลบ">${ic('trash')}</button></td></tr>`).join('')}</tbody></table></div>`
           : `<div class="empty">${ic('sparkles')}<p>ยังไม่มีหัวข้อ กด "สร้างหัวข้อ" เพื่อตั้งคำถามของคุณเอง</p></div>`}</section>`;
       $('#ltf', host).onchange = (e) => { filt = e.target.value; draw(); }; window.SC.bindView(host, draw);
       $('#ltn', host).onclick = () => topicForm(null, only || 'wordcloud', (t) => { location.hash = `/tools/${t.type}?t=${t.id}`; });
       $$('[data-lq]', host).forEach(b => b.onclick = () => { const t = byId(b.dataset.lq); qrModal(t.title, `${TYPES[t.type].name} · ${courseLabel(t.courseId)}`, shareHash(t)); });
+      $$('[data-lr]', host).forEach(b => b.onclick = () => window.SC.liveResults(byId(b.dataset.lr)));
       $$('[data-le]', host).forEach(b => b.onclick = () => topicForm(byId(b.dataset.le), null, draw));
       $$('[data-ld]', host).forEach(b => b.onclick = async () => { const t = byId(b.dataset.ld); if (await confirmBox('ลบหัวข้อ', `ลบ “${esc(t.title)}” และคำตอบ ${(t.resp || []).length} รายการ`, 'ลบ')) { D().liveTopics = topics().filter(x => x !== t); save(); draw(); } });
     };
@@ -81,7 +119,6 @@
 
   /* ---------- หน้าใช้งานของอาจารย์ ---------- */
   const cr = (t) => () => `<a href="#/tools">กิจกรรมในชั้นเรียน</a> / <b>${t}</b>`;
-  const TC = { wordcloud: '#2563C9', poll: '#0EA5A4', board: '#F59E0B', livewall: '#E11D48' };
   const DESC = { wordcloud: 'นักศึกษาพิมพ์คำตอบสั้น ๆ คำที่ตอบซ้ำกันมากจะตัวใหญ่ขึ้นบนจอ', poll: 'นักศึกษาเลือกตัวเลือกจากมือถือ ผลโหวตเป็นกราฟขึ้นจอทันที', board: 'นักศึกษาส่งไอเดียเป็นโน้ต แยกตามหมวด ช่วยระดมความคิดทั้งห้อง', livewall: 'นักศึกษาส่งคำถามหรือความเห็นขึ้นจอ อาจารย์ซ่อนข้อความที่ไม่เหมาะสมได้' };
   const TPL = {
     wordcloud: [{ title: 'คำเดียวที่อธิบายบทเรียนวันนี้' }, { title: 'สิ่งที่ยังสงสัยจากบทนี้ (ตอบสั้น ๆ)' }, { title: 'คุณคาดหวังอะไรจากรายวิชานี้' }],
@@ -130,7 +167,7 @@
             <button class="btn ${open ? 'btn-ghost' : 'btn-primary'} lv-tog" id="tog">${open ? ic('lock') + 'ปิดรับ' + X.verb : ic('check') + 'เปิดรับ' + X.verb}</button>
             <p class="small muted-text lv-hint" id="lvSync"></p></section>
           <section class="card wh-panel"><div class="wh-ph"><h3>${ic('sparkles')}หัวข้อ</h3></div>${picker}
-            <div class="lv-meta"><span>สร้างเมื่อ ${esc(new Date(t.at).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }))}</span><button class="btn btn-ghost btn-sm" id="clr">${ic('trash')}ล้าง${X.verb}</button></div></section>
+            <div class="lv-meta"><span>สร้างเมื่อ ${esc(new Date(t.at).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }))}</span><button class="btn btn-ghost btn-sm" id="clr">${ic('trash')}ล้าง${X.verb}</button></div><button class="btn btn-soft lv-res" id="lvRes">${ic('poll')}ดูผลและส่งออก Excel</button></section>
           <section class="card wh-panel lv-try"><div class="wh-ph"><h3>${ic('edit')}ทดลองส่ง${X.verb}</h3></div><div id="ltry"></div></section>
         </aside>
       </div><div id="ltp" class="mt"></div>`;
@@ -139,6 +176,7 @@
     const big = () => qrModal(t.title, `${X.name} · ${courseLabel(t.courseId)}`, shareHash(t));
     $('#qr').onclick = big; $('#qrBig', v).onclick = big;
     $('#cpy', v).onclick = () => copyLink(joinURL(t));
+    $('#lvRes', v).onclick = () => window.SC.liveResults(t);
     $('#tog', v).onclick = () => { t.open = !open; save(); reDraw(); toast(t.open ? 'เปิดรับแล้ว' : 'ปิดรับแล้ว'); };
     $('#clr', v).onclick = async () => { if (!t.resp.length) return toast(`ยังไม่มี${X.verb}`); if (await confirmBox('ล้างคำตอบ', `ลบ${X.verb}ทั้งหมด ${t.resp.length} รายการของหัวข้อนี้`, 'ล้าง')) { t.resp = []; save(); reDraw(); } };
     $('#lvFs', v).onclick = () => { const s = $('#lvS', v); if (document.fullscreenElement) document.exitFullscreen(); else s.requestFullscreen?.(); };
