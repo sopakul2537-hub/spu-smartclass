@@ -131,18 +131,38 @@
 
   /* ---------- Scoreboard ---------- */
   route('/tools/scoreboard', (v) => {
-    const KEY = 'spu-sc-scoreboard'; const NAMES = ['ทีมน้ำเงิน', 'ทีมฟ้า', 'ทีมทอง', 'ทีมแดง', 'ทีมม่วง', 'ทีมเขียว', 'ทีมส้ม', 'ทีมชมพู'];
+    const KEY = 'spu-sc-scoreboard', KEY2 = 'spu-sc-scoreboard-opt'; const NAMES = ['ทีมน้ำเงิน', 'ทีมฟ้า', 'ทีมทอง', 'ทีมแดง', 'ทีมม่วง', 'ทีมเขียว', 'ทีมส้ม', 'ทีมชมพู'];
+    const TH = [['light', 'สว่าง', '#FFFFFF', '#E2E8F0'], ['navy', 'กรมท่า', '#0B1F3A', '#1E4FA8'], ['night', 'ดำ', '#0A0A0F', '#1F2937'], ['green', 'เขียว', '#052E1C', '#0F7A4A'], ['purple', 'ม่วง', '#2A0B4A', '#6D28D9'], ['maroon', 'เลือดหมู', '#3B0A14', '#8E1B33']];
     let teams; try { teams = JSON.parse(localStorage.getItem(KEY)) } catch (e) { teams = null; } if (!Array.isArray(teams) || !teams.length) teams = NAMES.slice(0, 4).map(n => ({ n, s: 0 }));
-    const keep = () => localStorage.setItem(KEY, JSON.stringify(teams));
-    v.innerHTML = back('/tools', 'กระดานคะแนนทีม', '', `<button class="btn btn-ghost" id="rst">รีเซ็ตคะแนน</button>` + `<button class="btn btn-ghost" data-fs>${ic('screen')}เต็มจอ</button>`) + `<div class="sb-bar"><span class="small muted-text">กดชื่อทีมเพื่อแก้ไข · คะแนนจำไว้ในเครื่องนี้</span><span class="grow"></span><button class="btn btn-ghost btn-sm" id="sbDel">ลบทีมสุดท้าย</button><button class="btn btn-soft btn-sm" id="sbAdd">${ic('plus')}เพิ่มทีม</button></div><div class="sb-grid" id="sb"></div>`;
-    const draw = () => { const mx = Math.max(...teams.map(x => x.s));
-      $('#sb').innerHTML = teams.map((x, i) => `<div class="sb-card ${x.s === mx && mx > 0 ? 'lead' : ''}" style="--c:${ACC[i % ACC.length]}"><div class="sb-top">${x.s === mx && mx > 0 ? `<span class="sb-crown">${ic('trophy')}</span>` : ''}<input class="sb-name" data-n="${i}" value="${esc(x.n)}" aria-label="ชื่อทีม ${i + 1}" maxlength="24"></div><div class="sb-score">${x.s}</div><div class="sb-btns"><button class="btn btn-ghost" data-i="${i}" data-d="-1">−1</button><button class="btn btn-primary" data-i="${i}" data-d="1">+1</button><button class="btn btn-soft" data-i="${i}" data-d="5">+5</button><button class="btn btn-soft" data-i="${i}" data-d="10">+10</button></div></div>`).join('');
-      $$('[data-i]').forEach(b => b.onclick = () => { const x = teams[b.dataset.i]; x.s = Math.max(0, x.s + +b.dataset.d); keep(); draw(); });
+    let opt; try { opt = JSON.parse(localStorage.getItem(KEY2)) || {}; } catch (e) { opt = {}; } opt = { title: opt.title || '', theme: opt.theme || 'light', step: opt.step || 1 };
+    let hist = [];
+    const keep = () => { localStorage.setItem(KEY, JSON.stringify(teams)); localStorage.setItem(KEY2, JSON.stringify(opt)); };
+    v.innerHTML = back('/tools', 'กระดานคะแนนทีม', '', `<button class="btn btn-ghost" id="sbFs">${ic('screen')}เต็มจอ</button>`) + `<section class="card sb-tools"><input class="input sb-title-in" id="sbT" placeholder="ชื่อการแข่งขัน เช่น ตอบคำถามท้ายบทที่ 4" value="${esc(opt.title)}" maxlength="80">
+        <div class="sb-tg"><span class="small muted-text">ปุ่มคะแนนพิเศษ</span><div class="seg sb-steps">${[2, 3, 5, 20].map(x => `<button type="button" data-step="${x}" class="${x === opt.step ? 'on' : ''}">±${x}</button>`).join('')}</div></div>
+        <div class="sb-tg"><span class="small muted-text">โทนสี</span>${TH.map(([k, n, a, b]) => `<button type="button" class="ec-sw ${k === opt.theme ? 'on' : ''}" data-th="${k}" title="${n}" aria-label="โทนสี${n}" style="background:linear-gradient(135deg,${a},${b})"></button>`).join('')}</div>
+        <span class="grow"></span><button class="btn btn-ghost btn-sm" id="undo" disabled>ย้อนกลับ</button><button class="btn btn-ghost btn-sm" id="sbDel">ลบทีม</button><button class="btn btn-soft btn-sm" id="sbAdd">${ic('plus')}เพิ่มทีม</button><button class="btn btn-ghost btn-sm" id="rst">รีเซ็ตคะแนน</button>${resBtns('sb').replace(/disabled/g, '')}</section>
+      <section class="sb-stage" id="sbS" data-theme="${opt.theme}"><div class="sb-head"><h2 id="sbH"></h2><span class="sb-hint">คลิกชื่อทีมเพื่อแก้ไข · คะแนนจำไว้ในเครื่องนี้</span></div><div class="sb-grid" id="sb"></div></section>`;
+    const rankOf = () => { const sorted = [...new Set(teams.map(x => x.s))].sort((a, b) => b - a); return (s) => sorted.indexOf(s) + 1; };
+    const draw = () => { const mx = Math.max(...teams.map(x => x.s)); const rk = rankOf(); const st = opt.step;
+      $('#sbH').textContent = opt.title; $('#sbH').hidden = !opt.title;
+      $('#sb').style.setProperty('--n', teams.length);
+      $('#sb').innerHTML = teams.map((x, i) => { const r = rk(x.s); const lead = x.s === mx && mx > 0;
+        return `<div class="sb-card ${lead ? 'lead' : ''}" style="--c:${ACC[i % ACC.length]}"><div class="sb-top"><span class="sb-rank">${mx > 0 ? (lead ? ic('trophy') : 'อันดับ ' + r) : 'ทีม ' + (i + 1)}</span></div><input class="sb-name" data-n="${i}" value="${esc(x.n)}" aria-label="ชื่อทีม ${i + 1}" maxlength="24"><div class="sb-score">${x.s}</div><div class="sb-meter"><i style="width:${mx > 0 ? x.s / mx * 100 : 0}%"></i></div><div class="sb-btns"><button class="btn sb-plus" data-i="${i}" data-d="1">+1</button><button class="btn sb-plus2" data-i="${i}" data-d="${st}">+${st}</button><button class="btn sb-minus" data-i="${i}" data-d="-1">−1</button><button class="btn sb-minus" data-i="${i}" data-d="-${st}">−${st}</button></div></div>`; }).join('');
+      $$('[data-i]').forEach(b => b.onclick = () => { const x = teams[b.dataset.i]; const before = x.s; x.s = Math.max(0, x.s + +b.dataset.d); if (x.s !== before) hist.push([+b.dataset.i, before]); keep(); draw(); });
       $$('[data-n]').forEach(inp => inp.onchange = () => { teams[inp.dataset.n].n = inp.value.trim() || NAMES[inp.dataset.n % NAMES.length]; keep(); });
-      $('#sbDel').disabled = teams.length <= 2; $('#sbAdd').disabled = teams.length >= 8; };
-    $('#sbAdd').onclick = () => { teams.push({ n: NAMES[teams.length % NAMES.length], s: 0 }); keep(); draw(); };
-    $('#sbDel').onclick = () => { teams.pop(); keep(); draw(); };
-    $('#rst').onclick = async () => { if (await confirmBox('รีเซ็ตคะแนน', 'ตั้งคะแนนทุกทีมกลับเป็น 0', 'รีเซ็ต')) { teams.forEach(x => x.s = 0); keep(); draw(); } }; draw();
+      $('#sbDel').disabled = teams.length <= 2; $('#sbAdd').disabled = teams.length >= 8; $('#undo').disabled = !hist.length; };
+    $('#sbT').oninput = (e) => { opt.title = e.target.value; keep(); draw(); };
+    $$('[data-step]').forEach(b => b.onclick = () => { opt.step = +b.dataset.step; $$('[data-step]').forEach(x => x.classList.toggle('on', x === b)); keep(); draw(); });
+    $$('[data-th]').forEach(b => b.onclick = () => { opt.theme = b.dataset.th; $$('[data-th]').forEach(x => x.classList.toggle('on', x === b)); $('#sbS').dataset.theme = opt.theme; keep(); });
+    $('#undo').onclick = () => { const h = hist.pop(); if (h && teams[h[0]]) { teams[h[0]].s = h[1]; keep(); } draw(); };
+    $('#sbAdd').onclick = () => { teams.push({ n: NAMES[teams.length % NAMES.length], s: 0 }); hist = []; keep(); draw(); };
+    $('#sbDel').onclick = () => { teams.pop(); hist = []; keep(); draw(); };
+    $('#rst').onclick = async () => { if (await confirmBox('รีเซ็ตคะแนน', 'ตั้งคะแนนทุกทีมกลับเป็น 0', 'รีเซ็ต')) { teams.forEach(x => x.s = 0); hist = []; keep(); draw(); } };
+    const ranked = () => { const rk = rankOf(); return teams.map(x => ({ ...x, r: rk(x.s) })).sort((a, b) => a.r - b.r); };
+    $('#sbCopy').onclick = () => copyText((opt.title || 'ผลคะแนนทีม') + '\n' + ranked().map(x => `${x.r}. ${x.n} ${x.s} คะแนน`).join('\n'));
+    $('#sbXp').onclick = () => exportRows(`คะแนนทีม-${fileDay()}`, [['อันดับ', 'ทีม', 'คะแนน'], ...ranked().map(x => [x.r, x.n, x.s])]);
+    $('#sbFs').onclick = () => document.fullscreenElement ? document.exitFullscreen?.() : $('#sbS').requestFullscreen?.().catch(() => toast('เบราว์เซอร์นี้ไม่รองรับโหมดเต็มจอ', 'err'));
+    draw();
   }, { nav: '/tools', crumbs: cr('กระดานคะแนนทีม') });
 
   /* ---------- Timer ---------- */
