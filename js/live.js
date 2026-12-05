@@ -1,7 +1,7 @@
 /* กิจกรรมสด: Word Cloud, Live Poll, Brainstorm Board, แชตสด
    อาจารย์สร้างหัวข้อเอง (ผูกกับรายวิชาได้) เก็บไว้ใช้ซ้ำ และให้นักศึกษาตอบผ่าน QR ที่หน้า #/l/<id> */
 (function () {
-  const { ic, $, $$, esc, fmtTime, uid, toast, modal, confirmBox, qrModal, D, route, pageHead, save } = window.SC;
+  const { ic, $, $$, esc, fmtTime, uid, toast, modal, confirmBox, qrModal, qrSVG, D, route, pageHead, save } = window.SC;
   const ACC = ['#2563C9', '#0EA5A4', '#F59E0B', '#E11D48', '#7C3AED', '#16A34A', '#0284C7', '#EA580C'];
   const COL = ['#2563C9', '#0E7490', '#4338CA', '#0F766E', '#B45309', '#BE185D'];
   const BAD = /(โง่|ควาย|เหี้ย|สัส|fuck|shit)/i;
@@ -81,68 +81,136 @@
 
   /* ---------- หน้าใช้งานของอาจารย์ ---------- */
   const cr = (t) => () => `<a href="#/tools">กิจกรรมในชั้นเรียน</a> / <b>${t}</b>`;
+  const TC = { wordcloud: '#2563C9', poll: '#0EA5A4', board: '#F59E0B', livewall: '#E11D48' };
+  const DESC = { wordcloud: 'นักศึกษาพิมพ์คำตอบสั้น ๆ คำที่ตอบซ้ำกันมากจะตัวใหญ่ขึ้นบนจอ', poll: 'นักศึกษาเลือกตัวเลือกจากมือถือ ผลโหวตเป็นกราฟขึ้นจอทันที', board: 'นักศึกษาส่งไอเดียเป็นโน้ต แยกตามหมวด ช่วยระดมความคิดทั้งห้อง', livewall: 'นักศึกษาส่งคำถามหรือความเห็นขึ้นจอ อาจารย์ซ่อนข้อความที่ไม่เหมาะสมได้' };
+  const TPL = {
+    wordcloud: [{ title: 'คำเดียวที่อธิบายบทเรียนวันนี้' }, { title: 'สิ่งที่ยังสงสัยจากบทนี้ (ตอบสั้น ๆ)' }, { title: 'คุณคาดหวังอะไรจากรายวิชานี้' }],
+    poll: [{ title: 'วันนี้เข้าใจเนื้อหามากแค่ไหน', options: ['เข้าใจทั้งหมด', 'เข้าใจเกือบทั้งหมด', 'ยังงงบางส่วน', 'ยังไม่เข้าใจ'] }, { title: 'ความเร็วในการสอนวันนี้', options: ['ช้าไป', 'พอดี', 'เร็วไป'] }, { title: 'รูปแบบงานกลุ่มที่อยากทำ', options: ['รายงาน', 'นำเสนอหน้าห้อง', 'คลิปวิดีโอ', 'โปสเตอร์'] }],
+    board: [{ title: 'วิเคราะห์ SWOT ของธุรกิจกรณีศึกษา', cats: ['จุดแข็ง', 'จุดอ่อน', 'โอกาส', 'อุปสรรค'] }, { title: 'ทบทวนรายวิชา: เริ่มทำ / หยุดทำ / ทำต่อ', cats: ['เริ่มทำ', 'หยุดทำ', 'ทำต่อ'] }, { title: 'ไอเดียโครงงานกลุ่ม', cats: ['ไอเดียหลัก', 'ต้นทุนต่ำ', 'ระยะยาว'] }],
+    livewall: [{ title: 'ถาม–ตอบระหว่างเรียน' }, { title: 'ความรู้สึกหลังเรียนวันนี้' }, { title: 'คำถามที่อยากถามวิทยากร' }],
+  };
+  const joinURL = (t) => window.SC.baseURL() + (window.SC.wsHash ? window.SC.wsHash(shareHash(t)) : shareHash(t));
+  const shortJoin = (t) => joinURL(t).replace(/^https?:\/\//, '').replace(/\?w=.*$/, '');
+  async function copyLink(s) { try { await navigator.clipboard.writeText(s); } catch (e) { } toast('คัดลอกลิงก์แล้ว'); }
+  let liveTimer = 0;
+
+  function landing(type, v) {
+    const X = TYPES[type];
+    v.innerHTML = pageHead({ title: X.name, back: '/tools' }) + `<section class="card lv-hero" style="--a:${TC[type]}">
+      <div class="lv-hico">${ic(X.icon)}</div><h2>${X.name}</h2><p class="lv-hd">${DESC[type]}</p>
+      <ol class="lv-steps"><li><b>1</b><span>ตั้งคำถามหรือหัวข้อ</span></li><li><b>2</b><span>นักศึกษาสแกน QR บนจอ</span></li><li><b>3</b><span>${X.verb}ขึ้นจอทันที</span></li></ol>
+      <button class="btn btn-primary btn-lg" id="tnew">${ic('plus')}สร้างหัวข้อของฉัน</button>
+      <div class="lv-tpl"><span class="small">หรือเริ่มเร็วจากตัวอย่าง</span><div>${TPL[type].map((x, i) => `<button class="lv-chip" data-tpl="${i}">${esc(x.title)}</button>`).join('')}</div></div></section>`;
+    $('#tnew', v).onclick = () => topicForm(null, type, (n) => { location.hash = `/tools/${n.type}?t=${n.id}`; });
+    $$('[data-tpl]', v).forEach(b => b.onclick = () => { const x = TPL[type][+b.dataset.tpl]; const t = { id: uid('lt'), type, courseId: '', open: true, resp: [], at: new Date().toISOString(), ...JSON.parse(JSON.stringify(x)) }; topics().unshift(t); save(); toast('สร้างหัวข้อจากตัวอย่างแล้ว แก้ไขได้ภายหลัง'); location.hash = `/tools/${type}?t=${t.id}`; });
+  }
+
   function teacherPage(type, v, q, body) {
+    clearInterval(liveTimer);
     const list = topics().filter(t => t.type === type);
     const t = byId(q.t) && byId(q.t).type === type ? byId(q.t) : list[0];
     const X = TYPES[type];
-    const picker = `<select class="input" id="tsel" aria-label="เลือกหัวข้อ" style="max-width:340px">${list.map(x => `<option value="${x.id}" ${x === t ? 'selected' : ''}>${esc(x.title)}${x.courseId ? ' · ' + esc(courseLabel(x.courseId)) : ''}</option>`).join('')}<option value="_new">+ สร้างหัวข้อใหม่</option></select>`;
-    if (!t) { v.innerHTML = pageHead({ title: X.name, back: '/tools' }) + `<div class="card empty">${ic(X.icon)}<h3>ยังไม่มีหัวข้อ${X.name}</h3><p class="muted-text">สร้างหัวข้อเพื่อตั้งคำถามของคุณเอง แล้วให้นักศึกษาสแกน QR เข้ามาตอบ</p><button class="btn btn-primary mt-s" id="tnew">${ic('plus')}สร้างหัวข้อ</button></div>`;
-      $('#tnew', v).onclick = () => topicForm(null, type, (n) => { location.hash = `/tools/${n.type}?t=${n.id}`; }); return; }
+    if (!t) return landing(type, v);
     t.resp = t.resp || [];
+    const picker = `<select class="input" id="tsel" aria-label="เลือกหัวข้อ">${list.map(x => `<option value="${x.id}" ${x === t ? 'selected' : ''}>${esc(x.title)}${x.courseId ? ' · ' + esc(courseLabel(x.courseId)) : ''}</option>`).join('')}<option value="_new">+ สร้างหัวข้อใหม่</option></select>`;
     const reDraw = () => teacherPage(type, v, { t: t.id }, body);
-    v.innerHTML = pageHead({ title: X.name, sub: `${X.ask}: “${t.title}”`, back: '/tools', actions: `<button class="btn btn-ghost" id="tedit">${ic('edit')}แก้ไขหัวข้อ</button><button class="btn btn-ghost" id="qr">${ic('qr')}QR ให้นักศึกษา</button><button class="btn btn-primary" id="tog">${t.open === false ? 'เปิดรับ' + X.verb : 'ปิดรับ' + X.verb}</button>${type === 'poll' || type === 'board' ? `<button class="btn btn-ghost" data-fs title="เต็มจอ" aria-label="เต็มจอ">${ic('screen')}</button>` : ''}` }) +
-      `<div class="toolbar lt-bar"><span class="small muted-text">หัวข้อ</span>${picker}<span class="badge ${t.open === false ? 'b-grey' : 'b-ok'}">${t.open === false ? 'ปิดรับ' : 'เปิดรับ'}</span><span class="small muted-text">${esc(courseLabel(t.courseId))}</span><span class="grow"></span><button class="btn btn-ghost btn-sm" id="clr">ล้าง${X.verb}ทั้งหมด</button></div><div id="lbody"></div><div id="ltp" class="mt"></div>`;
+    const open = t.open !== false;
+    v.innerHTML = pageHead({ title: X.name, sub: esc(courseLabel(t.courseId)), back: '/tools', actions: `<button class="btn btn-ghost" id="tedit">${ic('edit')}แก้ไขหัวข้อ</button><button class="btn btn-ghost" id="qr">${ic('qr')}QR ขึ้นจอ</button>` }) +
+      `<div class="lv-layout" style="--a:${TC[type]}">
+        <section class="lv-stage lv-${type}" id="lvS">
+          <div class="lv-top"><span class="lv-kind">${ic(X.icon)}${X.name}</span><span class="lv-on ${open ? '' : 'off'}">${open ? 'กำลังเปิดรับ' + X.verb : 'ปิดรับ' + X.verb + 'แล้ว'}</span><span class="grow"></span><span class="lv-cnt"><b id="lvN">0</b> ${X.verb}</span><button class="lv-fs" id="lvFs" title="เต็มจอ" aria-label="เต็มจอ">${ic('screen')}</button></div>
+          <h2 class="lv-q">${esc(t.title)}</h2>
+          <div class="lv-body" id="lbody"></div>
+          <div class="lv-foot"><span class="lv-mqr">${qrSVG(joinURL(t), 92, { logo: false })}</span><span><b>สแกนเพื่อร่วมกิจกรรม</b><br>${esc(shortJoin(t))}</span></div>
+        </section>
+        <aside class="lv-side">
+          <section class="card wh-panel lv-join"><div class="wh-ph"><h3>${ic('qr')}ให้นักศึกษาเข้าร่วม</h3></div>
+            <button class="lv-qr" id="qrBig" title="แสดง QR ขนาดใหญ่">${qrSVG(joinURL(t), 200)}</button>
+            <div class="lv-url"><span title="${esc(joinURL(t))}">${esc(shortJoin(t))}</span><button class="btn btn-soft btn-sm" id="cpy">${ic('copy')}คัดลอก</button></div>
+            <button class="btn ${open ? 'btn-ghost' : 'btn-primary'} lv-tog" id="tog">${open ? ic('lock') + 'ปิดรับ' + X.verb : ic('check') + 'เปิดรับ' + X.verb}</button>
+            <p class="small muted-text lv-hint" id="lvSync"></p></section>
+          <section class="card wh-panel"><div class="wh-ph"><h3>${ic('sparkles')}หัวข้อ</h3></div>${picker}
+            <div class="lv-meta"><span>สร้างเมื่อ ${esc(new Date(t.at).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }))}</span><button class="btn btn-ghost btn-sm" id="clr">${ic('trash')}ล้าง${X.verb}</button></div></section>
+          <section class="card wh-panel lv-try"><div class="wh-ph"><h3>${ic('edit')}ทดลองส่ง${X.verb}</h3></div><div id="ltry"></div></section>
+        </aside>
+      </div><div id="ltp" class="mt"></div>`;
     $('#tsel', v).onchange = (e) => { if (e.target.value === '_new') { e.target.value = t.id; topicForm(null, type, (n) => { location.hash = `/tools/${n.type}?t=${n.id}`; }); } else location.hash = `/tools/${type}?t=${e.target.value}`; };
     $('#tedit').onclick = () => topicForm(t, null, (n) => { if (n.type !== type) location.hash = `/tools/${n.type}?t=${n.id}`; else reDraw(); });
-    $('#qr').onclick = () => qrModal(t.title, `${X.name} · ${courseLabel(t.courseId)}`, shareHash(t));
-    $('#tog').onclick = () => { t.open = t.open === false; save(); reDraw(); toast(t.open ? 'เปิดรับแล้ว' : 'ปิดรับแล้ว'); };
-    $('#clr', v).onclick = async () => { if (!t.resp.length) return; if (await confirmBox('ล้างคำตอบ', `ลบ${X.verb}ทั้งหมด ${t.resp.length} รายการของหัวข้อนี้`, 'ล้าง')) { t.resp = []; save(); reDraw(); } };
+    const big = () => qrModal(t.title, `${X.name} · ${courseLabel(t.courseId)}`, shareHash(t));
+    $('#qr').onclick = big; $('#qrBig', v).onclick = big;
+    $('#cpy', v).onclick = () => copyLink(joinURL(t));
+    $('#tog', v).onclick = () => { t.open = !open; save(); reDraw(); toast(t.open ? 'เปิดรับแล้ว' : 'ปิดรับแล้ว'); };
+    $('#clr', v).onclick = async () => { if (!t.resp.length) return toast(`ยังไม่มี${X.verb}`); if (await confirmBox('ล้างคำตอบ', `ลบ${X.verb}ทั้งหมด ${t.resp.length} รายการของหัวข้อนี้`, 'ล้าง')) { t.resp = []; save(); reDraw(); } };
+    $('#lvFs', v).onclick = () => { const s = $('#lvS', v); if (document.fullscreenElement) document.exitFullscreen(); else s.requestFullscreen?.(); };
     const add = (r) => { if (t.open === false) { toast('ปิดรับแล้ว', 'err'); return false; } if (t.resp.length >= MAX_RESP) { toast('ครบจำนวนสูงสุดแล้ว', 'err'); return false; } t.resp.push({ ...r, at: new Date().toISOString() }); save(); return true; };
-    body($('#lbody', v), t, add, reDraw);
+    const stage = $('#lbody', v);
+    const shown = () => t.resp.filter(r => !r.hide).length;
+    const ctl = body(stage, t, add, $('#ltry', v), (n) => { $('#lvN', v).textContent = n == null ? shown() : n; });
+    // อัปเดตสด: ดึงคำตอบจากคลาวด์ทุก 3 วินาที แล้ววาดผลใหม่เฉพาะเมื่อมีการเปลี่ยนแปลง
+    const cloud = window.SC.cloud; const sig = () => { const x = byId(t.id); return x ? x.resp.length + ':' + x.resp.filter(r => r.hide).length : ''; };
+    let last = sig();
+    $('#lvSync', v).innerHTML = cloud && cloud.liveReady && cloud.liveReady() ? '<i class="lv-dot"></i>ผลอัปเดตอัตโนมัติทุก 3 วินาที' : 'ล็อกอินคลาวด์ในหน้าตั้งค่าเพื่อรับคำตอบจากมือถือนักศึกษา';
+    liveTimer = setInterval(async () => {
+      if (!document.body.contains(stage)) return clearInterval(liveTimer);
+      if (document.hidden) return;
+      try { if (cloud && cloud.liveReady && cloud.liveReady()) await cloud.pullInbox(); } catch (e) { }
+      const cur = byId(t.id); if (!cur) return clearInterval(liveTimer);
+      if (cur !== t) return reDraw();
+      const s = sig(); if (s !== last) { last = s; ctl.draw(); }
+    }, 3000);
     window.SC.liveTopicsPanel($('#ltp', v), type);
   }
 
-  route('/tools/wordcloud', (v, p, q) => teacherPage('wordcloud', v, q, (b, t, add) => {
-    b.innerHTML = `<div class="grid g3"><section class="card span2"><div class="card-head">${ic('cloud')}<h3>ผลลัพธ์</h3><span class="badge b-blue">${t.resp.length}&nbsp;คำตอบ</span><button class="btn btn-ghost btn-sm" id="fs" style="margin-left:auto">เต็มจอ</button></div><div class="cloud" id="cloud"></div></section><section class="card card-pad"><h3 class="mb">ทดลองส่งคำตอบ</h3><form id="wf" class="row"><input class="input grow" id="w" maxlength="30" placeholder="พิมพ์คำตอบสั้น ๆ"><button class="btn btn-primary">ส่ง</button></form><p class="small muted-text mt-s">นักศึกษาสแกน QR แล้วพิมพ์คำตอบจากมือถือ</p></section></div>`;
-    const draw = () => { const words = {}; t.resp.forEach(r => { const w = String(r.t || '').trim(); if (w) words[w] = (words[w] || 0) + 1; }); const max = Math.max(1, ...Object.values(words));
-      $('#cloud', b).innerHTML = Object.entries(words).sort((a, c) => c[1] - a[1]).map(([w, n]) => `<span style="font-size:${16 + n / max * 40}px" title="${n} คำตอบ">${esc(w)}</span>`).join('') || '<span class="muted-text" style="font-size:14px">ยังไม่มีคำตอบ</span>'; };
-    $('#wf', b).onsubmit = (e) => { e.preventDefault(); const w = $('#w', b).value.trim(); if (!w) return; if (add({ t: w })) { $('#w', b).value = ''; draw(); b.querySelector('.badge').innerHTML = `${t.resp.length}&nbsp;คำตอบ`; } };
-    $('#fs', b).onclick = () => $('#cloud', b).closest('.card').requestFullscreen?.();
-    draw();
+  route('/tools/wordcloud', (v, p, q) => teacherPage('wordcloud', v, q, (b, t, add, tryEl, setN) => {
+    tryEl.innerHTML = `<form id="wf" class="row"><input class="input grow" id="w" maxlength="30" placeholder="พิมพ์คำตอบสั้น ๆ"><button class="btn btn-primary">ส่ง</button></form><p class="small muted-text mt-s">นักศึกษาพิมพ์คำตอบจากมือถือ คำที่ซ้ำกันจะรวมเป็นคำเดียว</p>`;
+    const PAL = ['#93C5FD', '#FDE68A', '#F9A8D4', '#6EE7B7', '#C4B5FD', '#FDBA74', '#FFFFFF'];
+    const draw = () => { const words = {}; t.resp.forEach(r => { const w = String(r.t || '').trim(); if (w) words[w] = (words[w] || 0) + 1; }); const es = Object.entries(words).sort((a, c) => c[1] - a[1]); const max = Math.max(1, ...Object.values(words)); setN(t.resp.length);
+      if (!es.length) { b.innerHTML = waitBox(t, 'พิมพ์คำตอบสั้น ๆ จากมือถือ'); return; }
+      // คำที่ตอบมากที่สุดอยู่กลาง แล้วสลับซ้ายขวา
+      const ord = []; es.forEach((x, i) => i % 2 ? ord.push(x) : ord.unshift(x));
+      b.innerHTML = `<div class="lv-cloud">${ord.map(([w, n]) => { const k = es.findIndex(x => x[0] === w); return `<span style="font-size:${(1 + n / max * 3.2).toFixed(2)}em;color:${PAL[k % PAL.length]}" title="${n} คำตอบ">${esc(w)}${n > 1 ? `<sup>${n}</sup>` : ''}</span>`; }).join('')}</div>`; };
+    $('#wf', tryEl).onsubmit = (e) => { e.preventDefault(); const w = $('#w', tryEl).value.trim(); if (!w) return; if (add({ t: w })) { $('#w', tryEl).value = ''; draw(); } };
+    draw(); return { draw };
   }), { nav: '/tools', crumbs: cr('Word Cloud') });
 
-  route('/tools/poll', (v, p, q) => teacherPage('poll', v, q, (b, t, add) => {
+  route('/tools/poll', (v, p, q) => teacherPage('poll', v, q, (b, t, add, tryEl, setN) => {
     const opts = t.options || [];
-    b.innerHTML = `<div class="grid g3"><section class="card card-pad span2"><div class="flex mb" style="justify-content:space-between"><h3>ผลโหวต</h3><span class="badge b-blue" id="pc"></span></div><div id="res"></div></section><section class="card card-pad"><h3 class="mb">ทดลองโหวต</h3><div id="vote" style="display:grid;gap:8px"></div></section></div>`;
-    const draw = () => { const cnt = opts.map((_, i) => t.resp.filter(r => r.o === i).length); const tot = cnt.reduce((s, n) => s + n, 0); $('#pc', b).textContent = `${tot} โหวต`;
-      $('#res', b).innerHTML = opts.map((o, i) => `<div class="poll-row"><div class="top"><span>${esc(o)}</span><b class="mono">${cnt[i]} · ${(tot ? cnt[i] / tot * 100 : 0).toFixed(0)}%</b></div><div class="progress"><i style="width:${tot ? cnt[i] / tot * 100 : 0}%;background:${ACC[i % ACC.length]}"></i></div></div>`).join('');
-      $('#vote', b).innerHTML = opts.map((o, i) => `<button class="btn btn-ghost" data-i="${i}" style="justify-content:flex-start" ${t.open === false ? 'disabled' : ''}>${esc(o)}</button>`).join('');
-      $$('[data-i]', b).forEach(x => x.onclick = () => { if (add({ o: +x.dataset.i })) draw(); }); };
-    draw();
+    const draw = () => { const cnt = opts.map((_, i) => t.resp.filter(r => r.o === i).length); const tot = cnt.reduce((s, n) => s + n, 0), top = Math.max(...cnt); setN(tot);
+      b.innerHTML = (tot ? '' : `<p class="lv-wait1">${ic('qr')}สแกน QR ที่มุมขวาเพื่อเริ่มโหวต</p>`) + `<div class="lv-poll">${opts.map((o, i) => { const pc = tot ? cnt[i] / tot * 100 : 0; return `<div class="lv-pr ${tot && cnt[i] === top ? 'lead' : ''}" style="--c:${ACC[i % ACC.length]}"><div class="lv-pt"><span class="lv-pk">${String.fromCharCode(65 + i)}</span><span class="lv-po">${esc(o)}</span><b>${pc.toFixed(0)}%</b><small>${cnt[i]} โหวต</small></div><div class="lv-pb"><i style="width:${pc}%"></i></div></div>`; }).join('')}</div>`;
+      tryEl.innerHTML = `<div class="lv-vote">${opts.map((o, i) => `<button class="btn btn-ghost" data-i="${i}" ${t.open === false ? 'disabled' : ''}><span class="lv-pk" style="--c:${ACC[i % ACC.length]}">${String.fromCharCode(65 + i)}</span>${esc(o)}</button>`).join('')}</div>`;
+      $$('[data-i]', tryEl).forEach(x => x.onclick = () => { if (add({ o: +x.dataset.i })) draw(); }); };
+    draw(); return { draw };
   }), { nav: '/tools', crumbs: cr('Live Poll') });
 
-  route('/tools/board', (v, p, q) => teacherPage('board', v, q, (b, t, add) => {
+  route('/tools/board', (v, p, q) => teacherPage('board', v, q, (b, t, add, tryEl, setN) => {
     const cats = t.cats && t.cats.length ? t.cats : [];
-    b.innerHTML = `<form id="nf" class="row mb"><input class="input grow" id="tt" maxlength="140" placeholder="เพิ่มไอเดีย">${cats.length ? `<select class="input" id="cc" style="width:auto">${cats.map((c, i) => `<option value="${i}">${esc(c)}</option>`).join('')}</select>` : ''}<button class="btn btn-primary">${ic('plus')}เพิ่มโน้ต</button></form>${cats.length ? `<div class="flex small mb" style="gap:14px;flex-wrap:wrap">${cats.map((c, i) => `<span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${ACC[i % ACC.length]};margin-right:6px"></i>${esc(c)} (${t.resp.filter(r => (r.c || 0) === i).length})</span>`).join('')}</div>` : ''}<div class="grid g4" id="wall"></div>`;
-    const draw = () => { $('#wall', b).innerHTML = t.resp.map((n, i) => `<div class="card card-pad" style="border-top:4px solid ${ACC[(n.c || 0) % ACC.length]};min-height:110px;position:relative"><p>${esc(n.t)}</p>${n.n ? `<p class="small muted-text mt-s">${esc(n.n)}</p>` : ''}<button class="icon-btn" data-d="${i}" style="position:absolute;right:6px;bottom:6px" aria-label="ลบโน้ต">${ic('x')}</button></div>`).join('') || '<div class="card empty" style="grid-column:1/-1">ยังไม่มีไอเดีย</div>';
+    tryEl.innerHTML = `<form id="nf"><textarea class="input" id="tt" maxlength="140" rows="2" placeholder="เพิ่มไอเดีย"></textarea><div class="row mt-s">${cats.length ? `<select class="input grow" id="cc">${cats.map((c, i) => `<option value="${i}">${esc(c)}</option>`).join('')}</select>` : '<span class="grow"></span>'}<button class="btn btn-primary">${ic('plus')}เพิ่มโน้ต</button></div></form>`;
+    const note = (n) => `<div class="lv-note" style="--c:${ACC[(n.c || 0) % ACC.length]}"><p>${esc(n.t)}</p>${n.n ? `<small>${esc(n.n)}</small>` : ''}<button class="lv-x" data-d="${t.resp.indexOf(n)}" aria-label="ลบโน้ต">${ic('x')}</button></div>`;
+    const draw = () => { setN(t.resp.length);
+      if (!t.resp.length) b.innerHTML = waitBox(t, 'ส่งไอเดียเป็นโน้ตจากมือถือ');
+      else if (cats.length) b.innerHTML = `<div class="lv-cols" style="--n:${cats.length}">${cats.map((c, i) => { const xs = t.resp.filter(r => (r.c || 0) === i); return `<div class="lv-col" style="--c:${ACC[i % ACC.length]}"><div class="lv-ch">${esc(c)}<b>${xs.length}</b></div><div class="lv-notes">${xs.map(note).join('')}</div></div>`; }).join('')}</div>`;
+      else b.innerHTML = `<div class="lv-grid">${t.resp.map(note).join('')}</div>`;
       $$('[data-d]', b).forEach(x => x.onclick = () => { t.resp.splice(+x.dataset.d, 1); save(); draw(); }); };
-    $('#nf', b).onsubmit = (e) => { e.preventDefault(); const s = $('#tt', b).value.trim(); if (!s) return; if (add({ t: s, c: cats.length ? +$('#cc', b).value : 0 })) { $('#tt', b).value = ''; draw(); } };
-    draw();
+    $('#nf', tryEl).onsubmit = (e) => { e.preventDefault(); const s = $('#tt', tryEl).value.trim(); if (!s) return; if (add({ t: s, c: cats.length ? +$('#cc', tryEl).value : 0 })) { $('#tt', tryEl).value = ''; draw(); } };
+    draw(); return { draw };
   }), { nav: '/tools', crumbs: cr('Brainstorm Board') });
 
-  route('/tools/livewall', (v, p, q) => teacherPage('livewall', v, q, (b, t, add) => {
+  route('/tools/livewall', (v, p, q) => teacherPage('livewall', v, q, (b, t, add, tryEl, setN) => {
     let mod = true;
-    b.innerHTML = `<div class="grid g3"><section class="card span2 live-wall" id="wall"><div class="card-head">${ic('wall')}<h3>ข้อความบนจอ</h3><span class="badge b-blue" id="cnt"></span><button class="btn btn-ghost btn-sm" id="fs" style="margin-left:auto">เต็มจอ</button></div><div class="lw-feed" id="feed"></div></section><section class="card card-pad"><h3 class="mb">ทดลองส่งข้อความ</h3><form id="mf"><div class="field"><label for="n">ชื่อ (เว้นว่างได้)</label><input class="input" id="n" maxlength="20"></div><div class="field"><label for="tx">ข้อความ</label><textarea class="input" id="tx" maxlength="140" style="min-height:80px"></textarea><div class="help"><span id="len">0</span>/140</div></div><button class="btn btn-primary" style="width:100%">ส่งขึ้นจอ</button></form><label class="flex small mt"><input type="checkbox" id="mod" checked> กรองคำไม่สุภาพอัตโนมัติ</label></section></div>`;
-    const draw = () => { const show = t.resp.filter(m => !m.hide); $('#cnt', b).textContent = `${show.length} ข้อความ`;
-      $('#feed', b).innerHTML = t.resp.map((m, i) => [m, i]).reverse().map(([m, i]) => { const n = m.n || 'ไม่ระบุชื่อ'; return `<div class="lw-msg ${m.hide ? 'is-hidden' : ''}" style="--c:${COL[n.length % COL.length]}"><div class="flex" style="justify-content:space-between"><b>${esc(n)}</b><span class="small muted-text">${fmtTime(m.at)}</span></div><p>${esc(m.t)}</p><button class="icon-btn" data-h="${i}" title="${m.hide ? 'แสดง' : 'ซ่อน'}">${ic(m.hide ? 'eye' : 'x')}</button></div>`; }).join('') || '<div class="empty">ยังไม่มีข้อความ</div>';
+    tryEl.innerHTML = `<form id="mf"><input class="input" id="n" maxlength="20" placeholder="ชื่อ (เว้นว่างได้)"><textarea class="input mt-s" id="tx" maxlength="140" rows="2" placeholder="ข้อความ"></textarea><div class="row mt-s"><label class="flex small grow"><input type="checkbox" id="mod" checked> กรองคำไม่สุภาพ</label><span class="small muted-text"><span id="len">0</span>/140</span><button class="btn btn-primary">ส่งขึ้นจอ</button></div></form>`;
+    const draw = () => { setN();
+      if (!t.resp.length) { b.innerHTML = waitBox(t, 'ส่งคำถามหรือความเห็นขึ้นจอ'); return; }
+      b.innerHTML = `<div class="lv-feed">${t.resp.map((m, i) => [m, i]).reverse().map(([m, i]) => { const n = m.n || 'ไม่ระบุชื่อ'; return `<div class="lv-msg ${m.hide ? 'is-hidden' : ''}" style="--c:${COL[n.length % COL.length]}"><div class="lv-mh"><span class="lv-av">${esc(n.slice(0, 1))}</span><b>${esc(n)}</b><small>${fmtTime(m.at)}</small></div><p>${esc(m.t)}</p><button class="lv-x" data-h="${i}" title="${m.hide ? 'แสดง' : 'ซ่อน'}">${ic(m.hide ? 'eye' : 'x')}</button></div>`; }).join('')}</div>`;
       $$('[data-h]', b).forEach(x => x.onclick = () => { const m = t.resp[+x.dataset.h]; m.hide = !m.hide; save(); draw(); }); };
-    $('#tx', b).oninput = (e) => { $('#len', b).textContent = e.target.value.length; };
-    $('#mod', b).onchange = (e) => { mod = e.target.checked; };
-    $('#mf', b).onsubmit = (e) => { e.preventDefault(); const s = $('#tx', b).value.trim(); if (!s) return; const hide = mod && BAD.test(s);
-      if (add({ n: $('#n', b).value.trim().slice(0, 20), t: s, hide })) { if (hide) toast('ข้อความถูกซ่อนเพราะมีคำไม่เหมาะสม', 'err'); $('#tx', b).value = ''; $('#len', b).textContent = 0; draw(); } };
-    $('#fs', b).onclick = () => $('#wall', b).requestFullscreen?.();
-    draw();
+    $('#tx', tryEl).oninput = (e) => { $('#len', tryEl).textContent = e.target.value.length; };
+    $('#mod', tryEl).onchange = (e) => { mod = e.target.checked; };
+    $('#mf', tryEl).onsubmit = (e) => { e.preventDefault(); const s = $('#tx', tryEl).value.trim(); if (!s) return; const hide = mod && BAD.test(s);
+      if (add({ n: $('#n', tryEl).value.trim().slice(0, 20), t: s, hide })) { if (hide) toast('ข้อความถูกซ่อนเพราะมีคำไม่เหมาะสม', 'err'); $('#tx', tryEl).value = ''; $('#len', tryEl).textContent = 0; draw(); } };
+    draw(); return { draw };
   }), { nav: '/tools', crumbs: cr('แชตสด (Live Wall)') });
+
+  // หน้ารอคำตอบแรก: QR ใหญ่กลางจอ
+  function waitBox(t, what) { return `<div class="lv-wait"><div class="lv-wqr">${qrSVG(joinURL(t), 240)}</div><div><h3>สแกนเพื่อเริ่มเลย</h3><p>${what}</p><ol><li>เปิดกล้องโทรศัพท์</li><li>สแกน QR</li><li>${esc(TYPES[t.type].verb)}จะขึ้นจอนี้ทันที</li></ol><code>${esc(shortJoin(t))}</code></div></div>`; }
 
   /* ---------- หน้าของนักศึกษา (สแกน QR) ---------- */
   route('/l/:id', (root, { id }) => {
