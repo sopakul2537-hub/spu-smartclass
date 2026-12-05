@@ -1483,3 +1483,4 @@ table.tbl.multi-tbl th.mt-grade{color:var(--ink);font-weight:700}
 .tiny{font-size:11.5px;line-height:1.35;margin-top:2px}
 .slide-tbl td{vertical-align:top}
 .slide-tbl .input-sm{height:32px}
+.tiny-badge{font-size:11px;padding:1px 7px;margin-left:6px;vertical-align:1px}

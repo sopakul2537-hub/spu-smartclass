@@ -197,6 +197,7 @@
     const refit = () => { const n = fit(); if (n !== per) { const first = (page - 1) * per; per = n; page = Math.floor(first / per) + 1; sessionStorage.setItem('spu-sc-planper', per); draw(true); } };
     let rt; const onRs = () => { if (!b.isConnected) { removeEventListener('resize', onRs); return; } clearTimeout(rt); rt = setTimeout(refit, 150); }; addEventListener('resize', onRs);
     const draw = (noFit) => {
+      syncPlanMaterials(c);
       const all = D().plan[c.id]; const pages = Math.ceil(all.length / per) || 1; page = Math.min(page, pages);
       const rows = all.slice((page - 1) * per, page * per);
       const roundOf = (w) => D().rounds.filter(r => r.courseId === c.id && r.week === w);
@@ -475,22 +476,45 @@
 
   /* ---------------- Materials & announcements ---------------- */
   const CAT_IC = { 'เอกสาร': 'file', 'สไลด์': 'slides', 'วิดีโอ': 'video', 'ลิงก์': 'link', 'ไฟล์อื่น': 'folder' };
+  /* สื่อการสอนจากแผนการสอน: แต่ละรายการในช่อง "สื่อ" ของแต่ละสัปดาห์กลายเป็นสื่อหนึ่งรายการ และตามแผนเมื่อแผนเปลี่ยน */
+  function planMediaItems(c) {
+    const out = [];
+    (D().plan[c.id] || []).forEach(p => { const raw = String(p.media || '').trim(); if (!raw) return; const isSlide = /^สไลด์\s*:/.test(raw);
+      raw.replace(/^สไลด์\s*:\s*/, '').split(/\s*[,;\n]\s*/).map(x => x.trim()).filter(Boolean).forEach(t => {
+        const cat = isSlide || /สไลด์|slide|\.pptx?$|\.key$|\.ppsx$/i.test(t) ? 'สไลด์' : /วิดีโอ|วีดิโอ|video|youtube|youtu\.be|คลิป/i.test(t) ? 'วิดีโอ' : /^https?:\/\//i.test(t) ? 'ลิงก์' : 'เอกสาร';
+        out.push({ key: p.id + '|' + t, title: t, cat, week: p.week, url: /^https?:\/\//i.test(t) ? t : '' }); }); });
+    return out;
+  }
+  function syncPlanMaterials(c) {
+    const list = (D().materials[c.id] = D().materials[c.id] || []); const skip = new Set(c.matSkip || []);
+    const want = planMediaItems(c).filter(x => !skip.has(x.key)); const keys = new Set(want.map(x => x.key)); let changed = false;
+    want.forEach(x => { const m = list.find(m => m.planKey === x.key);
+      if (m) { if (m.week !== x.week) { m.week = x.week; changed = true; } }
+      else { list.push({ id: uid('m'), title: x.title, cat: x.cat, url: x.url || '#', published: false, week: x.week, fromPlan: true, planKey: x.key }); changed = true; } });
+    for (let i = list.length - 1; i >= 0; i--) { const m = list[i]; if (!m.fromPlan || keys.has(m.planKey)) continue;
+      if (m.url && m.url !== '#') { m.fromPlan = false; delete m.planKey; } else list.splice(i, 1); changed = true; }
+    if (changed) save();
+    return changed;
+  }
+  const rememberSkip = (c, items) => { const k = items.filter(m => m.fromPlan && m.planKey).map(m => m.planKey); if (k.length) c.matSkip = [...new Set([...(c.matSkip || []), ...k])]; };
+  window.SC.syncPlanMaterials = syncPlanMaterials;
   function materialsTab(b, c) {
     const sel = new Set(); let wf = 'all';
-    const draw = () => { const all = D().materials[c.id]; const weeks = D().plan[c.id]; const ms = all.filter(m => wf === 'all' || String(m.week || '') === wf);
+    syncPlanMaterials(c);
+    const draw = () => { const all = D().materials[c.id]; const weeks = D().plan[c.id]; const ms = all.filter(m => wf === 'all' || String(m.week || '') === wf).map((m, i) => [m, i]).sort((x, y) => ((+x[0].week || 999) - (+y[0].week || 999)) || x[1] - y[1]).map(x => x[0]);
       const wk = (m) => m.week ? `สัปดาห์ ${m.week}` : '<span class="faint">ไม่ระบุ</span>';
       b.innerHTML = `<section class="card"><div class="toolbar"><h3 class="grow">สื่อการสอน ${all.length} รายการ</h3><select class="input input-sm" id="wf" style="width:auto;flex:0 0 auto;max-width:200px"><option value="all">ทุกสัปดาห์</option>${weeks.map(p => `<option value="${p.week}" ${wf === String(p.week) ? 'selected' : ''}>สัปดาห์ ${p.week}</option>`).join('')}<option value="" ${wf === '' ? 'selected' : ''}>ไม่ระบุสัปดาห์</option></select><button class="btn btn-primary btn-sm" id="add">${ic('plus')}เพิ่มสื่อ</button></div>
         <div class="bulk-bar ${sel.size ? 'on' : ''}"><b>${sel.size}</b> รายการที่เลือก<span class="grow"></span><button class="btn btn-ghost btn-sm" id="bPub">เผยแพร่</button><button class="btn btn-ghost btn-sm" id="bDraft">ย้ายเป็นร่าง</button><button class="btn btn-danger btn-sm" id="bDel">${ic('trash')}ลบที่เลือก</button></div>
-        <div class="table-wrap"><table class="tbl"><thead><tr><th style="width:36px"><input type="checkbox" id="all" aria-label="เลือกทั้งหมด" ${ms.length && ms.every(m => sel.has(m.id)) ? 'checked' : ''}></th><th>ชื่อสื่อ</th><th>หมวด</th><th>สัปดาห์</th><th>สถานะ</th><th class="num">จัดการ</th></tr></thead><tbody>${ms.map(m => `<tr><td><input type="checkbox" data-sel="${m.id}" ${sel.has(m.id) ? 'checked' : ''} aria-label="เลือก"></td><td class="wrap"><div class="flex">${ic(CAT_IC[m.cat] || 'file')}<span>${esc(m.title)}</span></div></td><td class="small">${esc(m.cat)}</td><td class="small">${wk(m)}</td><td>${m.published ? '<span class="badge b-ok">เผยแพร่</span>' : '<span class="badge b-grey">ร่าง</span>'}</td><td class="actions-cell"><a class="btn btn-soft btn-sm" href="${esc(m.url)}" target="_blank" rel="noopener">${ic('eye')}เปิด</a><button class="btn btn-ghost btn-sm" data-e="${m.id}">แก้ไข</button><button class="btn btn-ghost btn-sm" data-t="${m.id}">${m.published ? 'ยกเลิกเผยแพร่' : 'เผยแพร่'}</button><button class="icon-btn" data-d="${m.id}" aria-label="ลบ">${ic('trash')}</button></td></tr>`).join('') || `<tr><td colspan="6"><div class="empty">${ic('folder')}<p>ยังไม่มีสื่อในหมวดนี้</p></div></td></tr>`}</tbody></table></div></section>`;
+        <div class="table-wrap"><table class="tbl"><thead><tr><th style="width:36px"><input type="checkbox" id="all" aria-label="เลือกทั้งหมด" ${ms.length && ms.every(m => sel.has(m.id)) ? 'checked' : ''}></th><th>ชื่อสื่อ</th><th>หมวด</th><th>สัปดาห์</th><th>สถานะ</th><th class="num">จัดการ</th></tr></thead><tbody>${ms.map(m => `<tr><td><input type="checkbox" data-sel="${m.id}" ${sel.has(m.id) ? 'checked' : ''} aria-label="เลือก"></td><td class="wrap"><div class="flex">${ic(CAT_IC[m.cat] || 'file')}<span>${esc(m.title)}${m.fromPlan ? ' <span class="badge b-blue tiny-badge" title="ดึงมาจากช่องสื่อในแผนการสอน">จากแผนการสอน</span>' : ''}</span></div></td><td class="small">${esc(m.cat)}</td><td class="small">${wk(m)}</td><td>${m.published ? '<span class="badge b-ok">เผยแพร่</span>' : '<span class="badge b-grey">ร่าง</span>'}</td><td class="actions-cell">${m.url && m.url !== '#' ? `<a class="btn btn-soft btn-sm" href="${esc(m.url)}" target="_blank" rel="noopener">${ic('eye')}เปิด</a>` : `<button class="btn btn-soft btn-sm" data-e="${m.id}">${ic('upload')}แนบไฟล์/ลิงก์</button>`}<button class="btn btn-ghost btn-sm" data-e="${m.id}">แก้ไข</button><button class="btn btn-ghost btn-sm" data-t="${m.id}">${m.published ? 'ยกเลิกเผยแพร่' : 'เผยแพร่'}</button><button class="icon-btn" data-d="${m.id}" aria-label="ลบ">${ic('trash')}</button></td></tr>`).join('') || `<tr><td colspan="6"><div class="empty">${ic('folder')}<p>ยังไม่มีสื่อในหมวดนี้</p></div></td></tr>`}</tbody></table></div></section>`;
       $('#wf', b).onchange = (e) => { wf = e.target.value; sel.clear(); draw(); };
       $('#add', b).onclick = () => form(null); $$('[data-e]', b).forEach(x => x.onclick = () => form(all.find(m => m.id === x.dataset.e)));
       $$('[data-sel]', b).forEach(x => x.onchange = () => { x.checked ? sel.add(x.dataset.sel) : sel.delete(x.dataset.sel); draw(); });
       $('#all', b).onchange = (e) => { ms.forEach(m => e.target.checked ? sel.add(m.id) : sel.delete(m.id)); draw(); };
       const bulk = (fn, msg) => { all.filter(m => sel.has(m.id)).forEach(fn); save(); toast(msg); sel.clear(); draw(); };
       $('#bPub', b).onclick = () => bulk(m => m.published = true, 'เผยแพร่รายการที่เลือกแล้ว'); $('#bDraft', b).onclick = () => bulk(m => m.published = false, 'ย้ายเป็นร่างแล้ว');
-      $('#bDel', b).onclick = async () => { const n = sel.size; if (await confirmBox('ลบสื่อหลายรายการ', `ต้องการลบสื่อ ${n} รายการที่เลือกหรือไม่ การลบนี้ย้อนกลับไม่ได้`, `ลบ ${n} รายการ`)) { D().materials[c.id] = all.filter(m => !sel.has(m.id)); sel.clear(); save(); draw(); toast(`ลบ ${n} รายการแล้ว`); } };
+      $('#bDel', b).onclick = async () => { const n = sel.size; if (await confirmBox('ลบสื่อหลายรายการ', `ต้องการลบสื่อ ${n} รายการที่เลือกหรือไม่ การลบนี้ย้อนกลับไม่ได้`, `ลบ ${n} รายการ`)) { rememberSkip(c, all.filter(m => sel.has(m.id))); D().materials[c.id] = all.filter(m => !sel.has(m.id)); sel.clear(); save(); draw(); toast(`ลบ ${n} รายการแล้ว`); } };
       $$('[data-t]', b).forEach(x => x.onclick = () => { const m = all.find(m => m.id === x.dataset.t); m.published = !m.published; save(); draw(); toast(m.published ? 'เผยแพร่แล้ว' : 'ย้ายเป็นร่าง'); });
-      $$('[data-d]', b).forEach(x => x.onclick = async () => { if (await confirmBox('ลบสื่อ', 'ต้องการลบสื่อนี้หรือไม่', 'ลบ')) { D().materials[c.id] = all.filter(m => m.id !== x.dataset.d); sel.delete(x.dataset.d); save(); draw(); } });
+      $$('[data-d]', b).forEach(x => x.onclick = async () => { if (await confirmBox('ลบสื่อ', 'ต้องการลบสื่อนี้หรือไม่', 'ลบ')) { rememberSkip(c, all.filter(m => m.id === x.dataset.d)); D().materials[c.id] = all.filter(m => m.id !== x.dataset.d); sel.delete(x.dataset.d); save(); draw(); } });
     };
     const form = (m) => { const isNew = !m; m = m || { id: uid('m'), title: '', cat: 'สไลด์', url: '', published: false, week: '' };
       modal({ title: isNew ? 'เพิ่มสื่อการสอน' : 'แก้ไขสื่อการสอน', body: `<div class="field"><label>ชื่อสื่อ</label><input class="input" id="t" value="${esc(m.title)}"></div><div class="row-2"><div class="field"><label>หมวด</label><select class="input" id="cat">${Object.keys(CAT_IC).map(k => `<option ${k === m.cat ? 'selected' : ''}>${k}</option>`).join('')}</select></div><div class="field"><label>สัปดาห์</label><select class="input" id="wk"><option value="">ไม่ระบุ</option>${D().plan[c.id].map(p => `<option value="${p.week}" ${+m.week === p.week ? 'selected' : ''}>สัปดาห์ ${p.week} · ${esc(p.topic.slice(0, 28))}</option>`).join('')}</select></div></div><div class="row-2"><div class="field"><label>สถานะ</label><select class="input" id="pub"><option value="0">ร่าง</option><option value="1" ${m.published ? 'selected' : ''}>เผยแพร่</option></select></div><div class="field"><label>ลิงก์</label><input class="input" id="u" placeholder="https://" value="${esc(m.url === '#' ? '' : m.url)}"></div></div><div class="field"><label>หรือแนบไฟล์</label><input class="input" type="file" id="mf"></div><div class="error-text" id="err"></div>`, foot: `<button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-primary" id="ok">บันทึก</button>`,
