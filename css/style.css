@@ -1820,3 +1820,5 @@ table.tbl.multi-tbl th.mt-grade{color:var(--ink);font-weight:700}
 .wh-plist .wh-empty{background:none;justify-content:center;color:var(--muted);font-size:13.5px;padding:24px 0}
 #view:fullscreen .wh-wheel{width:min(100%,68vh)}
 @media(max-width:900px){.wh-layout{grid-template-columns:1fr}}
+.res-bar{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;padding-top:12px;border-top:1px solid var(--line-soft)}
+.res-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}.res-head h3{margin:0;font-size:14px}
