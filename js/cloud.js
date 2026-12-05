@@ -301,5 +301,7 @@
   }
   document.addEventListener('DOMContentLoaded', () => { new MutationObserver(() => Promise.resolve().then(injectCard)).observe(document.getElementById('root'), { childList: true, subtree: true }); });
 
-  SC.cloud = { makePub, diffOps, applyOps, push, pullInbox, getC };
+  // ให้ AI ออกข้อสอบผ่าน Edge Function (API key อยู่บน Supabase เท่านั้น)
+  async function genExam(body) { const t = await token(); if (!t) { const e = new Error('ต้องเข้าสู่ระบบคลาวด์ที่หน้าตั้งค่าก่อน'); e.status = 401; throw e; } return req('/functions/v1/gen-exam', { method: 'POST', body, token: t }); }
+  SC.cloud = { makePub, diffOps, applyOps, push, pullInbox, getC, genExam };
 })();
