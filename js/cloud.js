@@ -13,6 +13,14 @@
   (function authReturn() {
     const h = sessionStorage.getItem('spu-sc-authret'); if (!h) return; sessionStorage.removeItem('spu-sc-authret');
     const q = new URLSearchParams(h.replace(/^#/, ''));
+    if (q.get('type') === 'recovery' && q.get('access_token')) { const at = q.get('access_token'); let email = ''; try { email = JSON.parse(atob(at.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).email || ''; } catch (e) { }
+      const ask = () => { if (!window.SC || !window.SC.modal) return setTimeout(ask, 300); window.SC.modal({ title: 'ตั้งรหัสผ่านคลาวด์ใหม่', body: `<p class="small muted-text mb">${email ? 'บัญชี <b>' + window.SC.esc(email) + '</b>' : ''}</p><div class="field"><label for="npw">รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)</label><input class="input" id="npw" type="password" autocomplete="new-password"></div><div class="field"><label for="npw2">พิมพ์รหัสผ่านใหม่อีกครั้ง</label><input class="input" id="npw2" type="password" autocomplete="new-password"></div><div class="error-text" id="npe"></div>`,
+        foot: `<button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-primary" id="npok">บันทึกรหัสผ่านใหม่</button>`,
+        onMount: (el, close) => { el.querySelector('#npok').onclick = async () => { const a = el.querySelector('#npw').value, b = el.querySelector('#npw2').value, e = el.querySelector('#npe');
+          if (a.length < 8) return e.textContent = 'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร'; if (a !== b) return e.textContent = 'รหัสผ่านสองช่องไม่ตรงกัน';
+          try { await req('/auth/v1/user', { method: 'PUT', token: at, body: { password: a } }); close(); window.SC.toast('ตั้งรหัสผ่านใหม่แล้ว กรอกอีเมลและรหัสผ่านใหม่แล้วกด "เข้าสู่ระบบคลาวด์"'); const f = document.getElementById('ceml'); if (f && email) f.value = email; }
+          catch (x) { e.textContent = 'บันทึกไม่สำเร็จ: ' + x.message + ' ถ้าลิงก์หมดอายุ ให้กด "ลืมรหัสผ่าน" ใหม่อีกครั้ง'; } }; } }); };
+      setTimeout(ask, 600); return; }
     const msg = q.get('error') ? (/expired|otp/i.test(q.get('error_code') + ' ' + q.get('error_description')) ? 'ลิงก์ยืนยันหมดอายุหรือใช้ไปแล้ว ลองกด "เข้าสู่ระบบคลาวด์" ได้เลย ถ้ายังไม่ได้ ให้กดส่งอีเมลยืนยันใหม่' : 'ยืนยันอีเมลไม่สำเร็จ: ' + (q.get('error_description') || q.get('error'))) : 'ยืนยันอีเมลเรียบร้อยแล้ว กรอกอีเมลและรหัสผ่านแล้วกด "เข้าสู่ระบบคลาวด์" ได้เลย';
     setTimeout(() => window.SC && window.SC.toast && window.SC.toast(msg, q.get('error') ? 'err' : undefined), 900);
   })();
@@ -303,7 +311,7 @@
       <div class="row-2 set-fields"><div class="field"><label for="ceml">อีเมล</label><input class="input" id="ceml" type="email" autocomplete="username" value="${esc(c ? c.email : '')}"></div>
       <div class="field"><label for="cpw">รหัสผ่านคลาวด์ (อย่างน้อย 8 ตัว)</label><input class="input" id="cpw" type="password" autocomplete="current-password"></div></div>
       <div class="error-text" id="cErr" role="alert"></div>
-      <div class="set-actions"><button class="btn btn-primary" id="cIn">เข้าสู่ระบบคลาวด์</button><button class="btn btn-ghost" id="cUp">สมัครบัญชีคลาวด์ใหม่</button></div></div></section>`;
+      <div class="set-actions"><button class="btn btn-primary" id="cIn">เข้าสู่ระบบคลาวด์</button><button class="btn btn-ghost" id="cUp">สมัครบัญชีคลาวด์ใหม่</button><button class="btn btn-ghost" id="cForgot">ลืมรหัสผ่าน</button></div></div></section>`;
     return `<section class="card mt" id="cloudCard"><div class="card-head">${ic('upload')}<h3>ระบบคลาวด์</h3></div><div class="card-pad set-body">
       <p class="small">เข้าสู่ระบบเป็น <b>${esc(c.email)}</b> · <span id="cloudStatus">${statusHTML()}</span></p>
       ${c.ws ? `<p class="small muted-text mt-s">QR และลิงก์สำหรับนักศึกษาที่สร้างจากเบราว์เซอร์นี้จะส่งข้อมูลถึงอาจารย์ผ่านคลาวด์ ระบบดึงข้อมูลใหม่ทุก 15 วินาที</p>
@@ -329,6 +337,9 @@
     if ($('#cIn')) $('#cIn').onclick = async () => { const k = creds(); if (!k) return; err('');
       try { const j = await req('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: k.email, password: k.pw } }); const c = sessionFrom(j, k.email); setC(c); await after(c); }
       catch (e) { if (/Email not confirmed/i.test(e.message)) { err('ยังไม่ได้ยืนยันอีเมล กรุณากดลิงก์ยืนยันในอีเมลก่อน'); resendBtn(k.email); return; } err( /Invalid login/i.test(e.message) ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' : 'เข้าสู่ระบบไม่สำเร็จ: ' + e.message); } };
+    if ($('#cForgot')) $('#cForgot').onclick = async () => { const email = $('#ceml').value.trim(); if (!/^\S+@\S+\.\S+$/.test(email)) { err('กรอกอีเมลที่ใช้สมัครก่อน แล้วกด "ลืมรหัสผ่าน" อีกครั้ง'); $('#ceml').focus(); return; } err('');
+      try { await req('/auth/v1/recover?redirect_to=' + encodeURIComponent(SITE()), { method: 'POST', body: { email } }); toast('ส่งอีเมลตั้งรหัสผ่านใหม่แล้ว'); const e = $('#cErr'); if (e) { e.style.color = 'var(--ok, #15803D)'; e.textContent = 'ส่งอีเมลไปที่ ' + email + ' แล้ว เปิดอีเมลล่าสุดแล้วกดลิงก์ เว็บจะเปิดหน้าตั้งรหัสผ่านใหม่ให้'; } }
+      catch (x) { err('ส่งอีเมลไม่สำเร็จ: ' + x.message + ' (ถ้าเพิ่งส่งไป ให้รอประมาณ 1 นาทีแล้วลองใหม่)'); } };
     if ($('#cUp')) $('#cUp').onclick = async () => { const k = creds(); if (!k) return; err('');
       try { const j = await req('/auth/v1/signup?redirect_to=' + encodeURIComponent(SITE()), { method: 'POST', body: { email: k.email, password: k.pw } });
         if (j && j.access_token) { const c = sessionFrom(j, k.email); setC(c); await after(c); }
