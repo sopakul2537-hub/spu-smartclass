@@ -37,6 +37,53 @@
       <div class="set-actions"><button class="btn btn-primary" id="bkDo">${ic('download')} สำรองข้อมูล (.json)</button><button class="btn btn-ghost" id="bkRestore">${ic('upload')} กู้คืนจากไฟล์</button></div></div></section>`;
   }
 
+  /* ---------- ล้างข้อมูลตัวอย่าง เพื่อเริ่มใส่ข้อมูลจริง ---------- */
+  function clearSample() {
+    const d = D(); const n = (x) => Array.isArray(x) ? x.length : Object.values(x || {}).reduce((s, v) => s + (Array.isArray(v) ? v.length : 0), 0);
+    const demoIds = { c1: 'BUS101', c2: 'MKT205', c3: 'MGT340' };
+    const own = (d.courses || []).filter(c => demoIds[c.id] !== c.code);
+    const rows = [['รายวิชา', (d.courses || []).length], ['นักศึกษา', (d.students || []).length], ['งานและหัวข้อการประเมิน', (d.assignments || []).length], ['ประกาศ', n(d.announcements)], ['สื่อการสอน', n(d.materials)], ['รอบเช็กชื่อ', (d.rounds || []).length], ['ข้อสอบ', (d.exams || []).length], ['แบบฟอร์ม / แบบทดสอบ', (d.forms || []).length], ['กิจกรรมสด (Word Cloud, โพล ฯลฯ)', (d.liveTopics || []).length], ['กิจกรรมลงทะเบียน', (d.activities || []).length], ['ผลงานในแฟ้มสะสมผลงาน', (d.portfolio || []).length], ['กิจกรรมในปฏิทิน', (d.events || []).length]].filter(r => r[1] > 0);
+    modal({ title: 'ล้างข้อมูลตัวอย่าง', body: `
+      <p>ระบบจะลบข้อมูลต่อไปนี้ออกจากเบราว์เซอร์นี้${(window.SC.cloud && (window.SC.cloud.getC() || {}).ws) ? ' <b>และจากคลาวด์</b>' : ''} เพื่อให้เริ่มใส่ข้อมูลจริงได้</p>
+      ${rows.length ? `<ul class="clear-list">${rows.map(r => `<li><span>${r[0]}</span><b>${r[1].toLocaleString('th-TH')}</b></li>`).join('')}</ul>` : '<p class="muted-text small mt-s">ตอนนี้ไม่มีข้อมูลรายวิชาเหลืออยู่แล้ว</p>'}
+      ${own.length ? `<div class="note warn mt-s">มีรายวิชาที่คุณสร้างเอง ${own.length} วิชา (${own.slice(0, 4).map(c => esc(c.code)).join(', ')}${own.length > 4 ? ' …' : ''}) จะถูกลบด้วย ถ้ายังต้องการใช้ ให้สำรองข้อมูลไว้ก่อน</div>` : ''}
+      <div class="note mt-s">${ic('check')} <span><b>เก็บไว้:</b> บัญชีผู้ใช้ รหัสพนักงาน PIN ข้อมูลส่วนตัว และการตั้งค่าการแสดงผล</span></div>
+      <label class="flex mt" style="align-items:flex-start"><input type="checkbox" id="clBk" checked style="margin-top:5px"><span><b style="font-weight:500">ดาวน์โหลดไฟล์สำรองก่อนล้าง</b><br><span class="small muted-text">ถ้าเปลี่ยนใจ กู้คืนได้จาก ตั้งค่า › สำรองและกู้คืนข้อมูล › กู้คืนจากไฟล์</span></span></label>
+      <div class="field mt"><label for="clTx">พิมพ์คำว่า <b>ล้างข้อมูล</b> เพื่อยืนยัน</label><input class="input" id="clTx" autocomplete="off" placeholder="ล้างข้อมูล"></div>`,
+      foot: `<button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-danger" id="clOk" disabled>${ic('trash')}ล้างข้อมูลตัวอย่าง</button>`,
+      onMount: (el, close) => {
+        const ok = el.querySelector('#clOk'), tx = el.querySelector('#clTx');
+        tx.oninput = () => { ok.disabled = tx.value.trim() !== 'ล้างข้อมูล'; };
+        tx.focus();
+        ok.onclick = () => {
+          if (el.querySelector('#clBk').checked) backup();
+          const u = me();
+          if (!window.clearAllData()) { toast('ล้างข้อมูลไม่สำเร็จ', 'err'); return; }
+          const nu = u && D().staff.find(s => s.id === u.id); if (nu) sessionStorage.setItem(SESS, JSON.stringify(nu));
+          ['spu-sc-planper'].forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+          close(); toast('ล้างข้อมูลตัวอย่างแล้ว เริ่มเพิ่มรายวิชาจริงได้เลย');
+          $('#root').innerHTML = ''; if (location.hash === '#/' || location.hash === '') render(); else location.hash = '#/';
+        };
+      } });
+  }
+  window.SC.clearSample = clearSample;
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-add-course]') && window.SC.courseForm) window.SC.courseForm(); });
+
+  /* ตารางและรายการที่ยังไม่มีข้อมูล: แสดงข้อความแทนพื้นที่ว่าง */
+  function fillEmpty(v) {
+    v.querySelectorAll('table.tbl > tbody').forEach(tb => { if (tb.rows.length) return; const n = tb.closest('table').querySelectorAll('thead th').length || 1;
+      tb.innerHTML = `<tr class="empty-tr"><td colspan="${n}" class="empty small">ยังไม่มีรายการ</td></tr>`; });
+    v.querySelectorAll('ul.list').forEach(ul => { if (ul.children.length) return; ul.innerHTML = '<li class="empty-li small muted-text">ยังไม่มีรายการ</li>'; });
+  }
+
+  /* แถบแจ้งที่หน้าหลัก เมื่อยังมีข้อมูลตัวอย่าง */
+  function demoNag() {
+    const v = document.getElementById('view'); if (!v || (location.hash.slice(1) || '/') !== '/' || v.querySelector('.demo-nag') || !window.hasSampleData || !window.hasSampleData()) return;
+    const d = document.createElement('div'); d.className = 'note demo-nag mb row';
+    d.innerHTML = `${ic('info')}<span class="grow"><b>ตอนนี้เป็นข้อมูลตัวอย่าง</b> (BUS101, MKT205, MGT340) ล้างออกก่อนเริ่มใส่รายวิชาและนักศึกษาจริง</span><button class="btn btn-sm btn-danger" data-clr>${ic('trash')}ล้างข้อมูลตัวอย่าง</button>`;
+    d.querySelector('[data-clr]').onclick = clearSample; v.prepend(d);
+  }
+
   /* ---------- บังคับตั้ง PIN ใหม่เมื่อยังใช้ PIN เริ่มต้น ---------- */
   function forcePin() {
     const u = me(); if (!u || document.querySelector('.force-pin')) return;
@@ -131,7 +178,7 @@
       return;
     }
     if (!sessionStorage.getItem(ACT)) touch();
-    forcePin(); nag();
+    forcePin(); nag(); demoNag(); fillEmpty(document.getElementById('view'));
     if (/^#\/settings/.test(location.hash) && !document.getElementById('backupCard')) {
       const v = document.getElementById('view'); const anchor = v.querySelector('.grid') || v.firstElementChild;
       if (anchor) { anchor.insertAdjacentHTML('afterend', backupCard()); $('#bkDo').onclick = backup; $('#bkRestore').onclick = restore; }

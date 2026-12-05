@@ -146,9 +146,33 @@
     };
   }
 
+  // ฐานข้อมูลว่างสำหรับใช้งานจริง: เก็บเฉพาะบัญชีบุคลากรและการตั้งค่า
+  const DEMO_STAFF = [
+    { id: '6950175', name: 'อ.ศศิธร วัฒนากุล', role: 'teacher', courses: [] },
+    { id: 'A0001', name: 'ผู้ดูแลระบบ', role: 'admin', courses: [] },
+  ];
+  function emptyDB(staff, prefs) {
+    const d = {
+      version: 2, staff: (staff || DEMO_STAFF).map(s => ({ ...s, courses: [] })),
+      students: [], courses: [], enroll: {}, groups: {}, plan: {}, assignments: [], subs: {}, scores: {}, notes: {},
+      materials: {}, announcements: {}, rounds: [], activities: [], forms: [], portfolio: [], followups: {},
+      events: [], audit: [], qbank: {}, exams: [], liveTopics: [], pfGroups: [], studentPins: {},
+      seedFiles: true, _liveSeeded: true, _examSeeded: true, migId6950175: true, realData: true,
+    };
+    if (prefs) d.prefs = prefs;
+    return d;
+  }
+  window.emptyDB = emptyDB;
+  window.sampleDB = seed;
+  // มีข้อมูลตัวอย่างค้างอยู่หรือไม่ (รายวิชาสาธิต BUS101 / MKT205 / MGT340)
+  window.hasSampleData = function () {
+    const d = window.DB; if (!d || d.realData) return false;
+    return (d.courses || []).some(c => ({ c1: 'BUS101', c2: 'MKT205', c3: 'MGT340' })[c.id] === c.code);
+  };
+
   let db;
   try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; }
-  if (!db || db.version !== 2) db = seed();
+  if (!db || db.version !== 2) db = emptyDB();
 
   // ย้ายข้อมูลเดิมให้มีฟิลด์ใหม่ โดยไม่ล้างข้อมูลที่ผู้ใช้แก้ไว้
   const SLOTS = { c1: [{ day: 1, start: '09:00', end: '12:00', room: 'อาคาร 11 ห้อง 1104' }], c2: [{ day: 2, start: '13:00', end: '16:00', room: 'อาคาร 9 ห้อง 905' }], c3: [{ day: 4, start: '09:00', end: '12:00', room: 'ออนไลน์ (MS Teams)' }] };
@@ -182,6 +206,13 @@
     }
   };
   window.resetDB = function () { localStorage.removeItem(KEY); location.reload(); };
+  // ล้างข้อมูลตัวอย่าง/ข้อมูลรายวิชาทั้งหมด แต่เก็บบัญชีบุคลากร PIN และการตั้งค่าไว้
+  window.clearAllData = function () {
+    const cur = window.DB || {};
+    window.DB = emptyDB(cur.staff && cur.staff.length ? cur.staff : null, cur.prefs);
+    try { localStorage.removeItem('spu-sc-outbox'); } catch (e) {}
+    return window.saveDB();
+  };
   window.saveDB();
 })();
 
