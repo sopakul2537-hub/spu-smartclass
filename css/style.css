@@ -1186,3 +1186,17 @@ input[readonly][data-pt]{background:var(--sky-50);color:var(--muted)}
 .ann-att .ann-file{cursor:default;color:var(--ink-2)}
 .ann-att .icon-btn{width:22px;height:22px}
 .ann-att .icon-btn .svg{width:13px;height:13px;color:var(--muted)}
+
+/* ตาราง: คอลัมน์สมดุล (ดู tidyTable ใน app.js) */
+.tbl.tidy th.tc-short,.tbl.tidy td.tc-short,.tbl.tidy th.tc-act,.tbl.tidy td.tc-act,.tbl.tidy th.tc-field,.tbl.tidy td.tc-field{text-align:center;width:1%;white-space:nowrap;padding-left:20px;padding-right:20px}
+.tbl.tidy th.tc-tiny,.tbl.tidy td.tc-tiny{width:1%;padding-left:12px;padding-right:4px;text-align:center}
+.tbl.tidy th.tc-text,.tbl.tidy td.tc-text{text-align:left;min-width:160px}
+.tbl.tidy td.tc-act>.flex,.tbl.tidy td.tc-act>.row,.tbl.tidy td.tc-act>div{justify-content:center}
+.tbl.tidy td.tc-act{text-align:center}
+.tbl.tidy td.tc-short .badge{margin:0 auto}
+.tbl.tidy th.tc-text2,.tbl.tidy td.tc-text2{text-align:left;width:1%;white-space:nowrap;padding-right:24px}
+.tbl.tidy td.tc-text{max-width:520px;overflow-wrap:anywhere}
+.tbl.tidy tr>.tc-tiny:last-child{padding-right:14px}
+.score-tbl th:nth-child(3),.score-tbl td:nth-child(3),.score-tbl th:nth-child(4),.score-tbl td:nth-child(4){text-align:center}
+@media(max-width:960px){.tbl.tidy td.tc-text{white-space:normal;min-width:180px;max-width:320px}}
+@media(max-width:640px){.tbl.tidy .tc-short,.tbl.tidy .tc-act,.tbl.tidy .tc-field{padding-left:10px;padding-right:10px}}
