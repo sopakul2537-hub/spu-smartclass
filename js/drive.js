@@ -39,6 +39,8 @@ function doGet(e) {
     return p ? p.week : '';
   }
 
+  /* ลิงก์ที่ดึงจากโฟลเดอร์ล่าสุดของวิชา ใช้เติมให้สื่อใหม่จากแผนการสอนอัตโนมัติ */
+  SC.driveUrlFor = (c, title) => { const f = (c.driveFiles || []); const n = norm(title), s = stem(title); const h = f.find(x => norm(x.name) === n) || f.find(x => stem(x.name) === s); return h ? h.url : ''; };
   /* opts.only: id ของสื่อที่เลือกไว้ (จากการเลือกหลายรายการ) */
   SC.driveLinks = function (c, opts = {}, done) {
     const mats = () => SC.D().materials[c.id] = SC.D().materials[c.id] || [];
@@ -47,7 +49,7 @@ function doGet(e) {
     const p = prefs();
     const body = `<div class="seg" role="tablist" id="dmode"><button data-m="auto" class="on">ดึงจากโฟลเดอร์ Drive อัตโนมัติ</button><button data-m="paste">วางลิงก์ไฟล์เอง</button></div>
       <div id="dAuto" class="mt">
-        <div class="field"><label>ลิงก์โฟลเดอร์รายวิชาใน Google Drive</label><div class="flex"><input class="input" id="dFolder" placeholder="https://drive.google.com/drive/folders/..." value="${esc(c.driveFolder || '')}"><button class="btn btn-primary" id="dFetch">${ic('download')}ดึงรายชื่อไฟล์</button></div></div>
+        <div class="field"><label>ลิงก์โฟลเดอร์รายวิชาใน Google Drive</label><div class="flex"><input class="input" id="dFolder" placeholder="https://drive.google.com/drive/folders/..." value="${esc(opts.folder || c.driveFolder || '')}"><button class="btn btn-primary" id="dFetch">${ic('download')}ดึงรายชื่อไฟล์</button></div></div>
         <label class="tgl small"><input type="checkbox" id="dShare"> ตั้งค่าไฟล์ในโฟลเดอร์ให้ "ทุกคนที่มีลิงก์ดูได้" ด้วย (ให้นักศึกษาเปิดได้)</label>
         <details class="mt" id="dSetup" ${p.driveScript ? '' : 'open'}><summary><b>${p.driveScript ? 'ตั้งค่าการเชื่อม Google Drive (ทำแล้ว)' : 'ตั้งค่าครั้งแรก (ทำครั้งเดียว ประมาณ 3 นาที)'}</b></summary>
           <ol class="small setup-steps"><li>เปิด <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com → โครงการใหม่</a> (ใช้บัญชี Google ที่เป็นเจ้าของโฟลเดอร์)</li>
@@ -100,6 +102,7 @@ function doGet(e) {
             const r = await fetch(`${url}?folder=${encodeURIComponent(id)}&token=${encodeURIComponent(token())}${$('#dShare', el).checked ? '&share=1' : ''}`).then(r => r.json());
             if (!r.ok) throw new Error(r.error || 'ไม่ทราบสาเหตุ');
             const files = r.files.filter(f => !/^application\/vnd\.google-apps\.(folder|shortcut)$/.test(f.mime)).sort((a, b) => (a.path + a.name).localeCompare(b.path + b.name, 'th', { numeric: true }));
+            c.driveFiles = files.map(f => ({ name: f.name, url: f.url })); SC.save();
             setRows(files); const hit = rows.filter(x => x.on).length;
             msg(`พบ ${files.length} ไฟล์ในโฟลเดอร์ “${r.name}” จับคู่กับสื่อที่มีอยู่ได้ ${hit} ไฟล์ ตรวจดูแล้วกดบันทึก`);
           } catch (e) { msg('ดึงรายชื่อไฟล์ไม่สำเร็จ: ' + e.message + ' (ตรวจว่า URL เว็บแอปถูกต้อง ตั้งสิทธิ์เป็น "ทุกคน" และวางโค้ดที่มีรหัสล่าสุด)', true); }
@@ -119,6 +122,7 @@ function doGet(e) {
           SC.save(); close(); toast(`บันทึกลิงก์ Drive ${n + add} รายการแล้ว${add ? ` (เพิ่มสื่อใหม่ ${add})` : ''}`); done && done();
         };
         if (opts.only && !p.driveScript) { $$('#dmode button', el)[1].click(); }
+        else if (opts.autoFetch && p.driveScript && folderId($('#dFolder', el).value)) $('#dFetch', el).click();
       } });
   };
 })();

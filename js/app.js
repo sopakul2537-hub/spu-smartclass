@@ -527,7 +527,8 @@
       else if (badgeOnly && i > 0) k = 'short';
       else if ((maxLen <= 22 || (compact && maxLen <= 34)) && th.textContent.trim().length <= 22) k = 'short';
       else k = 'text';
-      return { k, avg };
+      const plain = Math.max(0, ...cells.map(c => { let n = lineLen(c); c.querySelectorAll('.badge,button').forEach(x => n -= x.textContent.trim().length); return n; }));
+      return { k, avg, maxLen: plain };
     });
     // ให้คอลัมน์ข้อความหลักเพียงคอลัมน์เดียวรับพื้นที่ที่เหลือ คอลัมน์ข้อความอื่นกว้างพอดีเนื้อหา
     const texts = info.map((x, i) => x.k === 'text' ? i : -1).filter(i => i >= 0);
@@ -535,6 +536,8 @@
     if (content.length) texts.forEach(i => { if (!content.includes(i) && info[i].avg <= 40) info[i].k = 'text2'; });
     else if (texts.length > 1) { const main = texts.reduce((m, i) => info[i].avg > info[m].avg ? i : m, texts[0]); texts.forEach(i => { if (i !== main && info[i].avg <= 40) info[i].k = 'text2'; }); }
     ths.forEach((th, i) => { const k = info[i].k; [th, ...rows.map(r => r.cells[i])].forEach(c => { c.classList.remove('tc-short', 'tc-act', 'tc-tiny', 'tc-text', 'tc-text2', 'tc-field'); c.classList.add('tc-' + k); }); });
+    // ไม่มีคอลัมน์ข้อความยาว (เช่น ตารางรายชื่อ) ให้กระจายพื้นที่ว่างให้ทุกคอลัมน์ แทนที่จะไปกองที่คอลัมน์ชื่อคอลัมน์เดียว
+    t.classList.toggle('even', info.every(x => !/^text/.test(x.k) || x.maxLen <= 42));
     t.classList.add('tidy');
   }
   let tidyQ = 0; const tidyAll = () => { tidyQ = 0; document.querySelectorAll('table.tbl').forEach(tidyTable); };
