@@ -1495,3 +1495,4 @@ table.tbl.multi-tbl th.mt-grade{color:var(--ink);font-weight:700}
 .tbl.tidy.even th:not(.tc-act):not(.tc-tiny):not(.tc-field),.tbl.tidy.even td:not(.tc-act):not(.tc-tiny):not(.tc-field){width:auto}
 .each-list{display:flex;flex-direction:column;gap:6px;margin-top:8px;max-height:280px;overflow:auto}.each-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px;align-items:center;font-size:13.5px}
 .drive-frame{width:100%;height:260px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.settings-stack{display:flex;flex-direction:column;gap:18px}.settings-stack .grade-grid{grid-template-columns:repeat(8,minmax(0,1fr))}@media(max-width:900px){.settings-stack .grade-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
