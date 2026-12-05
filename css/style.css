@@ -1201,3 +1201,5 @@ input[readonly][data-pt]{background:var(--sky-50);color:var(--muted)}
 @media(max-width:960px){.tbl.tidy td.tc-text{white-space:normal;min-width:180px;max-width:320px}}
 @media(max-width:640px){.tbl.tidy .tc-short,.tbl.tidy .tc-act,.tbl.tidy .tc-field{padding-left:10px;padding-right:10px}}
 .icon-btn.icon-ph{visibility:hidden;pointer-events:none}
+.up-t{font-weight:500;line-height:1.45;min-width:0}
+.up-t .up-code{display:inline-block;font-size:12px;font-weight:600;color:var(--muted);margin-right:6px;letter-spacing:.02em}
