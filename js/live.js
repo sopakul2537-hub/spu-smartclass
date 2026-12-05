@@ -66,16 +66,16 @@
   function summary(t) {
     const r = t.resp || [], n = r.length || 1;
     if (t.type === 'poll') return { head: ['ตัวเลือก', 'จำนวนโหวต', 'ร้อยละ'], rows: (t.options || []).map((o, i) => { const c = r.filter(x => x.o === i).length; return [o, c, +(c / n * 100).toFixed(1)]; }) };
-    if (t.type === 'wordcloud') { const m = {}; r.forEach(x => { const w = String(x.t || '').trim(); if (w) m[w] = (m[w] || 0) + 1; }); return { head: ['คำตอบ', 'จำนวน', 'ร้อยละ'], rows: Object.entries(m).sort((a, b) => b[1] - a[1]).map(([w, c]) => [w, c, +(c / n * 100).toFixed(1)]) }; }
+    if (t.type === 'wordcloud') { const m = {}; r.forEach(x => { const w = String(x.t || '').trim().replace(/\s+/g, ' '); if (w) m[w] = (m[w] || 0) + 1; }); return { head: ['คำตอบ', 'จำนวน', 'ร้อยละ'], rows: Object.entries(m).sort((a, b) => b[1] - a[1]).map(([w, c]) => [w, c, +(c / n * 100).toFixed(1)]) }; }
     if (t.type === 'board') { const cs = t.cats && t.cats.length ? t.cats : ['ไอเดีย']; return { head: ['หมวด', 'จำนวนไอเดีย', 'ร้อยละ'], rows: cs.map((c, i) => { const k = r.filter(x => (x.c || 0) === i).length; return [c, k, +(k / n * 100).toFixed(1)]; }) }; }
-    const h = r.filter(x => x.hide).length, names = new Set(r.map(x => x.n).filter(Boolean)).size; return { head: ['รายการ', 'จำนวน', ''], rows: [['ข้อความที่แสดงบนจอ', r.length - h, ''], ['ข้อความที่ซ่อน', h, ''], ['ผู้ส่งที่ระบุชื่อ (ไม่ซ้ำ)', names, '']] };
+    const m = {}; r.forEach(x => { const k = String(x.t || '').trim().replace(/\s+/g, ' '); if (k) m[k.toLowerCase()] = m[k.toLowerCase()] ? [m[k.toLowerCase()][0], m[k.toLowerCase()][1] + 1] : [k, 1]; }); return { head: ['ข้อความ', 'จำนวนคนที่ส่ง', 'ร้อยละ'], rows: Object.values(m).sort((a, b) => b[1] - a[1]).map(([w, c]) => [w, c, +(c / n * 100).toFixed(1)]) };
   }
   function respRows(t) {
     const r = t.resp || [];
     if (t.type === 'poll') return [['ลำดับ', 'วันเวลา', 'ตัวเลือกที่โหวต'], ...r.map((x, i) => [i + 1, dt(x.at), (t.options || [])[x.o] || ''])];
     if (t.type === 'wordcloud') return [['ลำดับ', 'วันเวลา', 'คำตอบ'], ...r.map((x, i) => [i + 1, dt(x.at), x.t])];
     if (t.type === 'board') return [['ลำดับ', 'วันเวลา', 'หมวด', 'ไอเดีย'], ...r.map((x, i) => [i + 1, dt(x.at), (t.cats || [])[x.c || 0] || '', x.t])];
-    return [['ลำดับ', 'วันเวลา', 'ชื่อ', 'ข้อความ', 'สถานะ'], ...r.map((x, i) => [i + 1, dt(x.at), x.n || 'ไม่ระบุชื่อ', x.t, x.hide ? 'ซ่อน' : 'แสดง'])];
+    return [['ลำดับ', 'วันเวลา', 'ข้อความ', 'สถานะ'], ...r.map((x, i) => [i + 1, dt(x.at), x.t, x.hide ? 'ซ่อน' : 'แสดง'])];
   }
   async function copyTxt(s) { try { await navigator.clipboard.writeText(s); } catch (e) { } toast('คัดลอกผลแล้ว วางใน Excel, LINE หรือเอกสารได้เลย'); }
   window.SC.liveResults = function resultsModal(t) {
@@ -88,7 +88,7 @@
       <div class="lr-stats"><div><b>${r.length}</b><span>${X.verb}ทั้งหมด</span></div><div><b>${ts.length ? dt(ts[0]) : '–'}</b><span>คำตอบแรก</span></div><div><b>${ts.length ? dt(ts[ts.length - 1]) : '–'}</b><span>คำตอบล่าสุด</span></div></div>
       ${r.length ? `<h4 class="lr-h">สรุปผล</h4><div class="lr-sum">${sm.rows.slice(0, 15).map(x => `<div class="lr-row"><span class="lr-l">${esc(x[0])}</span><span class="lr-bar"><i style="width:${(+x[1] || 0) / max * 100}%;background:${TC[t.type]}"></i></span><b>${x[1]}</b>${x[2] !== '' ? `<small>${x[2]}%</small>` : ''}</div>`).join('')}${sm.rows.length > 15 ? `<p class="small muted-text">และอีก ${sm.rows.length - 15} คำ (ดูทั้งหมดในไฟล์ Excel)</p>` : ''}</div>
       <h4 class="lr-h">${X.verb}ทั้งหมด (${r.length})</h4><div class="table-wrap lr-tbl"><table class="tbl"><thead><tr>${rows[0].map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.slice(1).reverse().map(x => `<tr>${x.map((c, k) => `<td class="${k ? 'wrap' : 'num mono'}">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-      <p class="small muted-text mt-s">${t.type === 'livewall' ? 'ชื่อเป็นชื่อที่นักศึกษาพิมพ์เอง (เว้นว่างได้)' : 'กิจกรรมนี้ไม่เก็บชื่อผู้ตอบ เพื่อให้นักศึกษากล้าตอบตรง ๆ'}</p>` : `<div class="empty">${ic(X.icon)}<p>ยังไม่มี${X.verb}ในหัวข้อนี้</p></div>`}</div>`,
+      <p class="small muted-text mt-s">กิจกรรมนี้ไม่เก็บชื่อผู้ตอบ เพื่อให้นักศึกษากล้าตอบตรง ๆ</p>` : `<div class="empty">${ic(X.icon)}<p>ยังไม่มี${X.verb}ในหัวข้อนี้</p></div>`}</div>`,
       foot: `<a class="btn btn-ghost" href="#/tools/${t.type}?t=${t.id}" data-close>${ic('screen')}เปิดขึ้นจอ</a><span class="grow"></span><button class="btn btn-ghost" id="lrCp" ${r.length ? '' : 'disabled'}>${ic('copy')}คัดลอกสรุป</button><button class="btn btn-ghost" id="lrSx" ${r.length ? '' : 'disabled'}>${ic('download')}Excel สรุปผล</button><button class="btn btn-primary" id="lrXp" ${r.length ? '' : 'disabled'}>${ic('download')}Excel คำตอบทั้งหมด</button>`,
       onMount: (el) => {
         el.querySelector('#lrCp').onclick = () => copyTxt(`${X.name}: ${t.title}\n${courseLabel(t.courseId)} · ${r.length} ${X.verb}\n\n` + sm.rows.map(x => `${x[0]}\t${x[1]}${x[2] !== '' ? '\t' + x[2] + '%' : ''}`).join('\n'));
@@ -119,7 +119,7 @@
 
   /* ---------- หน้าใช้งานของอาจารย์ ---------- */
   const cr = (t) => () => `<a href="#/tools">กิจกรรมในชั้นเรียน</a> / <b>${t}</b>`;
-  const DESC = { wordcloud: 'นักศึกษาพิมพ์คำตอบสั้น ๆ คำที่ตอบซ้ำกันมากจะตัวใหญ่ขึ้นบนจอ', poll: 'นักศึกษาเลือกตัวเลือกจากมือถือ ผลโหวตเป็นกราฟขึ้นจอทันที', board: 'นักศึกษาส่งไอเดียเป็นโน้ต แยกตามหมวด ช่วยระดมความคิดทั้งห้อง', livewall: 'นักศึกษาส่งคำถามหรือความเห็นขึ้นจอ อาจารย์ซ่อนข้อความที่ไม่เหมาะสมได้' };
+  const DESC = { wordcloud: 'นักศึกษาพิมพ์คำตอบสั้น ๆ คำที่ตอบซ้ำกันมากจะตัวใหญ่ขึ้นบนจอ', poll: 'นักศึกษาเลือกตัวเลือกจากมือถือ ผลโหวตเป็นกราฟขึ้นจอทันที', board: 'นักศึกษาส่งไอเดียเป็นโน้ต แยกตามหมวด ช่วยระดมความคิดทั้งห้อง', livewall: 'นักศึกษาส่งคำถามหรือความเห็นขึ้นจอโดยไม่แสดงชื่อ ข้อความที่เหมือนกันรวมเป็นอันเดียว อาจารย์ซ่อนข้อความที่ไม่เหมาะสมได้' };
   const TPL = {
     wordcloud: [{ title: 'คำเดียวที่อธิบายบทเรียนวันนี้' }, { title: 'สิ่งที่ยังสงสัยจากบทนี้ (ตอบสั้น ๆ)' }, { title: 'คุณคาดหวังอะไรจากรายวิชานี้' }],
     poll: [{ title: 'วันนี้เข้าใจเนื้อหามากแค่ไหน', options: ['เข้าใจทั้งหมด', 'เข้าใจเกือบทั้งหมด', 'ยังงงบางส่วน', 'ยังไม่เข้าใจ'] }, { title: 'ความเร็วในการสอนวันนี้', options: ['ช้าไป', 'พอดี', 'เร็วไป'] }, { title: 'รูปแบบงานกลุ่มที่อยากทำ', options: ['รายงาน', 'นำเสนอหน้าห้อง', 'คลิปวิดีโอ', 'โปสเตอร์'] }],
@@ -204,6 +204,25 @@
     window.SC.liveTopicsPanel($('#ltp', v), type);
   }
 
+
+  /* ---------- คำตอบซ้ำ: รวมเป็นการ์ดเดียว แสดง ×N และไฮไลต์คำตอบยอดนิยม ---------- */
+  const keyOf = (x) => String(x || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  // จัดกลุ่มคำตอบที่ข้อความเหมือนกัน (ไม่สนตัวพิมพ์เล็กใหญ่/ช่องว่าง) คืน [{k, t, items, n, last}]
+  function groupResp(list) {
+    const m = new Map();
+    list.forEach(r => { const k = keyOf(r.t); if (!k) return; let g = m.get(k); if (!g) { g = { k, t: String(r.t).trim(), items: [], n: 0, last: '' }; m.set(k, g); } g.items.push(r); g.n++; if (String(r.at) > g.last) g.last = String(r.at); });
+    return [...m.values()];
+  }
+  const topN = (gs) => gs.reduce((a, g) => Math.max(a, g.n), 0);
+  const CROWN = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 12H5z"/></svg>';
+  const cntBadge = (n, top) => n > 1 ? `<span class="lv-dup ${top ? 'top' : ''}" title="ตอบเหมือนกัน ${n} คน">${top ? CROWN : ''}×${n}</span>` : '';
+  // แถบ "ตอบมากที่สุด" บนจอ แสดงเมื่อมีคำตอบซ้ำอย่างน้อย 2 คน
+  function topStrip(items) {
+    const xs = items.filter(x => x.n > 0).sort((a, b) => b.n - a.n); if (!xs.length || xs[0].n < 2) return '';
+    return `<div class="lv-top3"><span class="lv-tl">${CROWN}ตอบมากที่สุด</span>${xs.filter(x => x.n > 1).slice(0, 3).map((x, i) => `<span class="lv-tc ${i === 0 ? 'first' : ''}"><b>${esc(x.t.length > 40 ? x.t.slice(0, 38) + '…' : x.t)}</b><i>${x.n}</i></span>`).join('')}</div>`;
+  }
+  const initial = (n) => { const c = String(n || '').replace(/^[เแโใไ]/, '').trim().charAt(0); return c ? esc(c) : ic('user'); };
+
   BODY.wordcloud = (b, t, add, tryEl, setN) => {
     tryEl.innerHTML = `<form id="wf" class="row"><input class="input grow" id="w" maxlength="30" placeholder="พิมพ์คำตอบสั้น ๆ"><button class="btn btn-primary">ส่ง</button></form><p class="small muted-text mt-s">นักศึกษาพิมพ์คำตอบจากมือถือ คำที่ซ้ำกันจะรวมเป็นคำเดียว</p>`;
     const PAL = ['#93C5FD', '#FDE68A', '#F9A8D4', '#6EE7B7', '#C4B5FD', '#FDBA74', '#FFFFFF'];
@@ -211,7 +230,7 @@
       if (!es.length) { b.innerHTML = waitBox(t, 'พิมพ์คำตอบสั้น ๆ จากมือถือ'); return; }
       // คำที่ตอบมากที่สุดอยู่กลาง แล้วสลับซ้ายขวา
       const ord = []; es.forEach((x, i) => i % 2 ? ord.push(x) : ord.unshift(x));
-      b.innerHTML = `<div class="lv-cloud">${ord.map(([w, n]) => { const k = es.findIndex(x => x[0] === w); return `<span style="font-size:${(1 + n / max * 3.2).toFixed(2)}em;color:${PAL[k % PAL.length]}" title="${n} คำตอบ">${esc(w)}${n > 1 ? `<sup>${n}</sup>` : ''}</span>`; }).join('')}</div>`; };
+      b.innerHTML = topStrip(es.map(([w, n]) => ({ t: w, n }))) + `<div class="lv-cloud">${ord.map(([w, n]) => { const k = es.findIndex(x => x[0] === w); return `<span class="${n === max && max > 1 ? 'lv-wtop' : ''}" style="font-size:${(1 + n / max * 3.2).toFixed(2)}em;color:${PAL[k % PAL.length]}" title="${n} คำตอบ">${esc(w)}${n > 1 ? `<sup>×${n}</sup>` : ''}</span>`; }).join('')}</div>`; };
     $('#wf', tryEl).onsubmit = (e) => { e.preventDefault(); const w = $('#w', tryEl).value.trim(); if (!w) return; if (add({ t: w })) { $('#w', tryEl).value = ''; draw(); } };
     draw(); return { draw };
   };
@@ -220,7 +239,7 @@
   BODY.poll = (b, t, add, tryEl, setN) => {
     const opts = t.options || [];
     const draw = () => { const cnt = opts.map((_, i) => t.resp.filter(r => r.o === i).length); const tot = cnt.reduce((s, n) => s + n, 0), top = Math.max(...cnt); setN(tot);
-      b.innerHTML = (tot ? '' : `<p class="lv-wait1">${ic('qr')}สแกน QR ที่มุมขวาเพื่อเริ่มโหวต</p>`) + `<div class="lv-poll">${opts.map((o, i) => { const pc = tot ? cnt[i] / tot * 100 : 0; return `<div class="lv-pr ${tot && cnt[i] === top ? 'lead' : ''}" style="--c:${ACC[i % ACC.length]}"><div class="lv-pt"><span class="lv-pk">${String.fromCharCode(65 + i)}</span><span class="lv-po">${esc(o)}</span><b>${pc.toFixed(0)}%</b><small>${cnt[i]} โหวต</small></div><div class="lv-pb"><i style="width:${pc}%"></i></div></div>`; }).join('')}</div>`;
+      b.innerHTML = (tot ? '' : `<p class="lv-wait1">${ic('qr')}สแกน QR ที่มุมขวาเพื่อเริ่มโหวต</p>`) + `<div class="lv-poll">${opts.map((o, i) => { const pc = tot ? cnt[i] / tot * 100 : 0; return `<div class="lv-pr ${tot && cnt[i] === top ? 'lead' : ''}" style="--c:${ACC[i % ACC.length]}"><div class="lv-pt"><span class="lv-pk">${String.fromCharCode(65 + i)}</span><span class="lv-po">${esc(o)}${tot && cnt[i] === top ? `<span class="lv-dup top">${CROWN}มากที่สุด</span>` : ''}</span><b>${pc.toFixed(0)}%</b><small>${cnt[i]} โหวต</small></div><div class="lv-pb"><i style="width:${pc}%"></i></div></div>`; }).join('')}</div>`;
       tryEl.innerHTML = `<div class="lv-vote">${opts.map((o, i) => `<button class="btn btn-ghost" data-i="${i}" ${t.open === false ? 'disabled' : ''}><span class="lv-pk" style="--c:${ACC[i % ACC.length]}">${String.fromCharCode(65 + i)}</span>${esc(o)}</button>`).join('')}</div>`;
       $$('[data-i]', tryEl).forEach(x => x.onclick = () => { if (add({ o: +x.dataset.i })) draw(); }); };
     draw(); return { draw };
@@ -230,12 +249,15 @@
   BODY.board = (b, t, add, tryEl, setN) => {
     const cats = t.cats && t.cats.length ? t.cats : [];
     tryEl.innerHTML = `<form id="nf"><textarea class="input" id="tt" maxlength="140" rows="2" placeholder="เพิ่มไอเดีย"></textarea><div class="row mt-s">${cats.length ? `<select class="input grow" id="cc">${cats.map((c, i) => `<option value="${i}">${esc(c)}</option>`).join('')}</select>` : '<span class="grow"></span>'}<button class="btn btn-primary">${ic('plus')}เพิ่มโน้ต</button></div></form>`;
-    const note = (n) => `<div class="lv-note${isNew(n)}" style="--c:${ACC[(n.c || 0) % ACC.length]}"><p>${esc(n.t)}</p>${n.n ? `<small>${esc(n.n)}</small>` : ''}<button class="lv-x" data-d="${t.resp.indexOf(n)}" aria-label="ลบโน้ต">${ic('x')}</button></div>`;
+    const note = (g, top) => { const n0 = g.items[g.items.length - 1]; const names = [...new Set(g.items.map(x => x.n).filter(Boolean))];
+      return `<div class="lv-note${isNew({ at: g.last })}${g.n > 1 && g.n === top ? ' is-top' : ''}" style="--c:${ACC[(n0.c || 0) % ACC.length]}"><p>${esc(g.t)}</p>${cntBadge(g.n, g.n > 1 && g.n === top)}${names.length ? `<small>${esc(names.slice(0, 3).join(', '))}${names.length > 3 ? ' +' + (names.length - 3) : ''}</small>` : ''}<button class="lv-x" data-d="${esc(g.k)}" data-c="${n0.c || 0}" aria-label="ลบโน้ต"${g.n > 1 ? ` title="ลบทั้ง ${g.n} โน้ตที่ซ้ำกัน"` : ''}>${ic('x')}</button></div>`; };
+    const sortG = (gs) => gs.sort((x, y) => y.n - x.n || (y.last > x.last ? 1 : -1));
     const draw = () => { setN(t.resp.length);
-      if (!t.resp.length) b.innerHTML = waitBox(t, 'ส่งไอเดียเป็นโน้ตจากมือถือ');
-      else if (cats.length) b.innerHTML = `<div class="lv-cols" style="--n:${cats.length}">${cats.map((c, i) => { const xs = t.resp.filter(r => (r.c || 0) === i); return `<div class="lv-col" style="--c:${ACC[i % ACC.length]}"><div class="lv-ch">${esc(c)}<b>${xs.length}</b></div><div class="lv-notes">${xs.map(note).join('')}</div></div>`; }).join('')}</div>`;
-      else b.innerHTML = `<div class="lv-grid">${t.resp.map(note).join('')}</div>`;
-      $$('[data-d]', b).forEach(x => x.onclick = () => { t.resp.splice(+x.dataset.d, 1); save(); draw(); }); };
+      if (!t.resp.length) { b.innerHTML = waitBox(t, 'ส่งไอเดียเป็นโน้ตจากมือถือ'); return; }
+      const all = groupResp(t.resp), top = topN(all);
+      if (cats.length) b.innerHTML = topStrip(all) + `<div class="lv-cols" style="--n:${cats.length}">${cats.map((c, i) => { const xs = t.resp.filter(r => (r.c || 0) === i); return `<div class="lv-col" style="--c:${ACC[i % ACC.length]}"><div class="lv-ch">${esc(c)}<b>${xs.length}</b></div><div class="lv-notes">${sortG(groupResp(xs)).map(g => note(g, top)).join('')}</div></div>`; }).join('')}</div>`;
+      else b.innerHTML = topStrip(all) + `<div class="lv-grid">${sortG(all).map(g => note(g, top)).join('')}</div>`;
+      $$('[data-d]', b).forEach(x => x.onclick = () => { const k = x.dataset.d, c = +x.dataset.c; t.resp = t.resp.filter(r => !(keyOf(r.t) === k && (!cats.length || (r.c || 0) === c))); const cur = byId(t.id); if (cur) cur.resp = t.resp; save(); draw(); }); };
     $('#nf', tryEl).onsubmit = (e) => { e.preventDefault(); const s = $('#tt', tryEl).value.trim(); if (!s) return; if (add({ t: s, c: cats.length ? +$('#cc', tryEl).value : 0 })) { $('#tt', tryEl).value = ''; draw(); } };
     draw(); return { draw };
   };
@@ -243,15 +265,19 @@
 
   BODY.livewall = (b, t, add, tryEl, setN) => {
     let mod = true;
-    tryEl.innerHTML = `<form id="mf"><input class="input" id="n" maxlength="20" placeholder="ชื่อ (เว้นว่างได้)"><textarea class="input mt-s" id="tx" maxlength="140" rows="2" placeholder="ข้อความ"></textarea><div class="row mt-s"><label class="flex small grow"><input type="checkbox" id="mod" checked> กรองคำไม่สุภาพ</label><span class="small muted-text"><span id="len">0</span>/140</span><button class="btn btn-primary">ส่งขึ้นจอ</button></div></form>`;
+    tryEl.innerHTML = `<form id="mf"><textarea class="input" id="tx" maxlength="140" rows="2" placeholder="ข้อความ"></textarea><div class="row mt-s"><label class="flex small grow"><input type="checkbox" id="mod" checked> กรองคำไม่สุภาพ</label><span class="small muted-text"><span id="len">0</span>/140</span><button class="btn btn-primary">ส่งขึ้นจอ</button></div></form>`;
     const draw = () => { setN();
       if (!t.resp.length) { b.innerHTML = waitBox(t, 'ส่งคำถามหรือความเห็นขึ้นจอ'); return; }
-      b.innerHTML = `<div class="lv-feed">${t.resp.map((m, i) => [m, i]).reverse().map(([m, i]) => { const n = m.n || 'ไม่ระบุชื่อ'; return `<div class="lv-msg${isNew(m)} ${m.hide ? 'is-hidden' : ''}" style="--c:${COL[n.length % COL.length]}"><div class="lv-mh"><span class="lv-av">${esc(n.slice(0, 1))}</span><b>${esc(n)}</b><small>${fmtTime(m.at)}</small></div><p>${esc(m.t)}</p><button class="lv-x" data-h="${i}" title="${m.hide ? 'แสดง' : 'ซ่อน'}">${ic(m.hide ? 'eye' : 'x')}</button></div>`; }).join('')}</div>`;
-      $$('[data-h]', b).forEach(x => x.onclick = () => { const m = t.resp[+x.dataset.h]; m.hide = !m.hide; save(); draw(); }); };
+      const vis = groupResp(t.resp.filter(m => !m.hide)), hid = groupResp(t.resp.filter(m => m.hide)), top = topN(vis);
+      const bub = (g, hidden) => { const isTop = !hidden && g.n > 1 && g.n === top; const sz = hidden ? 1 : 1 + Math.min(g.n - 1, 6) * .12;
+        return `<span class="lv-bub${isNew({ at: g.last })}${hidden ? ' is-hidden' : ''}${isTop ? ' is-top' : ''}" style="--c:${COL[g.k.length % COL.length]};font-size:${sz.toFixed(2)}em">${esc(g.t)}${cntBadge(g.n, isTop)}<button class="lv-x" data-h="${esc(g.k)}" data-hid="${hidden ? 1 : 0}" title="${hidden ? 'แสดง' : 'ซ่อน'}${g.n > 1 ? ' (ทั้ง ' + g.n + ' ข้อความ)' : ''}">${ic(hidden ? 'eye' : 'x')}</button></span>`; };
+      const ord = (gs) => gs.sort((x, y) => y.n - x.n || (y.last > x.last ? 1 : -1));
+      b.innerHTML = topStrip(vis) + `<div class="lv-bubs">${ord(vis).map(g => bub(g, false)).join('')}</div>${hid.length ? `<div class="lv-hidrow"><span>ซ่อนแล้ว ${hid.reduce((a, g) => a + g.n, 0)}</span>${hid.map(g => bub(g, true)).join('')}</div>` : ''}`;
+      $$('[data-h]', b).forEach(x => x.onclick = () => { const k = x.dataset.h, was = x.dataset.hid === '1'; t.resp.forEach(m => { if (keyOf(m.t) === k && !!m.hide === was) m.hide = !was; }); save(); draw(); }); };
     $('#tx', tryEl).oninput = (e) => { $('#len', tryEl).textContent = e.target.value.length; };
     $('#mod', tryEl).onchange = (e) => { mod = e.target.checked; };
     $('#mf', tryEl).onsubmit = (e) => { e.preventDefault(); const s = $('#tx', tryEl).value.trim(); if (!s) return; const hide = mod && BAD.test(s);
-      if (add({ n: $('#n', tryEl).value.trim().slice(0, 20), t: s, hide })) { if (hide) toast('ข้อความถูกซ่อนเพราะมีคำไม่เหมาะสม', 'err'); $('#tx', tryEl).value = ''; $('#len', tryEl).textContent = 0; draw(); } };
+      if (add({ t: s, hide })) { if (hide) toast('ข้อความถูกซ่อนเพราะมีคำไม่เหมาะสม', 'err'); $('#tx', tryEl).value = ''; $('#len', tryEl).textContent = 0; draw(); } };
     draw(); return { draw };
   };
   route('/tools/livewall', (v, p, q) => teacherPage('livewall', v, q, BODY.livewall), { nav: '/tools', crumbs: cr('แชตสด (Live Wall)') });
@@ -299,7 +325,7 @@
       wordcloud: `<form id="lf"><div class="field"><label for="w">คำตอบของคุณ (สั้น ๆ)</label><input class="input" id="w" maxlength="30" autocomplete="off"></div><button class="btn btn-primary btn-lg" style="width:100%">ส่งคำตอบ</button></form>`,
       poll: voted ? '<div class="success"><div class="ring">' + ic('check') + '</div><h3>คุณโหวตแล้ว</h3><p class="muted-text mt-s">ดูผลบนจอหน้าห้อง</p></div>' : `<form id="lf"><div style="display:grid;gap:10px">${(t.options || []).map((o, i) => `<label class="btn btn-ghost btn-lg" style="justify-content:flex-start;gap:10px"><input type="radio" name="o" value="${i}"> ${esc(o)}</label>`).join('')}</div><div class="error-text" id="le"></div><button class="btn btn-primary btn-lg mt" style="width:100%">โหวต</button></form>`,
       board: `<form id="lf"><div class="field"><label for="w">ไอเดียของคุณ</label><textarea class="input" id="w" maxlength="140" rows="3"></textarea></div>${(t.cats || []).length ? `<div class="field"><label for="c">หมวด</label><select class="input" id="c">${t.cats.map((c, i) => `<option value="${i}">${esc(c)}</option>`).join('')}</select></div>` : ''}<button class="btn btn-primary btn-lg" style="width:100%">ส่งไอเดีย</button></form>`,
-      livewall: `<form id="lf"><div class="field"><label for="n">ชื่อ (เว้นว่างได้)</label><input class="input" id="n" maxlength="20"></div><div class="field"><label for="w">ข้อความ</label><textarea class="input" id="w" maxlength="140" rows="3"></textarea></div><button class="btn btn-primary btn-lg" style="width:100%">ส่งขึ้นจอ</button></form>`,
+      livewall: `<form id="lf"><div class="field"><label for="w">ข้อความของคุณ (ไม่แสดงชื่อผู้ส่ง)</label><textarea class="input" id="w" maxlength="140" rows="3"></textarea></div><button class="btn btn-primary btn-lg" style="width:100%">ส่งขึ้นจอ</button></form>`,
     }[t.type];
     root.innerHTML = shell(form);
     const f = $('#lf', root); if (!f) return;
@@ -308,7 +334,7 @@
       const w = $('#w', root).value.trim(); if (!w) return;
       if (t.type === 'wordcloud') push({ t: w.slice(0, 30) });
       else if (t.type === 'board') push({ t: w.slice(0, 140), c: $('#c', root) ? +$('#c', root).value : 0 });
-      else push({ n: $('#n', root).value.trim().slice(0, 20), t: w.slice(0, 140), hide: BAD.test(w) });
+      else push({ t: w.slice(0, 140), hide: BAD.test(w) });
       done('ส่งเรียบร้อย'); };
   }, { public: true });
 })();

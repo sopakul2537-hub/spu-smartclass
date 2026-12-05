@@ -224,7 +224,7 @@
           else { const tx = str(v.t, t.type === 'wordcloud' ? 30 : 140); if (!tx) continue;
             if (t.type === 'wordcloud') t.resp.push({ t: tx, at: iso });
             else if (t.type === 'board') { const c = Number.isInteger(v.c) && v.c >= 0 && v.c < Math.max(1, (t.cats || []).length) ? v.c : 0; t.resp.push({ t: tx, c, at: iso }); }
-            else t.resp.push({ n: str(v.n, 20), t: tx, hide: /(โง่|ควาย|เหี้ย|สัส|fuck|shit)/i.test(tx), at: iso }); }
+            else t.resp.push({ t: tx, hide: /(โง่|ควาย|เหี้ย|สัส|fuck|shit)/i.test(tx), at: iso }); }
           n++; }
         else if (o.k === 'g') { const g = (d.games || []).find(x => x.id === o.g); const v = o.v; const p = typeof v.p === 'string' ? v.p.slice(0, 24) : ''; if (!g || g.open === false || !/^[a-z0-9]{6,24}$/i.test(p)) continue;
           g.players = g.players || {};

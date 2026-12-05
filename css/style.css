@@ -2205,7 +2205,7 @@ table.tbl.multi-tbl th.mt-grade{color:var(--ink);font-weight:700}
 .lv-pt b{font-size:clamp(20px,2vw,28px);font-variant-numeric:tabular-nums}.lv-pt small{color:#CBD5E1;min-width:62px;text-align:right}
 .lv-pb{height:clamp(14px,2.2vh,22px);border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden}
 .lv-pb i{display:block;height:100%;border-radius:999px;background:var(--c);transition:width .6s cubic-bezier(.2,.8,.2,1)}
-.lv-pr.lead .lv-po::after{content:"★";color:#FBBF24;margin-left:8px}
+
 .lv-vote{display:grid;gap:8px}.lv-vote .btn{justify-content:flex-start;gap:10px}.lv-vote .lv-pk{width:24px;height:24px;font-size:12px;border-radius:7px}
 /* Board */
 .lv-cols{flex:1;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:12px;min-height:0}
@@ -2282,3 +2282,28 @@ table.tbl.multi-tbl th.mt-grade{color:var(--ink);font-weight:700}
 .lv-warn svg{width:18px;height:18px;flex:none;margin-top:2px}.lv-warn a{color:#B45309;font-weight:600;text-decoration:underline}
 .qr-nocloud{margin-bottom:14px}
 .lv-bad{color:#B45309;font-weight:600}
+/* คำตอบซ้ำ / ยอดนิยม */
+.lv-top3{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px;padding:8px 10px;border-radius:12px;background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.35)}
+.lv-tl{display:inline-flex;align-items:center;gap:6px;color:#FBBF24;font-weight:700;font-size:13px;margin-right:4px}
+.lv-tc{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.1);border-radius:999px;padding:4px 6px 4px 12px;font-size:14px;color:#fff;max-width:100%}
+.lv-tc b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lv-tc i{font-style:normal;font-weight:700;font-size:12px;min-width:24px;height:22px;padding:0 7px;border-radius:999px;background:rgba(255,255,255,.18);display:grid;place-items:center}
+.lv-tc.first{background:#FBBF24;color:#1E293B}.lv-tc.first i{background:#1E293B;color:#FBBF24}
+.lv-dup{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:#E2E8F0;color:#334155;margin-left:8px;vertical-align:middle;line-height:1.4;white-space:nowrap}
+.lv-dup.top{background:#FBBF24;color:#1E293B}
+.lv-note .lv-dup{margin:8px 0 0}
+.lv-note.is-top{box-shadow:0 0 0 3px #FBBF24,0 6px 16px rgba(0,0,0,.25)}
+.lv-po .lv-dup{font-size:11px}
+.lv-cloud .lv-wtop{position:relative;text-shadow:0 0 18px rgba(251,191,36,.45)}
+.lv-crown{position:absolute;left:50%;top:-.55em;transform:translateX(-50%);color:#FBBF24;line-height:0}.lv-crown svg{width:.42em;height:.42em;min-width:14px;min-height:14px}
+.lv-cloud sup{font-size:.3em}
+/* แชตสดแบบไม่ระบุตัวตน: บับเบิลข้อความ */
+.lv-bubs{display:flex;flex-wrap:wrap;gap:12px;align-content:flex-start;font-size:clamp(15px,1.3vw,19px)}
+.lv-bub{position:relative;display:inline-flex;align-items:center;max-width:100%;background:rgba(255,255,255,.95);color:#1E293B;padding:.55em 2.1em .55em 1em;border-radius:1.2em 1.2em 1.2em .3em;line-height:1.45;word-break:break-word;box-shadow:0 4px 12px rgba(0,0,0,.18);border-left:4px solid var(--c)}
+.lv-bub .lv-dup{font-size:.7em}
+.lv-bub .lv-x{top:50%;transform:translateY(-50%);right:4px}
+.lv-bub.is-top{background:#FFFBEB;box-shadow:0 0 0 3px #FBBF24,0 6px 18px rgba(0,0,0,.25);border-left-color:#FBBF24}
+.lv-bub.new{animation:lvnew .6s cubic-bezier(.2,1.4,.4,1) both;box-shadow:0 0 0 3px rgba(251,191,36,.7)}
+.lv-hidrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:18px;padding-top:12px;border-top:1px dashed rgba(255,255,255,.2);font-size:13px;color:#94A3B8}
+.lv-bub.is-hidden{opacity:.45;text-decoration:line-through;font-size:13px}
+.lv-show .lv-bubs{font-size:clamp(18px,1.7vw,28px)}.lv-show .lv-hidrow{display:none}
