@@ -61,16 +61,17 @@
 
   /* ---------- รายการหัวข้อในหน้ากิจกรรมในชั้นเรียน ---------- */
   let filt = '';
-  window.SC.liveTopicsPanel = (host) => {
+  window.SC.liveTopicsPanel = (host, only) => {
     if (!host) return;
     const draw = () => {
-      const xs = topics().filter(t => !filt || t.courseId === filt || (filt === '_all' && !t.courseId));
-      const cs = [...new Set(topics().map(t => t.courseId).filter(Boolean))];
-      host.innerHTML = `<section class="card mb lt-panel"><div class="card-head">${ic('sparkles')}<h3>หัวข้อกิจกรรมสดของฉัน</h3><select class="input input-sm" id="ltf" style="width:auto;margin-left:auto"><option value="">ทุกหัวข้อ (${topics().length})</option>${cs.map(c => `<option value="${c}" ${filt === c ? 'selected' : ''}>${esc(courseLabel(c))}</option>`).join('')}<option value="_all" ${filt === '_all' ? 'selected' : ''}>ใช้ได้ทุกรายวิชา</option></select>${window.SC.viewToggle('livetopics')}<button class="btn btn-primary btn-sm" id="ltn">${ic('plus')}สร้างหัวข้อ</button></div>
+      const all = topics().filter(t => !only || t.type === only);
+      const xs = all.filter(t => !filt || t.courseId === filt || (filt === '_all' && !t.courseId));
+      const cs = [...new Set(all.map(t => t.courseId).filter(Boolean))];
+      host.innerHTML = `<section class="card mb lt-panel"><div class="card-head">${ic('sparkles')}<h3>${only ? 'หัวข้อ ' + TYPES[only].name + ' ทั้งหมดของฉัน' : 'หัวข้อกิจกรรมสดของฉัน'}</h3><select class="input input-sm" id="ltf" style="width:auto;margin-left:auto"><option value="">ทุกหัวข้อ (${all.length})</option>${cs.map(c => `<option value="${c}" ${filt === c ? 'selected' : ''}>${esc(courseLabel(c))}</option>`).join('')}<option value="_all" ${filt === '_all' ? 'selected' : ''}>ใช้ได้ทุกรายวิชา</option></select>${window.SC.viewToggle('livetopics')}<button class="btn btn-primary btn-sm" id="ltn">${ic('plus')}สร้างหัวข้อ</button></div>
         ${xs.length && window.SC.viewOf('livetopics') === 'grid' ? `<div class="grid g3 card-pad">${xs.map(t => `<article class="card"><div class="card-pad"><div class="flex mb"><span class="badge b-grey">${TYPES[t.type].name}</span>${t.open === false ? '<span class="badge b-grey">ปิดรับ</span>' : '<span class="badge b-ok">เปิดรับ</span>'}</div><h3><a href="#/tools/${t.type}?t=${t.id}" style="color:inherit">${esc(t.title)}</a></h3><p class="small muted-text mt-s">${esc(courseLabel(t.courseId))} · ตอบแล้ว ${(t.resp || []).length}</p></div><div class="toolbar" style="border-top:1px solid var(--line-soft);border-bottom:0"><a class="btn btn-primary btn-sm" href="#/tools/${t.type}?t=${t.id}">เปิดใช้</a><span class="grow"></span><button class="icon-btn" data-lq="${t.id}" title="QR ให้นักศึกษา">${ic('qr')}</button><button class="icon-btn" data-le="${t.id}" title="แก้ไข">${ic('edit')}</button><button class="icon-btn" data-ld="${t.id}" title="ลบ">${ic('trash')}</button></div></article>`).join('')}</div>` : xs.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>หัวข้อ</th><th>กิจกรรม</th><th>รายวิชา</th><th class="num">ตอบแล้ว</th><th>สถานะ</th><th class="num">จัดการ</th></tr></thead><tbody>${xs.map(t => `<tr><td class="wrap"><a href="#/tools/${t.type}?t=${t.id}"><b>${esc(t.title)}</b></a></td><td><span class="badge b-grey">${TYPES[t.type].name}</span></td><td class="small">${esc(courseLabel(t.courseId))}</td><td class="num mono">${(t.resp || []).length}</td><td>${t.open === false ? '<span class="badge b-grey">ปิดรับ</span>' : '<span class="badge b-ok">เปิดรับ</span>'}</td><td class="actions-cell"><a class="btn btn-primary btn-sm" href="#/tools/${t.type}?t=${t.id}">เปิดใช้</a><button class="icon-btn" data-lq="${t.id}" title="QR ให้นักศึกษา">${ic('qr')}</button><button class="icon-btn" data-le="${t.id}" title="แก้ไข">${ic('edit')}</button><button class="icon-btn" data-ld="${t.id}" title="ลบ">${ic('trash')}</button></td></tr>`).join('')}</tbody></table></div>`
           : `<div class="empty">${ic('sparkles')}<p>ยังไม่มีหัวข้อ กด "สร้างหัวข้อ" เพื่อตั้งคำถามของคุณเอง</p></div>`}</section>`;
       $('#ltf', host).onchange = (e) => { filt = e.target.value; draw(); }; window.SC.bindView(host, draw);
-      $('#ltn', host).onclick = () => topicForm(null, 'wordcloud', (t) => { location.hash = `/tools/${t.type}?t=${t.id}`; });
+      $('#ltn', host).onclick = () => topicForm(null, only || 'wordcloud', (t) => { location.hash = `/tools/${t.type}?t=${t.id}`; });
       $$('[data-lq]', host).forEach(b => b.onclick = () => { const t = byId(b.dataset.lq); qrModal(t.title, `${TYPES[t.type].name} · ${courseLabel(t.courseId)}`, shareHash(t)); });
       $$('[data-le]', host).forEach(b => b.onclick = () => topicForm(byId(b.dataset.le), null, draw));
       $$('[data-ld]', host).forEach(b => b.onclick = async () => { const t = byId(b.dataset.ld); if (await confirmBox('ลบหัวข้อ', `ลบ “${esc(t.title)}” และคำตอบ ${(t.resp || []).length} รายการ`, 'ลบ')) { D().liveTopics = topics().filter(x => x !== t); save(); draw(); } });
@@ -89,8 +90,8 @@
       $('#tnew', v).onclick = () => topicForm(null, type, (n) => { location.hash = `/tools/${n.type}?t=${n.id}`; }); return; }
     t.resp = t.resp || [];
     const reDraw = () => teacherPage(type, v, { t: t.id }, body);
-    v.innerHTML = pageHead({ title: X.name, sub: `${X.ask}: “${t.title}”`, back: '/tools', actions: `<button class="btn btn-ghost" id="tedit">${ic('edit')}แก้ไขหัวข้อ</button><button class="btn btn-ghost" id="qr">${ic('qr')}QR ให้นักศึกษา</button><button class="btn btn-primary" id="tog">${t.open === false ? 'เปิดรับ' + X.verb : 'ปิดรับ' + X.verb}</button>${type === 'poll' || type === 'board' ? `<button class="btn btn-ghost" data-fs>${ic('screen')}เต็มจอ</button>` : ''}` }) +
-      `<div class="toolbar lt-bar"><span class="small muted-text">หัวข้อ</span>${picker}<span class="badge ${t.open === false ? 'b-grey' : 'b-ok'}">${t.open === false ? 'ปิดรับ' : 'เปิดรับ'}</span><span class="small muted-text">${esc(courseLabel(t.courseId))}</span><span class="grow"></span><button class="btn btn-ghost btn-sm" id="clr">ล้าง${X.verb}ทั้งหมด</button></div><div id="lbody"></div>`;
+    v.innerHTML = pageHead({ title: X.name, sub: `${X.ask}: “${t.title}”`, back: '/tools', actions: `<button class="btn btn-ghost" id="tedit">${ic('edit')}แก้ไขหัวข้อ</button><button class="btn btn-ghost" id="qr">${ic('qr')}QR ให้นักศึกษา</button><button class="btn btn-primary" id="tog">${t.open === false ? 'เปิดรับ' + X.verb : 'ปิดรับ' + X.verb}</button>${type === 'poll' || type === 'board' ? `<button class="btn btn-ghost" data-fs title="เต็มจอ" aria-label="เต็มจอ">${ic('screen')}</button>` : ''}` }) +
+      `<div class="toolbar lt-bar"><span class="small muted-text">หัวข้อ</span>${picker}<span class="badge ${t.open === false ? 'b-grey' : 'b-ok'}">${t.open === false ? 'ปิดรับ' : 'เปิดรับ'}</span><span class="small muted-text">${esc(courseLabel(t.courseId))}</span><span class="grow"></span><button class="btn btn-ghost btn-sm" id="clr">ล้าง${X.verb}ทั้งหมด</button></div><div id="lbody"></div><div id="ltp" class="mt"></div>`;
     $('#tsel', v).onchange = (e) => { if (e.target.value === '_new') { e.target.value = t.id; topicForm(null, type, (n) => { location.hash = `/tools/${n.type}?t=${n.id}`; }); } else location.hash = `/tools/${type}?t=${e.target.value}`; };
     $('#tedit').onclick = () => topicForm(t, null, (n) => { if (n.type !== type) location.hash = `/tools/${n.type}?t=${n.id}`; else reDraw(); });
     $('#qr').onclick = () => qrModal(t.title, `${X.name} · ${courseLabel(t.courseId)}`, shareHash(t));
@@ -98,6 +99,7 @@
     $('#clr', v).onclick = async () => { if (!t.resp.length) return; if (await confirmBox('ล้างคำตอบ', `ลบ${X.verb}ทั้งหมด ${t.resp.length} รายการของหัวข้อนี้`, 'ล้าง')) { t.resp = []; save(); reDraw(); } };
     const add = (r) => { if (t.open === false) { toast('ปิดรับแล้ว', 'err'); return false; } if (t.resp.length >= MAX_RESP) { toast('ครบจำนวนสูงสุดแล้ว', 'err'); return false; } t.resp.push({ ...r, at: new Date().toISOString() }); save(); return true; };
     body($('#lbody', v), t, add, reDraw);
+    window.SC.liveTopicsPanel($('#ltp', v), type);
   }
 
   route('/tools/wordcloud', (v, p, q) => teacherPage('wordcloud', v, q, (b, t, add) => {

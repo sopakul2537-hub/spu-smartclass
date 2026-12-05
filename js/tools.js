@@ -17,9 +17,8 @@
     const sec = ([k, t, s, xs]) => `<section class="tool-group"><div class="tool-group-h"><h3>${t}</h3><p class="small muted-text">${s}</p></div><div class="tool-grid">${xs.map(tile).join('')}</div></section>`;
     v.innerHTML = pageHead({ title: 'กิจกรรมในชั้นเรียน', sub: 'กิจกรรมสด เกม เครื่องมือสุ่ม และนาฬิกาจับเวลาสำหรับใช้ในห้องเรียน' }) +
       `<div class="tool-hero"><div><h2>เลือกกิจกรรมสำหรับคาบเรียนนี้</h2><p>ทุกเครื่องมือมีปุ่ม "เต็มจอ" สำหรับขึ้นจอโปรเจกเตอร์</p></div><div class="tool-jump">${GROUPS.map(([k, t]) => `<a href="#tg-${k}" data-jump="${k}">${t}</a>`).join('')}</div></div>` +
-      sec(GROUPS[0]).replace('<section class="tool-group">', '<section class="tool-group" id="tg-live">') + '<div id="ltp"></div>' + GROUPS.slice(1).map(g => sec(g).replace('<section class="tool-group">', `<section class="tool-group" id="tg-${g[0]}">`)).join('');
+      sec(GROUPS[0]).replace('<section class="tool-group">', '<section class="tool-group" id="tg-live">') + GROUPS.slice(1).map(g => sec(g).replace('<section class="tool-group">', `<section class="tool-group" id="tg-${g[0]}">`)).join('');
     $$('[data-jump]', v).forEach(a => a.onclick = (e) => { e.preventDefault(); $('#tg-' + a.dataset.jump).scrollIntoView({ behavior: 'smooth', block: 'start' }); });
-    if (window.SC.liveTopicsPanel) window.SC.liveTopicsPanel($('#ltp', v));
   }, { nav: '/tools', crumbs: () => '<b>กิจกรรมในชั้นเรียน</b>' });
   const cr = (t) => () => `<a href="#/tools">กิจกรรมในชั้นเรียน</a> / <b>${t}</b>`;
   /* ปุ่มเต็มจอ: ขยายพื้นที่เนื้อหาของหน้าเครื่องมือขึ้นจอโปรเจกเตอร์ */
