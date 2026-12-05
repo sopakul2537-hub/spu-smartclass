@@ -1,0 +1,124 @@
+/* ลิงก์สื่อการสอนจากโฟลเดอร์ Google Drive (ไม่ต้องอัปโหลดไฟล์เข้าระบบ)
+   วิธีหลัก: สคริปต์ Google Apps Script ของอาจารย์เอง (ติดตั้งครั้งเดียว) อ่านรายชื่อไฟล์ในโฟลเดอร์ แล้วส่งลิงก์ของแต่ละไฟล์กลับมา
+   วิธีสำรอง: วางลิงก์ไฟล์เอง (บรรทัดละไฟล์) */
+(function () {
+  const SC = window.SC; const { esc, ic, $, $$, modal, toast } = SC;
+  const norm = (s) => String(s || '').normalize('NFC').trim().toLowerCase();
+  const stem = (s) => norm(s).replace(/\.[a-z0-9]{2,5}$/, '');
+  const folderId = (u) => (String(u).match(/\/folders\/([\w-]{10,})/) || String(u).match(/[?&]id=([\w-]{10,})/) || String(u).match(/^([\w-]{20,})$/) || [])[1] || '';
+  const prefs = () => (SC.D().prefs = SC.D().prefs || {});
+  const token = () => { const p = prefs(); if (!p.driveToken) { const a = new Uint8Array(18); crypto.getRandomValues(a); p.driveToken = [...a].map(x => x.toString(36).padStart(2, '0')).join('').slice(0, 24); SC.save(); } return p.driveToken; };
+  const CAT = (n) => /\.(pdf|pptx?|ppsx|key)$/i.test(n) ? 'สไลด์' : /\.(mp4|mov|webm)$/i.test(n) ? 'วิดีโอ' : /\.(docx?|xlsx?|txt)$/i.test(n) ? 'เอกสาร' : 'สไลด์';
+
+  const scriptCode = (t) => `// SPU SmartClass: อ่านรายชื่อไฟล์ในโฟลเดอร์ Google Drive แล้วส่งลิงก์กลับ
+const TOKEN = '${t}';
+function doGet(e) {
+  const out = (o) => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+  if (e.parameter.token !== TOKEN) return out({ ok: false, error: 'รหัสไม่ถูกต้อง' });
+  try {
+    const root = DriveApp.getFolderById(e.parameter.folder); const files = [];
+    const walk = (f, path) => {
+      const it = f.getFiles();
+      while (it.hasNext()) { const x = it.next();
+        if (e.parameter.share === '1') { try { x.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (err) {} }
+        files.push({ id: x.getId(), name: x.getName(), url: x.getUrl(), mime: x.getMimeType(), path: path }); }
+      const sub = f.getFolders(); while (sub.hasNext()) { const s = sub.next(); walk(s, path + s.getName() + '/'); }
+    };
+    walk(root, '');
+    return out({ ok: true, name: root.getName(), files: files });
+  } catch (err) { return out({ ok: false, error: String(err) }); }
+}`;
+
+  // หาสื่อที่ชื่อตรงกับไฟล์
+  function matchOf(mats, name) {
+    const n = norm(name), s = stem(name);
+    return mats.find(m => norm(m.title) === n || norm(m.fileName) === n) || mats.find(m => stem(m.title) === s || stem(m.fileName) === s) || null;
+  }
+  function weekOfName(c, name) {
+    const n = norm(name); const p = (SC.D().plan[c.id] || []).find(p => norm(p.media).includes(n) || norm(p.media).includes(stem(name)));
+    return p ? p.week : '';
+  }
+
+  /* opts.only: id ของสื่อที่เลือกไว้ (จากการเลือกหลายรายการ) */
+  SC.driveLinks = function (c, opts = {}, done) {
+    const mats = () => SC.D().materials[c.id] = SC.D().materials[c.id] || [];
+    const only = opts.only ? new Set(opts.only) : null;
+    let rows = []; // {name, url, path, target: matId | 'new' | ''}
+    const p = prefs();
+    const body = `<div class="seg" role="tablist" id="dmode"><button data-m="auto" class="on">ดึงจากโฟลเดอร์ Drive อัตโนมัติ</button><button data-m="paste">วางลิงก์ไฟล์เอง</button></div>
+      <div id="dAuto" class="mt">
+        <div class="field"><label>ลิงก์โฟลเดอร์รายวิชาใน Google Drive</label><div class="flex"><input class="input" id="dFolder" placeholder="https://drive.google.com/drive/folders/..." value="${esc(c.driveFolder || '')}"><button class="btn btn-primary" id="dFetch">${ic('download')}ดึงรายชื่อไฟล์</button></div></div>
+        <label class="tgl small"><input type="checkbox" id="dShare"> ตั้งค่าไฟล์ในโฟลเดอร์ให้ "ทุกคนที่มีลิงก์ดูได้" ด้วย (ให้นักศึกษาเปิดได้)</label>
+        <details class="mt" id="dSetup" ${p.driveScript ? '' : 'open'}><summary><b>${p.driveScript ? 'ตั้งค่าการเชื่อม Google Drive (ทำแล้ว)' : 'ตั้งค่าครั้งแรก (ทำครั้งเดียว ประมาณ 3 นาที)'}</b></summary>
+          <ol class="small setup-steps"><li>เปิด <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com → โครงการใหม่</a> (ใช้บัญชี Google ที่เป็นเจ้าของโฟลเดอร์)</li>
+          <li>ลบโค้ดเดิมทั้งหมด แล้ววางโค้ดด้านล่าง <button class="btn btn-ghost btn-sm" id="dCopy">${ic('copy')}คัดลอกโค้ด</button> กดบันทึก</li>
+          <li>กด <b>ทำให้ใช้งานได้ (Deploy) → การทำให้ใช้งานได้รายการใหม่</b> เลือกประเภท <b>เว็บแอป</b> ตั้ง "ดำเนินการในฐานะ" = <b>ฉัน</b> และ "ผู้ที่มีสิทธิ์เข้าถึง" = <b>ทุกคน</b> แล้วกดอนุญาตสิทธิ์</li>
+          <li>คัดลอก <b>URL ของเว็บแอป</b> (ลงท้ายด้วย /exec) มาวางช่องนี้</li></ol>
+          <textarea class="input mono tiny-code" id="dCode" readonly rows="6">${esc(scriptCode(token()))}</textarea>
+          <div class="field mt"><label>URL เว็บแอป</label><input class="input" id="dUrl" placeholder="https://script.google.com/macros/s/.../exec" value="${esc(p.driveScript || '')}"></div>
+          <p class="small muted-text">สคริปต์ทำงานในบัญชีของอาจารย์เอง และมีรหัสลับเฉพาะ คนที่ไม่มีรหัสจะเรียกดูไม่ได้ ระบบนี้เก็บเฉพาะลิงก์ ไม่ได้เก็บตัวไฟล์</p>
+        </details>
+      </div>
+      <div id="dPaste" class="mt" hidden>
+        <p class="small muted-text">วางลิงก์ไฟล์บรรทัดละหนึ่งไฟล์ จะใส่ชื่อไฟล์ไว้หน้าลิงก์ก็ได้ เช่น <span class="mono">บทที่ 1.pdf  https://drive.google.com/file/d/...</span> ถ้าไม่มีชื่อ ระบบจะเรียงให้สื่อที่ยังไม่มีลิงก์ตามลำดับสัปดาห์ แล้วปรับเองได้ในตาราง</p>
+        <textarea class="input" id="dText" rows="5" placeholder="บทที่ 1.pdf https://drive.google.com/file/d/..."></textarea>
+        <button class="btn btn-soft btn-sm mt" id="dParse">อ่านลิงก์</button>
+      </div>
+      <p class="small" id="dMsg" role="status"></p>
+      <div id="dRes"></div>`;
+    modal({ title: 'ลิงก์สื่อการสอนจาก Google Drive', wide: true, body,
+      foot: `<button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-primary" id="dOk" disabled>บันทึกลิงก์</button>`,
+      onMount: (el, close) => {
+        const msg = (t, bad) => { const m = $('#dMsg', el); m.textContent = t; m.style.color = bad ? 'var(--bad, #c0392b)' : ''; };
+        $$('#dmode button', el).forEach(bt => bt.onclick = () => { $$('#dmode button', el).forEach(x => x.classList.toggle('on', x === bt)); $('#dAuto', el).hidden = bt.dataset.m !== 'auto'; $('#dPaste', el).hidden = bt.dataset.m !== 'paste'; });
+        $('#dCopy', el).onclick = async () => { try { await navigator.clipboard.writeText($('#dCode', el).value); toast('คัดลอกโค้ดแล้ว'); } catch (e) { $('#dCode', el).select(); } };
+        const ordered = () => mats().map((m, i) => [m, i]).sort((x, y) => ((+x[0].week || 999) - (+y[0].week || 999)) || x[1] - y[1]).map(x => x[0]);
+        const draw = () => {
+          const list = ordered(); const n = rows.filter(r => r.on && r.target).length;
+          $('#dRes', el).innerHTML = rows.length ? `<div class="imp-table"><table class="tbl"><thead><tr><th class="chk"><input type="checkbox" id="dAll" ${rows.every(r => r.on) ? 'checked' : ''} aria-label="เลือกทั้งหมด"></th><th>ไฟล์ใน Drive</th><th>ใส่ลิงก์ให้สื่อ</th></tr></thead><tbody>${rows.map((r, i) => `<tr class="${r.on ? '' : 'muted-row'}"><td class="chk"><input type="checkbox" data-on="${i}" ${r.on ? 'checked' : ''} aria-label="เลือก"></td><td class="wrap">${esc(r.path || '')}<b>${esc(r.name)}</b></td><td><select class="input input-sm" data-tg="${i}"><option value="">— ไม่ใช้ —</option><option value="new" ${r.target === 'new' ? 'selected' : ''}>+ เพิ่มเป็นสื่อใหม่</option>${list.map(m => `<option value="${m.id}" ${r.target === m.id ? 'selected' : ''}>${m.week ? 'สัปดาห์ ' + m.week + ' · ' : ''}${esc(m.title)}${/^https?:/i.test(m.url || '') ? ' (มีลิงก์แล้ว)' : ''}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div><p class="small mt">เลือกไว้ <b>${n}</b> ไฟล์</p>` : '';
+          $('#dOk', el).disabled = !n; $('#dOk', el).textContent = n ? `บันทึกลิงก์ ${n} ไฟล์` : 'บันทึกลิงก์';
+          const all = $('#dAll', el); if (all) all.onchange = () => { rows.forEach(r => r.on = all.checked); draw(); };
+          $$('[data-on]', el).forEach(x => x.onchange = () => { rows[+x.dataset.on].on = x.checked; draw(); });
+          $$('[data-tg]', el).forEach(x => x.onchange = () => { const r = rows[+x.dataset.tg]; r.target = x.value; if (x.value) r.on = true; draw(); });
+        };
+        const setRows = (files) => {
+          const ms = mats().filter(m => !only || only.has(m.id)); const used = new Set();
+          rows = files.map(f => { const m = f.name ? matchOf(ms.filter(x => !used.has(x.id)), f.name) : null; if (m) used.add(m.id); return { ...f, target: m ? m.id : '', on: !!m }; });
+          // ลิงก์ที่ไม่มีชื่อ: เรียงให้สื่อที่ยังไม่มีลิงก์ตามลำดับสัปดาห์
+          const free = ordered().filter(m => (!only || only.has(m.id)) && !used.has(m.id) && !/^https?:/i.test(m.url || ''));
+          rows.filter(r => r.noName && !r.target).forEach(r => { const m = free.shift(); if (m) { r.target = m.id; r.on = true; r.name = r.name + ' → ' + m.title; } });
+          if (!only) rows.filter(r => !r.target && !r.noName && !/^application\/vnd\.google-apps\.(folder|shortcut)/.test(r.mime || '')).forEach(r => { r.target = 'new'; r.on = false; });
+          draw();
+        };
+        $('#dFetch', el).onclick = async () => {
+          const id = folderId($('#dFolder', el).value); const url = $('#dUrl', el).value.trim();
+          if (!id) { msg('ลิงก์โฟลเดอร์ไม่ถูกต้อง ให้คัดลอกลิงก์จากแถบที่อยู่ตอนเปิดโฟลเดอร์ใน Drive', true); return; }
+          if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec/.test(url)) { $('#dSetup', el).open = true; msg('ยังไม่ได้ตั้งค่าการเชื่อม Google Drive ทำตามขั้นตอนด้านล่างครั้งเดียว แล้ววาง URL เว็บแอป', true); $('#dUrl', el).focus(); return; }
+          prefs().driveScript = url; c.driveFolder = $('#dFolder', el).value.trim(); SC.save();
+          msg('กำลังดึงรายชื่อไฟล์…'); $('#dFetch', el).disabled = true;
+          try {
+            const r = await fetch(`${url}?folder=${encodeURIComponent(id)}&token=${encodeURIComponent(token())}${$('#dShare', el).checked ? '&share=1' : ''}`).then(r => r.json());
+            if (!r.ok) throw new Error(r.error || 'ไม่ทราบสาเหตุ');
+            const files = r.files.filter(f => !/^application\/vnd\.google-apps\.(folder|shortcut)$/.test(f.mime)).sort((a, b) => (a.path + a.name).localeCompare(b.path + b.name, 'th', { numeric: true }));
+            setRows(files); const hit = rows.filter(x => x.on).length;
+            msg(`พบ ${files.length} ไฟล์ในโฟลเดอร์ “${r.name}” จับคู่กับสื่อที่มีอยู่ได้ ${hit} ไฟล์ ตรวจดูแล้วกดบันทึก`);
+          } catch (e) { msg('ดึงรายชื่อไฟล์ไม่สำเร็จ: ' + e.message + ' (ตรวจว่า URL เว็บแอปถูกต้อง ตั้งสิทธิ์เป็น "ทุกคน" และวางโค้ดที่มีรหัสล่าสุด)', true); }
+          $('#dFetch', el).disabled = false;
+        };
+        $('#dParse', el).onclick = () => {
+          const files = []; $('#dText', el).value.split(/\n/).forEach(line => { const m = line.match(/https?:\/\/\S+/); if (!m) return; const name = line.replace(m[0], '').replace(/[\t|,;:]+/g, ' ').trim(); files.push({ name: name || 'ลิงก์ที่ ' + (files.length + 1), noName: !name, url: m[0], path: '' }); });
+          if (!files.length) { msg('ไม่พบลิงก์ในข้อความที่วาง', true); return; }
+          setRows(files); msg(`อ่านได้ ${files.length} ลิงก์ ตรวจดูแล้วกดบันทึก`);
+        };
+        $('#dOk', el).onclick = () => {
+          let n = 0, add = 0;
+          rows.filter(r => r.on && r.target).forEach(r => {
+            if (r.target === 'new') { mats().push({ id: SC.uid('m'), title: r.name, cat: CAT(r.name), url: r.url, published: false, week: weekOfName(c, r.name), fromDrive: true }); add++; return; }
+            const m = mats().find(x => x.id === r.target); if (m) { m.url = r.url; n++; }
+          });
+          SC.save(); close(); toast(`บันทึกลิงก์ Drive ${n + add} รายการแล้ว${add ? ` (เพิ่มสื่อใหม่ ${add})` : ''}`); done && done();
+        };
+        if (opts.only && !p.driveScript) { $$('#dmode button', el)[1].click(); }
+      } });
+  };
+})();
