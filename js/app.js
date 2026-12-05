@@ -448,11 +448,20 @@
     bindCards(v);
   }, { nav: '/', crumbs: () => '<b>หน้าหลัก</b>' });
 
+
+  /* ปุ่มสลับมุมมองการ์ด/แถว ใช้ร่วมกันทุกหน้า (จำค่าแยกตามหน้า) */
+  const VKEY = { courses: 'spu-sc-courseview', portfolio: 'spu-sc-pfview' };
+  const vStore = (k) => VKEY[k] || 'spu-sc-view-' + k;
+  const viewOf = (k) => localStorage.getItem(vStore(k)) === 'list' ? 'list' : 'grid';
+  const viewToggle = (k) => { const vw = viewOf(k); return `<div class="seg view-toggle" role="group" aria-label="รูปแบบการแสดงผล" data-vkey="${k}"><button type="button" data-view="grid" class="${vw === 'grid' ? 'on' : ''}" aria-pressed="${vw === 'grid'}" title="แสดงแบบการ์ด">${ic('viewGrid')}<span>การ์ด</span></button><button type="button" data-view="list" class="${vw === 'list' ? 'on' : ''}" aria-pressed="${vw === 'list'}" title="แสดงแบบแถว">${ic('viewList')}<span>แถว</span></button></div>`; };
+  const bindView = (root, redraw) => (root || document).querySelectorAll('[data-vkey] [data-view]').forEach(b => b.onclick = () => { localStorage.setItem(vStore(b.closest('[data-vkey]').dataset.vkey), b.dataset.view); redraw(); });
+  const viewBar = (k, left = '') => `<div class="flex mb view-bar">${left}<div class="spacer"></div>${viewToggle(k)}</div>`;
+
   route('/courses', (v, p, q) => {
     const f = q.st || 'เปิดสอน'; const st = (c) => c.status || 'เปิดสอน'; const n = (k) => D().courses.filter(c => k === 'all' || st(c) === k).length; const list = D().courses.filter(c => f === 'all' || st(c) === f); const view = localStorage.getItem('spu-sc-courseview') === 'list' ? 'list' : 'grid';
-    v.innerHTML = pageHead({ eyebrow: 'Courses', title: 'รายวิชาของฉัน', sub: 'รายวิชาที่ได้รับมอบหมาย แยกตามสถานะรายวิชา', actions: `<button class="btn btn-primary" id="addCourse">${ic('plus')}เพิ่มรายวิชา</button>` }) + `<div class="flex mb"><div class="seg">${[['เปิดสอน', 'เปิดสอน'], ['ร่าง', 'ร่าง'], ['ปิดรายวิชา', 'ปิดแล้ว'], ['all', 'ทั้งหมด']].map(([k, t]) => `<a class="btn btn-sm ${f === k ? 'btn-primary' : 'btn-ghost'}" style="border:0" href="#/courses?st=${encodeURIComponent(k)}">${t} (${n(k)})</a>`).join('')}</div><div class="spacer"></div><div class="seg view-toggle" role="group" aria-label="รูปแบบการแสดงผล"><button type="button" data-view="grid" class="${view === 'grid' ? 'on' : ''}" aria-pressed="${view === 'grid'}" title="แสดงแบบการ์ด">${ic('viewGrid')}<span>การ์ด</span></button><button type="button" data-view="list" class="${view === 'list' ? 'on' : ''}" aria-pressed="${view === 'list'}" title="แสดงแบบตาราง">${ic('viewList')}<span>ตาราง</span></button></div></div>${!list.length ? `<div class="card card-pad"><div class="empty">${ic('book')}${D().courses.length ? '<p>ไม่มีรายวิชาในสถานะนี้</p>' : `<h3>ยังไม่มีรายวิชา</h3><p class="mt-s">เพิ่มรายวิชาที่สอนในภาคนี้เพื่อเริ่มใช้งาน</p><button class="btn btn-primary mt" data-add-course>${ic('plus')}เพิ่มรายวิชา</button>`}</div></div>` : view === 'list' ? courseTable(list) : `<div class="grid g3 cards-3">${list.map(courseCard).join('')}</div>`}`;
+    v.innerHTML = pageHead({ eyebrow: 'Courses', title: 'รายวิชาของฉัน', sub: 'รายวิชาที่ได้รับมอบหมาย แยกตามสถานะรายวิชา', actions: `<button class="btn btn-primary" id="addCourse">${ic('plus')}เพิ่มรายวิชา</button>` }) + `<div class="flex mb"><div class="seg">${[['เปิดสอน', 'เปิดสอน'], ['ร่าง', 'ร่าง'], ['ปิดรายวิชา', 'ปิดแล้ว'], ['all', 'ทั้งหมด']].map(([k, t]) => `<a class="btn btn-sm ${f === k ? 'btn-primary' : 'btn-ghost'}" style="border:0" href="#/courses?st=${encodeURIComponent(k)}">${t} (${n(k)})</a>`).join('')}</div><div class="spacer"></div>${viewToggle('courses')}</div>${!list.length ? `<div class="card card-pad"><div class="empty">${ic('book')}${D().courses.length ? '<p>ไม่มีรายวิชาในสถานะนี้</p>' : `<h3>ยังไม่มีรายวิชา</h3><p class="mt-s">เพิ่มรายวิชาที่สอนในภาคนี้เพื่อเริ่มใช้งาน</p><button class="btn btn-primary mt" data-add-course>${ic('plus')}เพิ่มรายวิชา</button>`}</div></div>` : view === 'list' ? courseTable(list) : `<div class="grid g3 cards-3">${list.map(courseCard).join('')}</div>`}`;
     bindCards(v);
-    $$('[data-view]', v).forEach(b => b.onclick = () => { localStorage.setItem('spu-sc-courseview', b.dataset.view); render(); });
+    bindView(v, render);
     $('#addCourse').onclick = () => window.SC.courseForm();
   }, { nav: '/courses', crumbs: () => '<b>รายวิชาของฉัน</b>' });
 
@@ -543,7 +552,7 @@
   let tidyQ = 0; const tidyAll = () => { tidyQ = 0; document.querySelectorAll('table.tbl').forEach(tidyTable); };
   new MutationObserver(() => { if (!tidyQ) tidyQ = requestAnimationFrame(tidyAll); }).observe(document.getElementById('root') || document.body, { childList: true, subtree: true });
 
-  window.SC = { dateChip, courseLoc, ic, $, $$, esc, fmtDate, fmtTime, fmtDT, today, uid, nowLocal, toast, modal, confirmBox, qrSVG, qrModal, baseURL, download, toCSV, toXLS, exportRows, parseCSV,
+  window.SC = { viewOf, viewToggle, bindView, viewBar, dateChip, courseLoc, ic, $, $$, esc, fmtDate, fmtTime, fmtDT, today, uid, nowLocal, toast, modal, confirmBox, qrSVG, qrModal, baseURL, download, toCSV, toXLS, exportRows, parseCSV,
     D, student, course, sname, courseStudents, courseAssign, activeAssign, hashPin, todoItems, groupOf, gradeOf, courseResult, me, route, go, render, pageHead, bindCards, setTitle, setActions, TH_M, TH_MF, save: () => window.saveDB() };
   document.addEventListener('DOMContentLoaded', render);
 })();
