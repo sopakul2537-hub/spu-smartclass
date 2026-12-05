@@ -1417,3 +1417,16 @@ table.tbl.multi-tbl th.mt-grade{color:var(--ink);font-weight:700}
   .card.stat::before{top:12px;bottom:12px}
 }
 @media (min-width:641px){.card.stat:has(.stat-top){grid-template-areas:"top top ic" "val val ic" "hint hint hint"!important}.card.stat:has(.stat-top) .hint{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+/* การ์ดสรุป v7 (แบบ B): ไอคอนสีเข้มตัวขาว พื้นไล่สีจาง ไม่มีแถบซ้าย */
+.card.stat::before{display:none}
+.card.stat{background:linear-gradient(135deg,var(--surface) 55%,color-mix(in srgb,var(--acc) 9%,var(--surface)));border-color:color-mix(in srgb,var(--acc) 22%,var(--line))}
+.card.stat .icon-chip{background:var(--acc);color:#fff;box-shadow:0 6px 14px -6px var(--acc)}
+.card.stat:has(.stat-top) .label{color:var(--ink-2);font-weight:600}
+.card.stat:has(.stat-top) .meter i{border-radius:99px}
+@media (min-width:641px){
+  .card.stat:has(.stat-top){grid-template-areas:"top top ic" "val val ic" "bar bar ic" "hint hint hint"!important;padding:11px 16px 11px 18px}
+  .card.stat:has(.stat-top) .icon-chip{width:46px;height:46px;border-radius:14px}
+  .card.stat:has(.stat-top) .meter{position:static;height:4px;border-radius:99px;width:56%;justify-self:center;margin:3px 0 2px!important;grid-area:bar}
+}
+[data-theme="dark"] .card.stat{background:linear-gradient(135deg,var(--surface) 55%,color-mix(in srgb,var(--acc) 14%,var(--surface)))}
+[data-theme="dark"] .card.stat .icon-chip{color:#0B1628}
