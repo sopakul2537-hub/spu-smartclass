@@ -187,7 +187,7 @@
           const inRoster = (a.roster || []).find(x => x.id === id); if (a.source === 'import' && !inRoster) continue;
           const full = inRoster || d.students.find(s => s.id === id); a.regs.push({ id, name: full ? full.name : String(o.v.name || '').slice(0, 120), at: iso, by: 'self' }); n++; }
         else if (o.k === 'f') { const f = d.forms.find(x => x.id === o.f); const ans = o.v.answers; if (!f || f.open === false || !ans || typeof ans !== 'object' || Array.isArray(ans)) continue;
-          f.responses = f.responses || []; if (f.responses.length >= 2000) continue; f.responses.push({ at: iso, answers: ans }); n++; }
+          f.responses = f.responses || []; if (f.responses.length >= 2000) continue; f.responses.push({ at: iso, answers: ans, ...(f.quiz && typeof o.v.sid === 'string' ? { sid: o.v.sid.slice(0, 120), name: String(o.v.name || o.v.sid).slice(0, 120), flags: Array.isArray(o.v.flags) ? o.v.flags.slice(0, 5).map(x => String(x).slice(0, 60)) : [] } : {}) }); n++; }
         else if (o.k === 'l') { const t = (d.liveTopics || []).find(x => x.id === o.l); const v = o.v || {}; if (!t || t.open === false) continue; t.resp = t.resp || []; if (t.resp.length >= 500) continue;
           const str = (x, n) => typeof x === 'string' ? x.trim().slice(0, n) : '';
           if (t.type === 'poll') { const k = v.o; if (!Number.isInteger(k) || k < 0 || k >= (t.options || []).length) continue; t.resp.push({ o: k, at: iso }); }
