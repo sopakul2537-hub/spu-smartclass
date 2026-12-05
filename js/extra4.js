@@ -135,15 +135,50 @@
   }
   window.SC.importPlan = (c, done) => {
     let rows = [];
-    modal({ title: 'นำเข้าแผนการสอน', wide: true, body: `<div class="seg mb" role="tablist"><button class="on" data-src="link">ลิงก์ Google Sheets / Drive</button><button data-src="file">ไฟล์ Excel / CSV</button><button data-src="paste">วางข้อมูล</button></div>
-      <div data-pane="link"><div class="field"><label for="gl">ลิงก์ Google Sheets หรือไฟล์ CSV บน Google Drive</label><div class="row"><input class="input grow" id="gl" placeholder="https://docs.google.com/spreadsheets/d/..."><button class="btn btn-soft" id="fetch">ดึงข้อมูล</button></div><div class="help">ตั้งค่าแชร์เป็น “ทุกคนที่มีลิงก์ดูได้” หรือใช้ ไฟล์ › แชร์ › เผยแพร่ไปยังเว็บ (CSV) ถ้าดึงไม่ได้ ให้ดาวน์โหลดเป็น Excel หรือ CSV แล้วใช้แท็บไฟล์</div></div></div>
+    modal({ title: 'นำเข้าแผนการสอน', wide: true, body: `<div class="seg mb" role="tablist"><button class="on" data-src="slides">ไฟล์สไลด์การสอน</button><button data-src="link">ลิงก์ Google Sheets / Drive</button><button data-src="file">ไฟล์ Excel / CSV</button><button data-src="paste">วางข้อมูล</button></div>
+      <div data-pane="slides"><div class="field"><label for="sf">ไฟล์สไลด์ (.pptx, .pdf) หรือไฟล์ .zip ของทั้งโฟลเดอร์</label><input class="input" type="file" id="sf" multiple accept=".pptx,.ppsx,.pdf,.ppt,.zip"><div class="help">เลือกได้หลายไฟล์พร้อมกัน ถ้าสไลด์อยู่ในโฟลเดอร์ Google Drive ให้คลิกขวาที่โฟลเดอร์ › ดาวน์โหลด จะได้ไฟล์ .zip แล้วเลือกไฟล์นั้นได้เลย · ระบบอ่านสัปดาห์จากชื่อไฟล์ (เช่น Week 3, สัปดาห์ที่ 3, บทที่ 3) และอ่านหัวข้อจากสไลด์หน้าแรก ช่องที่หาไม่ได้จะเว้นว่างไว้ให้เติมทีหลัง</div></div><div id="spv"></div></div>
+      <div data-pane="link" hidden><div class="field"><label for="gl">ลิงก์ Google Sheets หรือไฟล์ CSV บน Google Drive</label><div class="row"><input class="input grow" id="gl" placeholder="https://docs.google.com/spreadsheets/d/..."><button class="btn btn-soft" id="fetch">ดึงข้อมูล</button></div><div class="help">ตั้งค่าแชร์เป็น “ทุกคนที่มีลิงก์ดูได้” หรือใช้ ไฟล์ › แชร์ › เผยแพร่ไปยังเว็บ (CSV) ถ้าดึงไม่ได้ ให้ดาวน์โหลดเป็น Excel หรือ CSV แล้วใช้แท็บไฟล์</div></div></div>
       <div data-pane="file" hidden><div class="field"><label for="pf">ไฟล์ Excel (.xlsx) หรือ CSV</label><input class="input" type="file" id="pf" accept=".xlsx,.xls,.csv,.txt"></div></div>
       <div data-pane="paste" hidden><div class="field"><label for="pp">วางจาก Google Sheets หรือ Excel (คัดลอกทั้งตาราง)</label><textarea class="input" id="pp" style="min-height:120px" placeholder="1&#9;10/11/2569&#9;แนะนำรายวิชา&#9;ปฐมนิเทศ&#9;สไลด์บทที่ 1"></textarea></div></div>
-      <div class="note small mb">คอลัมน์: <b>สัปดาห์, วันที่, หัวข้อ, กิจกรรม/งานประเมิน, สื่อ</b> · วันที่ใช้ได้ทั้ง 2026-11-10 และ 10/11/2569 · แถวหัวตารางจะถูกข้ามอัตโนมัติ</div>
+      <div class="note small mb" id="colNote" hidden>คอลัมน์: <b>สัปดาห์, วันที่, หัวข้อ, กิจกรรม/งานประเมิน, สื่อ</b> · วันที่ใช้ได้ทั้ง 2026-11-10 และ 10/11/2569 · แถวหัวตารางจะถูกข้ามอัตโนมัติ</div>
       <div id="pv"></div><div class="field mt-s"><label>วิธีนำเข้า</label><select class="input" id="how"><option value="merge">รวมกับแผนเดิม (สัปดาห์ซ้ำจะถูกแทนที่)</option><option value="replace">แทนที่แผนเดิมทั้งหมด</option></select></div>`,
       foot: `<button class="btn btn-ghost" id="tpl">${ic('download')}แม่แบบ Excel</button><span class="grow"></span><button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn btn-primary" id="ok" disabled>นำเข้า</button>`,
       onMount: (el, close) => {
-        $$('[data-src]', el).forEach(b => b.onclick = () => { $$('[data-src]', el).forEach(x => x.classList.toggle('on', x === b)); $$('[data-pane]', el).forEach(p => p.hidden = p.dataset.pane !== b.dataset.src); });
+        $$('[data-src]', el).forEach(b => b.onclick = () => { $$('[data-src]', el).forEach(x => x.classList.toggle('on', x === b)); $$('[data-pane]', el).forEach(p => p.hidden = p.dataset.pane !== b.dataset.src); $('#colNote', el).hidden = b.dataset.src === 'slides'; $('#pv', el).hidden = b.dataset.src === 'slides'; rows = []; $('#ok', el).disabled = true; if (b.dataset.src === 'slides' && srows.length) syncSlides(); });
+        /* ---- จากไฟล์สไลด์ ---- */
+        let srows = [];
+        const wkDate = (w) => { const st = c.start || today(); const d = new Date(st + 'T00:00'); d.setDate(d.getDate() + (w - 1) * 7); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+        function syncSlides() {
+          const pick = srows.filter(r => r.on && r.week > 0 && r.week < 60); const by = new Map();
+          pick.forEach(r => { const g = by.get(r.week); if (!g) by.set(r.week, { ...r, media: 'สไลด์: ' + r.file }); else { if (r.topic && !g.topic.includes(r.topic)) g.topic = [g.topic, r.topic].filter(Boolean).join(' / '); if (r.activity) g.activity = [g.activity, r.activity].filter(Boolean).join(', '); g.media += ', ' + r.file; } });
+          rows = [...by.values()].map(r => ({ week: r.week, date: r.date || wkDate(r.week), topic: r.topic, activity: r.activity, media: r.media, why: '' }));
+          const n = pick.length, all = srows.length; const ok = $('#ok', el); ok.disabled = !rows.length; ok.textContent = rows.length ? `นำเข้า ${rows.length} สัปดาห์` : 'นำเข้า';
+          const a = $('#sAll', el); if (a) { a.checked = n === all; a.indeterminate = n > 0 && n < all; }
+          const sn = $('#sN', el); if (sn) sn.textContent = n;
+        }
+        function drawSlides() {
+          const blank = srows.filter(r => !r.topic).length;
+          $('#spv', el).innerHTML = `<div class="imp-map-head mt"><b>ตรวจและแก้ไขก่อนนำเข้า</b><span class="small muted-text">เลือกแล้ว <b id="sN">0</b> จาก ${srows.length} ไฟล์${blank ? ` · หัวข้อว่าง ${blank} ไฟล์ (เติมตอนนี้หรือทีหลังก็ได้)` : ''}</span></div>
+            <div class="table-wrap imp-table" style="max-height:340px"><table class="tbl slide-tbl"><thead><tr><th class="chk"><input type="checkbox" id="sAll" aria-label="เลือกทั้งหมด"></th><th>สัปดาห์</th><th>วันที่</th><th>หัวข้อ</th><th>กิจกรรม</th><th>ไฟล์</th></tr></thead><tbody>${srows.map((r, i) => `<tr><td class="chk"><input type="checkbox" data-s="${i}" ${r.on ? 'checked' : ''} aria-label="เลือก ${esc(r.file)}"></td>
+              <td><input class="input input-sm mono" type="number" min="1" max="59" data-f="week" data-i="${i}" value="${r.week}" style="width:64px"><div class="tiny muted-text">${esc(r.weekFrom)}</div></td>
+              <td><input class="input input-sm" type="date" data-f="date" data-i="${i}" value="${r.date || wkDate(r.week)}" style="width:140px"></td>
+              <td><input class="input input-sm" data-f="topic" data-i="${i}" value="${esc(r.topic)}" placeholder="เว้นไว้เติมทีหลัง" style="min-width:220px"></td>
+              <td><input class="input input-sm" data-f="activity" data-i="${i}" value="${esc(r.activity)}" placeholder="–" style="min-width:150px"></td>
+              <td class="small"><span class="wrap">${esc(r.file)}</span>${r.slides ? `<div class="tiny muted-text">${r.slides} สไลด์</div>` : ''}${r.note ? `<div class="tiny" style="color:var(--warn-ink)">${esc(r.note)}</div>` : ''}</td></tr>`).join('')}</tbody></table></div>
+            <div class="help">ไฟล์ที่เป็นสัปดาห์เดียวกันจะรวมเป็นแถวเดียว · วันที่คำนวณจากวันเปิดภาคของรายวิชา แก้ได้</div>`;
+          $$('[data-s]', el).forEach(b => b.onchange = () => { srows[+b.dataset.s].on = b.checked; syncSlides(); });
+          $$('[data-f]', el).forEach(inp => inp.oninput = () => { const r = srows[+inp.dataset.i]; const f = inp.dataset.f; r[f] = f === 'week' ? parseInt(inp.value, 10) || 0 : inp.value.trim();
+            if (f === 'week') { r.weekFrom = 'แก้เอง'; r.date = ''; const d = inp.closest('tr').querySelector('[data-f=date]'); if (r.week > 0) d.value = wkDate(r.week); } syncSlides(); });
+          $('#sAll', el).onchange = (e) => { srows.forEach(r => r.on = e.target.checked); $$('[data-s]', el).forEach(b => b.checked = e.target.checked); syncSlides(); };
+          syncSlides();
+        }
+        $('#sf', el).onchange = async (e) => { const fs = [...e.target.files]; if (!fs.length) return;
+          $('#spv', el).innerHTML = '<div class="note mt">กำลังอ่านสไลด์…</div>';
+          try { const res = await window.SC.readSlides(fs, c, (i, n) => { const x = $('#spv .note', el); if (x) x.textContent = `กำลังอ่านสไลด์ ${i}/${n}…`; });
+            if (!res.length) { $('#spv', el).innerHTML = '<div class="note warn mt">ไม่พบไฟล์สไลด์ (.pptx หรือ .pdf) ในที่เลือก</div>'; rows = []; $('#ok', el).disabled = true; return; }
+            srows = res.map(r => ({ ...r, on: true, date: '' })); drawSlides();
+          } catch (err) { console.warn(err); $('#spv', el).innerHTML = '<div class="note warn mt">อ่านไฟล์นี้ไม่ได้ ถ้าเป็น .zip ขนาดใหญ่มาก ลองแตกไฟล์ก่อนแล้วเลือกไฟล์สไลด์โดยตรง</div>'; } };
+
         $('#tpl', el).onclick = () => exportRows('plan-template', [['สัปดาห์', 'วันที่', 'หัวข้อ', 'กิจกรรม/งานประเมิน', 'สื่อ'], [1, '10/11/2569', 'แนะนำรายวิชาและภาพรวมการจัดการ', 'ปฐมนิเทศ แบ่งกลุ่ม', 'สไลด์บทที่ 1'], [2, '17/11/2569', 'สภาพแวดล้อมทางธุรกิจ', 'ใบงานที่ 1', 'กรณีศึกษา']], 'xls');
         const preview = (text) => {
           const tab = text.includes('\t') && !text.includes(','); const raw = tab ? text.trim().split(/\r?\n/).map(l => l.split('\t')) : parseCSV(text);
@@ -157,13 +192,13 @@
         };
         $('#pf', el).onchange = (e) => e.target.files[0] && window.SC.fileText(e.target.files[0]).then(preview, () => {});
         $('#pp', el).oninput = (e) => preview(e.target.value);
-        $('#fetch', el).onclick = async () => { const url = sheetCsvUrl($('#gl', el).value.trim()); if (!url) { toast('ลิงก์ต้องเป็น Google Sheets หรือ Google Drive', 'err'); return; }
+        $('#fetch', el).onclick = async () => { if (/drive\.google\.com\/drive\/(u\/\d+\/)?folders\//.test($('#gl', el).value)) { $('#pv', el).hidden = false; $('#pv', el).innerHTML = `<div class="note warn"><b>ลิงก์นี้เป็นโฟลเดอร์</b> ระบบดึงไฟล์ทั้งโฟลเดอร์จากลิงก์โดยตรงไม่ได้ ให้เปิดโฟลเดอร์ใน Google Drive แล้วคลิกขวาที่โฟลเดอร์ › <b>ดาวน์โหลด</b> จะได้ไฟล์ .zip จากนั้นกลับมาที่แท็บ <b>ไฟล์สไลด์การสอน</b> แล้วเลือกไฟล์ .zip นั้น</div>`; return; } const url = sheetCsvUrl($('#gl', el).value.trim()); if (!url) { toast('ลิงก์ต้องเป็น Google Sheets หรือ Google Drive', 'err'); return; }
           const b = $('#fetch', el); b.disabled = true; b.textContent = 'กำลังดึง…';
           try { const r = await fetch(url); if (!r.ok) throw new Error(r.status); const t = await r.text(); if (/^\s*<(!doctype|html)/i.test(t)) throw new Error('html'); preview(t); toast('ดึงข้อมูลแล้ว'); }
           catch (e) { $('#pv', el).innerHTML = `<div class="note warn">ดึงข้อมูลจากลิงก์นี้ไม่ได้ ไฟล์อาจยังไม่ได้แชร์แบบสาธารณะ ลองใช้ ไฟล์ › แชร์ › เผยแพร่ไปยังเว็บ แล้วเลือก CSV หรือดาวน์โหลดเป็น CSV แล้วใช้แท็บ “ไฟล์ Excel / CSV”</div>`; }
           b.disabled = false; b.textContent = 'ดึงข้อมูล'; };
         $('#ok', el).onclick = () => { const good = rows.filter(r => !r.why); const repl = $('#how', el).value === 'replace'; const pl = repl ? [] : D().plan[c.id];
-          good.forEach(r => { const ex = pl.find(p => p.week === r.week); const v = { week: r.week, date: r.date, topic: r.topic, activity: r.activity, media: r.media }; if (ex) Object.assign(ex, v); else pl.push({ id: uid('w'), status: r.date < today() ? 'สอนแล้ว' : 'วางแผน', ...v }); });
+          good.forEach(r => { const ex = pl.find(p => p.week === r.week); const v = { week: r.week, date: r.date, topic: r.topic, activity: r.activity, media: r.media }; if (ex) Object.assign(ex, Object.fromEntries(Object.entries(v).filter(([, x]) => x !== '' && x != null))); else pl.push({ id: uid('w'), status: r.date < today() ? 'สอนแล้ว' : 'วางแผน', ...v }); });
           pl.sort((a, b) => a.week - b.week); D().plan[c.id] = pl; save(); close(); toast(`นำเข้าแผนการสอน ${good.length} สัปดาห์แล้ว`); done(); };
       } });
   };

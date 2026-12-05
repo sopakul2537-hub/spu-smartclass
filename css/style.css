@@ -1480,3 +1480,6 @@ table.tbl.multi-tbl th.mt-grade{color:var(--ink);font-weight:700}
 .imp-table thead th{position:sticky;top:0;z-index:1;background:var(--card,#fff)}
 .imp-table tr.muted-row td{color:var(--muted)}
 @media (max-width:720px){.imp-grid{grid-template-columns:1fr 1fr}}
+.tiny{font-size:11.5px;line-height:1.35;margin-top:2px}
+.slide-tbl td{vertical-align:top}
+.slide-tbl .input-sm{height:32px}
