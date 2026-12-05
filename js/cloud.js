@@ -228,9 +228,12 @@
     }
     return n;
   }
-  let pulling = false;
+  let pulling = false; const TAB = Math.random().toString(36).slice(2);
   async function pullInbox(quiet = true) {
-    const c = getC(); if (!c || !c.ws || wsStudent || pulling || c.expired) return 0; pulling = true;
+    const c = getC(); if (!c || !c.ws || wsStudent || pulling || c.expired) return 0;
+    // หลายแท็บ (เช่น จอแสดงผล): ให้ดึงกล่องรับทีละแท็บ แท็บอื่นรับข้อมูลผ่าน localStorage
+    try { const L = JSON.parse(localStorage.getItem('spu-sc-pull') || 'null'); if (L && L.tab !== TAB && Date.now() - L.at < 5000) return 0; localStorage.setItem('spu-sc-pull', JSON.stringify({ tab: TAB, at: Date.now() })); } catch (e) { }
+    pulling = true;
     try {
       const t = await token();
       const rows = await req(`/rest/v1/inbox?ws=eq.${c.ws}&select=id,ops,created_at&order=id.asc&limit=500`, { token: t });
@@ -238,7 +241,7 @@
       let n = 0; for (const r of rows) n += applyOps(r.ops, r.created_at);
       applying = true; window.saveDB(); applying = false; { const cc = getC(); if (cc) { cc.rev = (cc.rev || 0) + 1; cc.dirty = true; setC(cc); } } await push();
       await req(`/rest/v1/inbox?ws=eq.${c.ws}&id=lte.${rows[rows.length - 1].id}`, { method: 'DELETE', token: t, prefer: 'return=minimal' });
-      if (n) { if (!/^#\/tools\/sanook/.test(location.hash)) toast(`รับข้อมูลจากนักศึกษาใหม่ ${n} รายการ`); if (sessionStorage.getItem(SESS) && !document.body.dataset.dirty && !document.querySelector('.modal-bg, .force-pin') && !/^#\/(settings|tools)/.test(location.hash)) SC.render(); }
+      if (n) { if (!/^#\/(tools\/(sanook|wordcloud|poll|board|livewall)|show\/)/.test(location.hash)) toast(`รับข้อมูลจากนักศึกษาใหม่ ${n} รายการ`); if (sessionStorage.getItem(SESS) && !document.body.dataset.dirty && !document.querySelector('.modal-bg, .force-pin') && !/^#\/(settings|tools|show\/)/.test(location.hash)) SC.render(); }
       return n;
     } catch (e) { if (!quiet) toast('ดึงข้อมูลจากคลาวด์ไม่สำเร็จ: ' + e.message, 'err'); setStatus('err', e.message); return 0; }
     finally { pulling = false; applying = false; }

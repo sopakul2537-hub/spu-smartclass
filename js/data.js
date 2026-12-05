@@ -221,5 +221,6 @@ window.addEventListener('storage', (e) => {
   if (e.key !== 'spu-smartclass-v1' || !e.newValue || document.documentElement.classList.contains('cloud-student')) return;
   try { window.DB = JSON.parse(e.newValue); } catch (err) { return; }
   if (document.body.dataset.dirty) { window.SC?.toast?.('ข้อมูลถูกแก้จากอีกแท็บ คะแนนที่ยังไม่บันทึกในแท็บนี้อาจทับข้อมูลนั้น', 'err'); return; }
+  if (/^#\/(show\/|tools\/(wordcloud|poll|board|livewall))/.test(location.hash)) return; // หน้ากิจกรรมสดรีเฟรชผลเอง
   if (sessionStorage.getItem('spu-sc-session') && !document.querySelector('.modal-bg')) window.SC?.render?.();
 });

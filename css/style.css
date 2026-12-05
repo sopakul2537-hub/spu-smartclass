@@ -2194,7 +2194,7 @@ table.tbl.multi-tbl th.mt-grade{color:var(--ink);font-weight:700}
 .lv-wait1{display:flex;align-items:center;gap:8px;color:#CBD5E1;font-size:14px;margin:0 0 6px}.lv-wait1 svg{width:16px;height:16px}
 /* Word Cloud */
 .lv-cloud{flex:1;display:flex;flex-wrap:wrap;gap:6px 26px;justify-content:center;align-content:center;align-items:center;padding:20px;font-size:clamp(14px,1.4vw,20px)}
-.lv-cloud span{font-weight:700;line-height:1.1;animation:lvin .4s ease both}
+.lv-cloud span{font-weight:700;line-height:1.1}
 .lv-cloud sup{font-size:.32em;opacity:.6;margin-left:3px;font-weight:500}
 @keyframes lvin{from{opacity:0;transform:scale(.7)}}
 /* Poll */
@@ -2213,13 +2213,13 @@ table.tbl.multi-tbl th.mt-grade{color:var(--ink);font-weight:700}
 .lv-ch{display:flex;align-items:center;gap:8px;font-weight:700;padding:4px 6px;border-bottom:3px solid var(--c)}.lv-ch b{margin-left:auto;font-size:12px;background:var(--c);border-radius:999px;padding:1px 9px}
 .lv-notes{display:flex;flex-direction:column;gap:8px;overflow:auto}
 .lv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;align-content:start}
-.lv-note{position:relative;background:#FFFBEB;color:#1E293B;border-top:5px solid var(--c);border-radius:10px;padding:12px 30px 12px 12px;box-shadow:0 4px 12px rgba(0,0,0,.2);animation:lvin .35s ease both}
+.lv-note{position:relative;background:#FFFBEB;color:#1E293B;border-top:5px solid var(--c);border-radius:10px;padding:12px 30px 12px 12px;box-shadow:0 4px 12px rgba(0,0,0,.2)}
 .lv-note p{margin:0;font-size:clamp(14px,1.25vw,17px);line-height:1.45;word-break:break-word}.lv-note small{display:block;color:#64748B;margin-top:6px}
 .lv-x{position:absolute;top:6px;right:6px;width:24px;height:24px;border:0;border-radius:6px;background:transparent;color:inherit;opacity:.45;cursor:pointer;display:grid;place-items:center;padding:0}
 .lv-x svg{width:14px;height:14px}.lv-x:hover{opacity:1;background:rgba(0,0,0,.08)}
 /* Live Wall */
 .lv-feed{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;align-content:start}
-.lv-msg{position:relative;background:rgba(255,255,255,.96);color:#1E293B;border-left:5px solid var(--c);border-radius:12px;padding:12px 34px 12px 14px;animation:lvin .35s ease both}
+.lv-msg{position:relative;background:rgba(255,255,255,.96);color:#1E293B;border-left:5px solid var(--c);border-radius:12px;padding:12px 34px 12px 14px}
 .lv-mh{display:flex;align-items:center;gap:8px}.lv-mh small{margin-left:auto;color:#64748B}
 .lv-av{width:26px;height:26px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700}
 .lv-msg p{margin:8px 0 0;font-size:clamp(15px,1.3vw,19px);line-height:1.5;word-break:break-word}
@@ -2266,3 +2266,19 @@ table.tbl.multi-tbl th.mt-grade{color:var(--ink);font-weight:700}
 .lv-res{width:100%;justify-content:center;margin-top:12px}
 @media(max-width:620px){.lr-stats{grid-template-columns:1fr}.lr-row{grid-template-columns:1fr 1fr 36px}.lr-row small{display:none}}
 .lr-tbl th:first-child,.lr-tbl td:first-child{width:70px}
+
+/* จอแสดงผลแยก + คำเตือนคลาวด์ */
+.lv-note.new,.lv-msg.new{animation:lvnew .6s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes lvnew{from{opacity:0;transform:translateY(14px) scale(.92)}}
+.lv-msg.new{box-shadow:0 0 0 3px #FBBF24}.lv-note.new{box-shadow:0 0 0 3px #FBBF24,0 4px 12px rgba(0,0,0,.2)}
+.lv-show{position:fixed;inset:0;display:flex}
+.lv-show .lv-stage{flex:1;border-radius:0;min-height:0;padding:28px 36px 30px}
+.lv-show .lv-q{font-size:clamp(28px,3.2vw,50px)}
+.lv-show .lv-foot{display:flex}.lv-show .lv-x{display:none}.lv-show .lv-msg.is-hidden{display:none}
+.lv-show .lv-body{padding-bottom:110px}
+.lv-show .lv-note p,.lv-show .lv-msg p{font-size:clamp(16px,1.5vw,24px)}
+.lv-showwarn{position:absolute;left:36px;bottom:24px;background:#FEF3C7;color:#92400E;padding:8px 14px;border-radius:10px;font-size:14px}
+.lv-warn{display:flex;gap:10px;align-items:flex-start;background:#FEF3C7;border:1px solid #FCD34D;color:#78350F;border-radius:12px;padding:12px 16px;margin-bottom:16px;font-size:14px;line-height:1.5}
+.lv-warn svg{width:18px;height:18px;flex:none;margin-top:2px}.lv-warn a{color:#B45309;font-weight:600;text-decoration:underline}
+.qr-nocloud{margin-bottom:14px}
+.lv-bad{color:#B45309;font-weight:600}
