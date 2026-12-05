@@ -1096,3 +1096,4 @@ input[readonly][data-pt]{background:var(--sky-50);color:var(--muted)}
 .qr-v2 .qr-steps{justify-content:space-between;margin:18px 2px 0;color:#fff}
 .qr-link{margin:14px 2px 0}
 @media print{body.qr-printing #qrCard{width:150mm;border:0}}
+.qr-frame::before{display:none}

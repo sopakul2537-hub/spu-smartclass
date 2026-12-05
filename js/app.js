@@ -160,7 +160,6 @@
     // กรอบ QR
     const top = y + 24, size = Math.max(420, Math.min(680, 1196 - top - 94)), x0 = (W - size - 80) / 2;
     g.save(); g.shadowColor = 'rgba(0,0,0,.28)'; g.shadowBlur = 40; g.shadowOffsetY = 16; g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x0, top, size + 80, size + 80, 44); g.fill(); g.restore();
-    g.strokeStyle = '#C9A961'; g.lineWidth = 6; const k = 64, a0 = x0 - 14, b0 = top - 14, s2 = size + 108; g.beginPath(); [[a0, b0 + k, a0, b0, a0 + k, b0], [a0 + s2 - k, b0, a0 + s2, b0, a0 + s2, b0 + k], [a0 + s2, b0 + s2 - k, a0 + s2, b0 + s2, a0 + s2 - k, b0 + s2], [a0 + k, b0 + s2, a0, b0 + s2, a0, b0 + s2 - k]].forEach(([p, q, r, t, u, v]) => { g.moveTo(p, q); g.lineTo(r, t); g.lineTo(u, v); }); g.stroke();
     // ขั้นตอน
     const steps = ['เปิดกล้องโทรศัพท์', 'สแกน QR', 'ทำตามหน้าจอ'], sy = 1250; g.font = `500 26px ${F}`; g.textBaseline = 'middle';
     steps.forEach((t, i) => { const cx = 70 + i * 330; g.fillStyle = '#C9A961'; g.beginPath(); g.arc(cx + 20, sy, 20, 0, 7); g.fill(); g.fillStyle = '#0B1F3A'; g.textAlign = 'center'; g.fillText(String(i + 1), cx + 20, sy + 1); g.textAlign = 'left'; g.fillStyle = '#fff'; g.fillText(t, cx + 52, sy); });
