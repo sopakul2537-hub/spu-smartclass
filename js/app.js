@@ -154,11 +154,11 @@
     g.globalAlpha = .07; g.fillStyle = '#fff'; [[960, 120, 260], [80, 1250, 300], [1010, 1180, 140]].forEach(([x, y, r]) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }); g.globalAlpha = 1;
     // แบรนด์
     g.fillStyle = '#fff'; g.beginPath(); g.roundRect(70, 66, 84, 84, 20); g.fill(); { const s = 66 / 266.78; g.save(); g.translate(79, 108 - 132.28 * s / 2); g.scale(s, s); g.fillStyle = '#1D1D1B'; g.fill(new Path2D(SPU_K)); g.fillStyle = SPU_PINK; g.fill(new Path2D(SPU_B)); g.restore(); } g.textBaseline = 'middle';
-    g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = `600 40px ${F}`; g.fillText('SmartClass', 176, 96); g.fillStyle = '#C9A961'; g.font = `500 24px ${F}`; g.fillText('SRIPATUM UNIVERSITY', 178, 134);
+    g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = `600 40px ${F}`; g.fillText('SmartClass', 176, 96); g.fillStyle = '#FF7AC0'; g.font = `500 24px ${F}`; g.fillText('SRIPATUM UNIVERSITY', 178, 134);
     // ชื่อ
     const wrap = (t, x, y, max, lh, lines = 2) => { const out = []; let line = ''; for (const ch of t) { if (g.measureText(line + ch).width > max) { out.push(line); line = ch; } else line += ch; } out.push(line); out.slice(0, lines).forEach((l, i) => g.fillText(i === lines - 1 && out.length > lines ? l.slice(0, -1) + '…' : l, x, y + i * lh)); return Math.min(out.length, lines); };
     g.textBaseline = 'alphabetic'; let y = 226;
-    if (info.kind) { g.font = `600 26px ${F}`; const kw = g.measureText(info.kind).width + 36; g.fillStyle = '#C9A961'; g.beginPath(); g.roundRect(70, y - 34, kw, 46, 23); g.fill(); g.fillStyle = '#0B1F3A'; g.fillText(info.kind, 88, y - 2); y += 70; }
+    if (info.kind) { g.font = `600 26px ${F}`; const kw = g.measureText(info.kind).width + 36; g.fillStyle = SPU_PINK; g.beginPath(); g.roundRect(70, y - 34, kw, 46, 23); g.fill(); g.fillStyle = '#fff'; g.fillText(info.kind, 88, y - 2); y += 70; }
     g.fillStyle = '#fff'; g.font = `600 52px ${F}`; const nl = wrap(title, 70, y, 940, 64); y += nl * 64 - 14;
     if (info.course) { g.fillStyle = '#E3ECFA'; g.font = `500 30px ${F}`; wrap('รายวิชา ' + info.course, 70, y + 10, 940, 40, 1); y += 46; }
     if (ctx) { g.fillStyle = '#C7D7F0'; g.font = `400 26px ${F}`; wrap(ctx, 70, y + 8, 940, 36, 1); y += 40; }
@@ -167,7 +167,7 @@
     g.save(); g.shadowColor = 'rgba(0,0,0,.28)'; g.shadowBlur = 40; g.shadowOffsetY = 16; g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x0, top, size + 80, size + 80, 44); g.fill(); g.restore();
     // ขั้นตอน
     const steps = ['เปิดกล้องโทรศัพท์', 'สแกน QR', 'ทำตามหน้าจอ'], sy = 1250; g.font = `500 26px ${F}`; g.textBaseline = 'middle';
-    steps.forEach((t, i) => { const cx = 70 + i * 330; g.fillStyle = '#C9A961'; g.beginPath(); g.arc(cx + 20, sy, 20, 0, 7); g.fill(); g.fillStyle = '#0B1F3A'; g.textAlign = 'center'; g.fillText(String(i + 1), cx + 20, sy + 1); g.textAlign = 'left'; g.fillStyle = '#fff'; g.fillText(t, cx + 52, sy); });
+    steps.forEach((t, i) => { const cx = 70 + i * 330; g.fillStyle = SPU_PINK; g.beginPath(); g.arc(cx + 20, sy, 20, 0, 7); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(String(i + 1), cx + 20, sy + 1); g.textAlign = 'left'; g.fillStyle = '#fff'; g.fillText(t, cx + 52, sy); });
     g.fillStyle = 'rgba(255,255,255,.6)'; g.font = `400 20px ${F}`; g.fillText(shortURL(url).slice(0, 80), 70, 1306);
     const img = new Image(); img.onload = () => { g.drawImage(img, x0 + 40, top + 40, size, size);
       cv.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'qr-' + title.replace(/[\\/:*?"<>|\s]+/g, '-').slice(0, 40) + '.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); toast('ดาวน์โหลดการ์ด QR แล้ว'); }, 'image/png'); };

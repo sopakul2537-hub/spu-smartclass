@@ -1104,3 +1104,30 @@ input[readonly][data-pt]{background:var(--sky-50);color:var(--muted)}
 .public .brand-mark,.portal-top .brand-mark{box-shadow:0 2px 8px rgba(11,31,58,.10),inset 0 0 0 1px #E3EAF5!important}
 .l2-logo{height:60px}
 .l2-mbrand .l2-logo{height:48px}
+
+/* ---------- สีชมพูประจำมหาวิทยาลัย (สีเสริม) — น้ำเงินยังเป็นสีหลัก ---------- */
+:root{--pink:#E5007E;--pink-600:#C2006B;--pink-300:#FF7AC0;--pink-50:#FDE8F3;--pink-ink:#B0005F}
+[data-theme="dark"]{--pink:#F0479F;--pink-600:#E5007E;--pink-300:#FF8CC8;--pink-50:rgba(240,71,159,.14);--pink-ink:#FF9CD0}
+/* แถบสีแบรนด์บางๆ ด้านบน */
+.sidebar{box-shadow:inset 0 3px 0 var(--pink)}
+.topbar{box-shadow:inset 0 3px 0 var(--pink)}
+/* เมนูที่เลือก */
+.nav a.active{box-shadow:inset 3px 0 0 var(--pink)!important}
+.nav a.active .svg{color:var(--pink-300)}
+/* แท็บที่เลือก */
+.tabs a.active{border-color:var(--pink)}
+/* หัวหน้าเพจและการ์ด */
+.page-head h1::after{content:"";display:block;width:36px;height:3px;border-radius:3px;background:var(--pink);margin-top:8px}
+.page-head .eyebrow{color:var(--pink-ink)}
+.card-head>.svg,.card-head h3 .svg{color:var(--pink)}
+.hero .gold-line{background:var(--pink);height:3px;border-radius:3px}
+/* แถบความคืบหน้า น้ำเงิน → ชมพู */
+.progress i{background:linear-gradient(90deg,var(--blue-500),var(--pink))}
+/* ป้ายเน้น */
+.badge.pink{background:var(--pink-50);color:var(--pink-ink)}
+/* QR การ์ด */
+.qr-kind{background:var(--pink)!important;color:#fff!important}
+.qr-steps b{background:var(--pink)!important;color:#fff!important}
+.qr-v2 .qr-bn small{color:#FF9CD0!important}
+.brand-sub{color:#FF9CD0}
+.public .brand-sub,.l2-mbrand .brand-sub{color:var(--pink-ink)}
