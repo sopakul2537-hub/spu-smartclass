@@ -2023,3 +2023,35 @@ table.tbl.multi-tbl th.mt-grade{color:var(--ink);font-weight:700}
 .game-stage:fullscreen .gs-q{font-size:clamp(28px,3.6vw,56px)}
 @media(max-width:900px){.snk-layout{grid-template-columns:1fr}.snk-teams{grid-template-columns:1fr}}
 .gs-ctrl #again{background:#E8C26A;color:#12305A;border:0;font-weight:700}
+
+/* ===== เกมทายธงชาติ / เกมภาษา ===== */
+.qg-stage{gap:16px}
+.qg-stage .gs-top{flex-wrap:wrap}.qg-stage .gs-prog{flex:1 1 160px}
+.qg-pill{padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.12);font-size:13.5px}.qg-pill b{font-size:16px;color:#E8C26A}
+.qg-pill.hot{background:#B45309}.qg-pill.hot b{color:#fff}
+.qg-body{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+.qg-body .flag-box{margin:0}.qg-body .flag-box svg{width:min(460px,60vw,48vh);height:auto;border-radius:12px;box-shadow:0 16px 40px rgba(0,0,0,.4)}
+.qg-body .muted-text{color:rgba(255,255,255,.8)!important;font-size:clamp(16px,1.8vw,22px);margin:6px 0 0!important}
+.qg-body .seg{background:rgba(255,255,255,.12);min-width:300px}.qg-body .seg button{color:rgba(255,255,255,.8)}.qg-body .seg button.on{background:#fff;color:#12305A}
+.qg-body .word-tiles span{background:#fff;color:#12305A;box-shadow:0 4px 0 #E8C26A}
+.qg-body .word-th{color:#fff}
+.qg-opt{position:relative;cursor:pointer;font:inherit;text-align:left;border:0;color:#fff;min-height:72px}
+.qg-opt kbd{position:absolute;top:8px;right:10px;font:inherit;font-size:12px;opacity:.55;border:1px solid rgba(255,255,255,.5);border-radius:5px;padding:0 6px}
+.qg-opt:not(:disabled):hover{transform:translateY(-2px);filter:brightness(1.08)}
+.qg-opt.right{background:#16A34A!important;box-shadow:0 0 0 4px #fff}
+.qg-opt.wrong{background:#9F1239!important;opacity:.95}
+.qg-opt.dim{opacity:.35}
+.qg-msg{text-align:center;min-height:30px;font-size:clamp(16px,1.7vw,22px);color:rgba(255,255,255,.75)}
+.qg-msg.ok b{color:#86EFAC}.qg-msg.bad b{color:#FDA4AF}.qg-msg.ok,.qg-msg.bad{color:#fff}
+.qg-res{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px}
+.qg-trophy{width:96px;height:96px;border-radius:50%;background:#E8C26A;color:#12305A;display:grid;place-items:center}.qg-trophy svg{width:48px;height:48px}
+.qg-res h2{margin:6px 0 0;font-size:clamp(30px,4vw,52px);color:#fff}.qg-res>p{margin:0;opacity:.8}
+.qg-sum{width:min(520px,100%);margin:10px 0}
+.qg-miss{width:min(560px,100%);text-align:left;background:rgba(255,255,255,.08);border-radius:12px;padding:12px 16px;max-height:200px;overflow:auto}
+.qg-miss>b{display:block;margin-bottom:6px;font-size:14px}.qg-miss div{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid rgba(255,255,255,.1);font-size:14px}.qg-miss small{opacity:.7}
+.qg-again{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:8px}.qg-again>span{font-size:13.5px;opacity:.8}
+.qg-again .seg{background:rgba(255,255,255,.12)}.qg-again .seg button{color:rgba(255,255,255,.8);padding:8px 14px}.qg-again .seg button.on{background:#fff;color:#12305A}
+.qg-again #again{background:#E8C26A;color:#12305A;font-weight:700;border:0}
+.game-stage:fullscreen .qg-body .flag-box svg{width:min(640px,60vw,52vh)}
+.qg-opts{flex:0 0 auto}.qg-opt.wrong{opacity:.95}
+.qg-again .seg{grid-template-columns:repeat(3,1fr)}.qg-opt{font-size:clamp(17px,2vw,26px);font-weight:600}

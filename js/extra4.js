@@ -290,18 +290,31 @@
   }
   window.SC.flagSVG = flagSVG;
   function quizGame(v, { title, sub, rounds = 10, make, render: renderQ, onRender }) {
-    let i = 0, score = 0, streak = 0, best = 0, set = [], lock = false, tm;
-    const start = () => { set = make(rounds); i = 0; score = 0; streak = 0; best = 0; next(); };
+    let i = 0, score = 0, streak = 0, best = 0, right = 0, set = [], lock = false, tm, miss = [], n = rounds;
+    const head = () => pageHead({ title, sub, back: '/tools', actions: `<button class="btn btn-ghost" id="fs">${ic('screen')}เต็มจอ</button>` });
+    const fsOn = () => { $('#fs').onclick = () => document.fullscreenElement ? document.exitFullscreen?.() : $('#gb').requestFullscreen?.(); };
+    const start = () => { set = make(n); i = 0; score = 0; streak = 0; best = 0; right = 0; miss = []; next(); };
     const next = () => { lock = false; const q = set[i];
-      v.innerHTML = pageHead({ title, sub, back: '/tools', actions: `<button class="btn btn-ghost" id="fs">เต็มจอ</button>` }) + `<section class="card card-pad game-box" id="gb"><div class="flex mb" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><span class="badge b-blue">ข้อ ${i + 1}/${set.length}</span><span class="badge b-grey">คะแนน ${score}</span><span class="badge ${streak >= 3 ? 'b-warn' : 'b-grey'}">ถูกติดกัน ${streak}</span></div>${renderQ(q)}<div class="game-opts">${q.opts.map((o, k) => `<button class="game-opt" data-o="${k}">${esc(o)}</button>`).join('')}</div><div class="game-msg" id="gm" role="status"></div></section>`;
-      $('#fs').onclick = () => $('#gb').requestFullscreen?.(); onRender?.();
-      $$('[data-o]').forEach(b => b.onclick = () => { if (lock) return; lock = true; const ok = q.opts[+b.dataset.o] === q.answer;
-        $$('[data-o]').forEach(x => { if (q.opts[+x.dataset.o] === q.answer) x.classList.add('right'); else if (x === b) x.classList.add('wrong'); x.disabled = true; });
-        if (ok) { streak++; best = Math.max(best, streak); score += 10 + (streak >= 3 ? 5 : 0); } else streak = 0;
-        $('#gm').innerHTML = ok ? `<b style="color:var(--ok)">ถูกต้อง!</b>${streak >= 3 ? ' โบนัสถูกติดกัน +5' : ''}` : `<b style="color:var(--bad)">ยังไม่ถูก</b> คำตอบคือ <b>${esc(q.answer)}</b>${q.extra ? ' · ' + esc(q.extra) : ''}`;
-        tm = setTimeout(() => { if (!document.body.contains($('#gb'))) return; i++; i < set.length ? next() : end(); }, ok ? 1100 : 2000); });
+      v.innerHTML = head() + `<section class="game-stage qg-stage" id="gb"><div class="gs-top"><b>${esc(title)}</b><span class="gs-prog"><i style="width:${(i + 1) / set.length * 100}%"></i></span><span class="qg-pill">ข้อ <b>${i + 1}</b>/${set.length}</span><span class="qg-pill">คะแนน <b>${score}</b></span><span class="qg-pill ${streak >= 3 ? 'hot' : ''}">ถูกติดกัน <b>${streak}</b></span></div>
+        <div class="qg-body">${renderQ(q)}</div><div class="gs-opts qg-opts">${q.opts.map((o, k) => `<button class="gs-opt qg-opt" data-o="${k}" style="--c:${OPT_COL[k]}"><span class="sh">${OPT_SH[k]}</span>${esc(o)}<kbd>${k + 1}</kbd></button>`).join('')}</div><div class="game-msg qg-msg" id="gm" role="status">เลือกคำตอบ หรือกดปุ่มตัวเลข 1–4</div></section>`;
+      fsOn(); onRender?.();
+      const pick = (b) => { if (lock) return; lock = true; const ok = q.opts[+b.dataset.o] === q.answer;
+        $$('[data-o]').forEach(x => { if (q.opts[+x.dataset.o] === q.answer) x.classList.add('right'); else x.classList.add(x === b ? 'wrong' : 'dim'); x.disabled = true; });
+        if (ok) { streak++; right++; best = Math.max(best, streak); score += 10 + (streak >= 3 ? 5 : 0); } else { streak = 0; miss.push({ q, pick: q.opts[+b.dataset.o] }); }
+        $('#gm').className = 'game-msg qg-msg ' + (ok ? 'ok' : 'bad');
+        $('#gm').innerHTML = ok ? `<b>ถูกต้อง!</b>${streak >= 3 ? ` โบนัสถูกติดกัน ${streak} ข้อ +5` : ' +10 คะแนน'}` : `<b>ยังไม่ถูก</b> คำตอบคือ <b>${esc(q.answer)}</b>${q.extra ? ' · ' + esc(q.extra) : ''}`;
+        tm = setTimeout(() => { if (!document.body.contains($('#gb'))) return; i++; i < set.length ? next() : end(); }, ok ? 1100 : 2200); };
+      $$('[data-o]').forEach(b => b.onclick = () => pick(b));
+      const key = (e) => { if (!document.body.contains($('#gb')) || lock) return document.removeEventListener('keydown', key); const k = +e.key; if (k >= 1 && k <= q.opts.length) { document.removeEventListener('keydown', key); pick($(`[data-o="${k - 1}"]`)); } };
+      document.addEventListener('keydown', key);
     };
-    const end = () => { v.innerHTML = pageHead({ title, sub, back: '/tools' }) + `<section class="card card-pad game-box" style="text-align:center"><div class="success"><div class="ring">${ic('trophy')}</div><h2>ได้ ${score} คะแนน</h2><p class="muted-text mt-s">ตอบถูกติดกันสูงสุด ${best} ข้อ จาก ${set.length} ข้อ</p><button class="btn btn-primary btn-lg mt" id="again">เล่นอีกครั้ง</button></div></section>`; $('#again').onclick = start; };
+    const end = () => { const acc = Math.round(right / set.length * 100);
+      v.innerHTML = head() + `<section class="game-stage qg-stage qg-end" id="gb"><div class="gs-top"><b>${esc(title)}</b></div>
+        <div class="qg-res"><div class="qg-trophy">${ic('trophy')}</div><h2>ได้ ${score} คะแนน</h2><p>${acc >= 80 ? 'ยอดเยี่ยมมาก!' : acc >= 50 ? 'ทำได้ดี ลองอีกครั้งเพื่อทำคะแนนให้สูงขึ้น' : 'ลองอีกครั้ง แล้วจะเก่งขึ้นแน่นอน'}</p>
+          <div class="snk-sum qg-sum"><div><b>${right}/${set.length}</b><span>ตอบถูก</span></div><div><b>${acc}%</b><span>ความแม่นยำ</span></div><div><b>${best}</b><span>ถูกติดกันสูงสุด</span></div></div>
+          ${miss.length ? `<div class="qg-miss"><b>ข้อที่ตอบผิด</b>${miss.map(m => `<div><span>${esc(m.q.answer)}${m.q.extra ? ' · ' + esc(m.q.extra) : ''}</span><small>ตอบว่า ${esc(m.pick)}</small></div>`).join('')}</div>` : ''}
+          <div class="qg-again"><span>จำนวนข้อรอบถัดไป</span><div class="seg">${[5, 10, 20].map(x => `<button type="button" data-n="${x}" class="${x === n ? 'on' : ''}">${x} ข้อ</button>`).join('')}</div><button class="btn btn-lg" id="again">เล่นอีกครั้ง</button></div></div></section>`;
+      fsOn(); $$('[data-n]').forEach(b => b.onclick = () => { n = +b.dataset.n; $$('[data-n]').forEach(x => x.classList.toggle('on', x === b)); }); $('#again').onclick = start; };
     clearTimeout(tm); start();
   }
   route('/tools/flags', (v) => quizGame(v, { title: 'ทายธงชาติ', sub: 'ดูธงแล้วเลือกชื่อประเทศ ตอบถูกได้ 10 คะแนน ถูกติดกัน 3 ข้อขึ้นไปได้โบนัส',
